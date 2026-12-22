@@ -1,0 +1,31 @@
+# macOS
+.DS_Store
+
+# Local tool config and caches
+.claude/
+.code-review-graph/
+
+# Dependencies
+node_modules/
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Packaged extension
+*.zip
+*.crx
+
+# Logs, temp files, backups
+*.log
+*.tmp
+*.bak
+*.orig
+*~
+*.swp
+
+# Screenshots and test evidence
+/evidence/
+/screenshots/
+Screenshot*.png

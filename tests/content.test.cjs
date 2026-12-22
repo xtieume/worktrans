@@ -1,0 +1,501 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+// Dùng context riêng, không truy cập mạng kể cả khi chạy qua CDP.
+let browser, context;
+before(async () => {
+  browser = process.env.CWT_CDP
+    ? await chromium.connectOverCDP(process.env.CWT_CDP, { noDefaults: true })
+    : await chromium.launch({ channel: 'chrome' });
+  context = await browser.newContext({ offline: true });
+});
+after(async () => {
+  await context?.close();
+  await browser?.close();
+});
+
+const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+const image = id => `<div data-cwtag="[preview id=${id}]"><img class="_filePreview" width="120" height="80" data-file-id="${id}" src="${pixel}#${id}"></div>`;
+const file = id => `<div class="chatInfo">${image(id)}<div data-cwopen="[download:${id}]"><a>file.png</a>
+  <a class="_filePreviewButton _filePreview" data-file-id="${id}" data-mime-type="image/png">Preview</a></div></div>`;
+const quote = body => `<div class="dev_quote chatQuote" data-cwopen="[qt]"><div class="chatQuote__title">Old sender</div><div class="quoteText">${body}</div></div>`;
+const message = (id, html) => `<div class="_message" data-mid="${id}"><pre>${html}</pre></div>`;
+
+async function fixture(t, html, autoTranslate = false) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.setDefaultTimeout(3000);
+  await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
+  await page.evaluate(autoTranslate => {
+    window.requests = [];
+    window.chrome = window.chrome || {};
+    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
+    chrome.runtime = { sendMessage(msg, cb) {
+      window.requests.push(msg);
+      cb({ ok: true, translated: msg.type === 'summarize' ? '- summary' : 'translated' });
+    } };
+  }, autoTranslate);
+  await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
+  return page;
+}
+const requests = page => page.evaluate(() => window.requests);
+const summarize = (page, id = 1) => page.locator(`._message[data-mid="${id}"] .cwt-summary-btn`).click();
+const summary = text => ({ type: 'summarize', target: 'vi', text });
+
+test('nested quotes, repeated quotes and reply references contribute context only once', async t => {
+  const page = await fixture(t, message(2, quote('Earlier') + 'Question') + message(1,
+    quote(quote('Older') + 'Question') + quote('Question') +
+    '<div data-cwtag="[rp aid=1 to=1-2]"><div class="_replyMessage chatTimeLineReply" data-mid="2">Reply</div></div>' +
+    '<span>Testさん\nYes<br>tomorrow</span>'), true);
+  await page.waitForSelector('._message[data-mid="1"] pre', { state: 'hidden' });
+  await summarize(page);
+  const calls = await requests(page);
+  assert.equal(calls.find(r => r.type === 'translate' && r.text === 'Yes\ntomorrow').context, 'Question');
+  assert.deepEqual(calls.filter(r => r.type === 'summarize'), [summary('Yes\ntomorrow')]);
+});
+
+test('reply without quote uses only original author text and ignores quoted attachments', async t => {
+  const page = await fixture(t, message(2, quote('Old') + 'Question' + file(2)) +
+    message(1, '<span class="_replyMessage" data-mid="2">Reply</span>Yes'));
+  await summarize(page);
+  await page.locator('[data-mid="1"] .cwt-translate-btn:not(.cwt-summary-btn)').click();
+  assert.deepEqual(await requests(page), [summary('Yes'), { type: 'translate', text: 'Yes', context: 'Question', target: 'vi' }]);
+  assert.equal(await page.locator('.cwt-summary-image').count(), 0);
+});
+
+test('image plus text stays with its source and never enters the prompt, including when toggled', async t => {
+  const page = await fixture(t, message(1, quote('Past' + file(9)) + 'Update' + file(1) + image(1) + image(2) +
+    '<img class="ui_emoticon" src="' + pixel + '"><img class="_avatarHoverTip" src="' + pixel + '">') + message(2, file(3)));
+  await summarize(page);
+  await summarize(page);
+  assert.equal(await page.locator('.cwt-summary-text').isVisible(), false);
+  await summarize(page);
+  assert.deepEqual(await requests(page), [summary('Update')]);
+  const images = page.locator('[data-mid="1"] .cwt-summary-image');
+  assert.deepEqual(await images.evaluateAll(async imgs => Promise.all(imgs.map(async img => {
+    await img.decode();
+    return [img.src.split('#')[1], img.naturalWidth];
+  }))), [['1', 1], ['2', 1]]);
+  assert.equal(await page.locator('[data-mid="2"] .cwt-summary-image').count(), 0);
+});
+
+test('image-only messages with and without pre render locally, quoted images never become new attachments', async t => {
+  const page = await fixture(t, message(1, file(1)) + message(2, quote('Old' + file(2))) +
+    `<div class="_message" data-mid="3">${image(3)}</div>`);
+  for (const id of [1, 2, 3]) {
+    await summarize(page, id);
+    assert.equal(await page.locator(`[data-mid="${id}"] .cwt-summary-image`).count(), id === 2 ? 0 : 1);
+  }
+  assert.deepEqual(await requests(page), []);
+});
+
+test('localized and raw nested Chatwork quote tags preserve the new author text', async t => {
+  const page = await fixture(t, message(1, '[qt][qtmeta aid=4 time=7]Question[qt]Old[/qt][/qt]\nReply') +
+    message(2, '[Trích dẫn aid=1]Question[Trích dẫn aid=2]Old[/Trích dẫn][/Trích dẫn]Reply'));
+  await summarize(page);
+  await summarize(page, 2);
+  assert.deepEqual(await requests(page), [summary('Reply'), summary('Reply')]);
+});
+
+test('auto translation leaves an image-only message visible without any API request', async t => {
+  const page = await fixture(t, message(1, file(1)), true);
+  await summarize(page);
+  assert.deepEqual(await requests(page), []);
+  assert.ok(await page.locator('pre img').isVisible());
+  assert.ok(await page.locator('.cwt-summary-image').isVisible());
+});
+
+test('raw quote around an actual preview excludes the old image and preserves the new one', async t => {
+  const page = await fixture(t, message(1, '[qt]Old' + file(1) + '[/qt]Today' + file(2)));
+  await summarize(page);
+  assert.deepEqual(await requests(page), [summary('Today')]);
+  assert.deepEqual(await page.locator('.cwt-summary-image').evaluateAll(imgs => imgs.map(i => i.src.split('#')[1])), ['2']);
+});
+
+test('composer translates only the new reply and keeps nested history out of context', async t => {
+  const page = await fixture(t, '<div><textarea id="_chatText"></textarea></div>');
+  await page.locator('#_chatText').fill('[qt][qtmeta aid=3 time=2]Question[qt]Older[/qt][/qt]\nYes');
+  await page.waitForFunction(() => window.requests.length === 2);
+  const [request, back] = await requests(page);
+  assert.deepEqual(request, { type: 'translate', text: 'Yes', context: 'Question', target: 'ja' });
+  assert.equal(back.target, 'vi');
+  assert.equal(back.text, 'translated');
+});
+
+test('manual translation and summary buttons share a message without losing its source image', async t => {
+  const page = await fixture(t, message(1, 'New' + file(1)));
+  const translate = page.locator('.cwt-translate-btn:not(.cwt-summary-btn)');
+  await translate.click();
+  assert.ok(await page.locator('.cwt-translated-text').isVisible());
+  await summarize(page);
+  assert.ok(await page.locator('.cwt-summary-image').isVisible());
+  await translate.click();
+  assert.ok(await page.locator('pre img').isVisible());
+  assert.ok(await page.locator('.cwt-summary-image').isVisible());
+  const calls = await requests(page);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].type, 'translate');
+  assert.equal(calls[0].text, 'New');
+  assert.deepEqual(calls[1], summary('New'));
+});
+
+const translateButton = page => page.locator('.cwt-translate-btn:not(.cwt-summary-btn)');
+const download = 'https://files.example.test/v1/42?file=a%20b.png&key=123#view';
+
+test('reply keeps the very same thumbnail, file link and Preview handlers across translation toggles', async t => {
+  const page = await fixture(t, message(1,
+    '<div data-cwtag="[rp aid=1 to=2-3]"><div class="_replyMessage" data-mid="3">Reply</div></div>' +
+    '<span class="author">Testさん\nご確認ください。</span>' +
+    file(42).replace('<a>file.png', `<a class="download" href="${download}">file.png`)));
+  await page.evaluate(() => {
+    window.hits = [];
+    for (const selector of ['img._filePreview', '.download', '._filePreviewButton']) {
+      document.querySelector(selector).addEventListener('click', e => {
+        e.preventDefault();
+        window.hits.push(selector);
+      });
+    }
+  });
+  for (const translated of [true, false, true]) {
+    await translateButton(page).click();
+    assert.equal(await page.locator('.author').isVisible(), !translated);
+    assert.equal(await page.locator('.cwt-translated-text').isVisible(), translated);
+    assert.equal(await page.locator('.download').getAttribute('href'), download);
+    for (const selector of ['img._filePreview', '.download', '._filePreviewButton']) {
+      const control = page.locator(selector);
+      assert.ok(await control.isVisible(), selector);
+      await control.click();
+    }
+  }
+  assert.deepEqual(await page.evaluate(() => window.hits), Array(3).fill(['img._filePreview', '.download', '._filePreviewButton']).flat());
+  const calls = await requests(page);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].text, 'ご確認ください。');
+  await summarize(page);
+  assert.ok(await page.locator('.cwt-summary-image').isVisible());
+});
+
+const longURL = 'https://example.test/' + 'docs/'.repeat(60) + 'file_(1)?a=1&b=two%2Bthree&c=xyz#section-999';
+async function mockTranslation(page, transform) {
+  await page.evaluate(transform => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      const translated = transform === 'wrap'
+        ? msg.text.replace('参照', 'Xem').replaceAll('CWT', 'C\nWT').replaceAll('_', ' _ ')
+        : transform;
+      cb({ ok: true, translated });
+    };
+  }, transform);
+}
+const links = page => page.locator('.cwt-translated-text a').evaluateAll(nodes => nodes.map(a => [a.getAttribute('href'), a.textContent]));
+
+test('source anchor labels and long URLs survive engine line wrapping, query strings and adjacent punctuation', async t => {
+  const page = await fixture(t, message(1,
+    `参照「<a href="${longURL}">資料 <b>v2</b></a>」 (<span>${longURL}</span>)。www.example.test/a?b=c#d, ` +
+    '<a href="https://example.test/start?redirect=a%2Fb#end!">Go!</a>'));
+  await mockTranslation(page, 'wrap');
+  await translateButton(page).click();
+  const request = (await requests(page))[0].text;
+  assert.doesNotMatch(request, /example\.test|資料|Go!/);
+  assert.deepEqual(await links(page), [
+    [longURL, '資料 v2'], [longURL, longURL], ['https://www.example.test/a?b=c#d', 'www.example.test/a?b=c#d'],
+    ['https://example.test/start?redirect=a%2Fb#end!', 'Go!'],
+  ]);
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), `Xem「資料 v2」 (${longURL})。www.example.test/a?b=c#d, Go!`);
+});
+
+test('dropped markers and a truncated URL from the engine never replace the real href', async t => {
+  const page = await fixture(t, message(1, `こちら <a href="${longURL}">詳細</a> ${longURL}`));
+  await mockTranslation(page, 'Xem https://example.test/docs/\nfile_(1)?a=1&amp;b=two%2');
+  await translateButton(page).click();
+  assert.deepEqual(await links(page), [[longURL, '詳細'], [longURL, longURL]]);
+  await translateButton(page).click();
+  assert.equal(await page.locator('pre a').getAttribute('href'), longURL);
+});
+
+test('auto translation keeps a late file visible when Chatwork inserts or replaces its preview', async t => {
+  const page = await fixture(t, message(1, '<span>確認してください。</span>'), true);
+  await page.waitForSelector('.cwt-translated-text');
+  await page.locator('pre').evaluate((pre, html) => pre.insertAdjacentHTML('beforeend', html), file(99));
+  assert.ok(await page.locator('pre img').isVisible());
+  await page.locator('.chatInfo').evaluate((parent, html) => { parent.innerHTML = html; }, image(100));
+  assert.ok(await page.locator('pre img[data-file-id="100"]').isVisible());
+  assert.equal((await requests(page)).length, 1);
+  await translateButton(page).click();
+  assert.ok(await page.locator('pre span').isVisible());
+  assert.ok(await page.locator('pre img').isVisible());
+});
+
+test('fallback uses source order for mixed plain URLs and anchors and ignores untrusted HTML', async t => {
+  const page = await fixture(t, message(1, `参照 <span>${longURL}</span> / <a href="/page?foo=1&amp;bar=2#part">Open</a>`));
+  await mockTranslation(page, '<img src="https://example.test/x"> Không còn dấu ⟦CWT_');
+  await translateButton(page).click();
+  assert.deepEqual(await links(page), [[longURL, longURL], ['/page?foo=1&bar=2#part', 'Open']]);
+  assert.equal(await page.locator('.cwt-translated-text img').count(), 0);
+  assert.doesNotMatch(await page.locator('.cwt-translated-text').textContent(), /CWT/);
+});
+
+test('link-only messages keep their labels locally without an engine call', async t => {
+  const page = await fixture(t, message(1, `<a href="${longURL}">資料</a>\n${download}`));
+  await translateButton(page).click();
+  assert.deepEqual(await links(page), [[longURL, '資料'], [download, download]]);
+  assert.deepEqual(await requests(page), []);
+});
+
+test('reordered and duplicated markers keep each original link clickable exactly once', async t => {
+  const page = await fixture(t, message(1, `資料 <a href="${download}">PNG</a> と <a href="${longURL}">PDF</a>`));
+  await mockTranslation(page, 'Tệp ⟦CWT_2⟧ rồi đến ⟦CWT_1⟧ ⟦CWT_1⟧');
+  await translateButton(page).click();
+  assert.deepEqual(await links(page), [[longURL, 'PDF'], [download, 'PNG']]);
+  await page.locator('.cwt-translated-text').evaluate(node => {
+    node.addEventListener('click', event => {
+      event.preventDefault();
+      window.clickedURL = event.target.href;
+    });
+  });
+  await page.getByRole('link', { name: 'PDF' }).click();
+  assert.equal(await page.evaluate(() => window.clickedURL), longURL);
+});
+
+const replyHeader = '<div data-cwtag="[rp aid=1 to=7-91]"><div class="_replyMessage chatTimeLineReply" data-mid="91"><p>Replied</p></div></div>';
+const discussion = replyHeader + '<span>Sampleさん\n確認しました。<br>次の点です。</span>' +
+  quote('■1. 昔の予定' + quote('Older history')) + '<span>日付は変わりますか？</span>' +
+  quote('■2. 昔の依頼') + '<span>資料を共有します。</span>';
+const authorText = '確認しました。\n次の点です。\n日付は変わりますか？\n資料を共有します。';
+
+for (const order of [['translate'], ['summarize'], ['translate', 'summarize'], ['summarize', 'translate']]) {
+  test('interleaved reply and quotes, separate source and real newlines: ' + order.join(' then '), async t => {
+    const page = await fixture(t, message(1, discussion));
+    await page.evaluate(() => {
+      chrome.runtime.sendMessage = (msg, cb) => {
+        window.requests.push(msg);
+        cb({ ok: true, translated: msg.type === 'translate'
+          ? 'Đã kiểm tra.\n\\nÝ tiếp theo.\\nCó đổi ngày không?\\r\\nSẽ chia sẻ tài liệu.'
+          : '- Hỏi ngày mới.\\n- Sẽ chia sẻ tài liệu.' });
+      };
+    });
+    for (const action of order) {
+      if (action === 'translate') await translateButton(page).click();
+      else await summarize(page);
+    }
+    const calls = await requests(page);
+    assert.deepEqual(calls.map(c => c.type), order);
+    for (const call of calls) {
+      assert.equal(call.target, 'vi');
+      assert.equal(call.text, authorText);
+      assert.equal(call.context, call.type === 'translate' ? '■1. 昔の予定\n---\n■2. 昔の依頼' : undefined);
+    }
+    if (order.includes('translate')) {
+      assert.equal(await page.locator('.cwt-translated-text').textContent(),
+        'RepliedSampleさん\nĐã kiểm tra.\n\nÝ tiếp theo.\nCó đổi ngày không?\nSẽ chia sẻ tài liệu.');
+    }
+    if (order.includes('summarize')) {
+      assert.equal(await page.locator('.cwt-summary-text').textContent(), '- Hỏi ngày mới.\n- Sẽ chia sẻ tài liệu.');
+    }
+  });
+}
+
+test('only reply metadata and nested quote never trigger an AI request', async t => {
+  const page = await fixture(t, message(1, replyHeader + '<span>Testさん\n</span>' + quote(quote('Deep') + 'Old')));
+  await translateButton(page).click();
+  await summarize(page);
+  assert.deepEqual(await requests(page), []);
+  assert.match(await page.locator('.cwt-summary-text').innerText(), /Không có nội dung mới/);
+  assert.ok(await page.locator('pre').isVisible());
+});
+
+test('summary ignores stale responses and old language after a settings change', async t => {
+  const page = await fixture(t, message(1, '予定について確認します。'));
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      if (msg.target === 'vi') window.finishOld = () => cb({ ok: true, translated: '- cũ' });
+      else cb({ ok: true, translated: '- New' });
+    };
+  });
+  await summarize(page);
+  await page.evaluate(() => {
+    window.changeSettings({ targetLang: { newValue: 'en' } });
+    window.finishOld();
+  });
+  assert.equal(await page.locator('.cwt-summary-text:visible').count(), 0);
+  await summarize(page);
+  assert.equal(await page.locator('.cwt-summary-text').innerText(), '- New');
+  await page.evaluate(() => window.changeSettings({ targetLang: { newValue: 'fr' } }));
+  assert.equal(await page.locator('.cwt-summary-text:visible').count(), 0);
+  await summarize(page);
+  assert.deepEqual((await requests(page)).map(m => m.target), ['vi', 'en', 'fr']);
+});
+
+test('escaped prose separators preserve code, paths, URL bytes, and existing blank lines', async t => {
+  const path = String.raw`C:\new\notes.txt`;
+  const script = String.raw`const v = "line\nnext";`;
+  const code = '`a\\nb`';
+  const url = String.raw`https://example.test/query?q=a\nnext&x=%5Cn#end`;
+  const page = await fixture(t, message(1, `確認：\n${path}\n${script}\n${code}\n<a href="${url}">${url}</a>`));
+  await mockTranslation(page, `Ghi chú:\\nTệp:\\n${path}\n\n${script}\\n${code}\\n⟦CWT_1⟧`);
+  await translateButton(page).click();
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), `Ghi chú:\nTệp:\n${path}\n\n${script}\n${code}\n${url}`);
+  assert.deepEqual(await links(page), [[url, url]]);
+  await mockTranslation(page, `- Mở ${url}\n- Giữ ${code}\\n- Giữ ${path}`);
+  await summarize(page);
+  assert.equal(await page.locator('.cwt-summary-text').textContent(), `- Mở ${url}\n- Giữ ${code}\n- Giữ ${path}`);
+});
+
+test('raw recipient next to a quote and unwrapped quote body are not author content', async t => {
+  const page = await fixture(t, message(1, replyHeader + 'Sampleさん\n<div class="quoteText">Quoted only</div>'));
+  await summarize(page);
+  await translateButton(page).click();
+  assert.deepEqual(await requests(page), []);
+});
+
+test('translation after editing a message never restores old text or old href from cache', async t => {
+  const page = await fixture(t, message(1, 'Old <a href="/before">Document</a>'));
+  await mockTranslation(page, 'wrap');
+  await translateButton(page).click();
+  await translateButton(page).click();
+  await page.locator('pre').evaluate(pre => { pre.innerHTML = 'New <a href="/after">Document</a>'; });
+  await translateButton(page).click();
+  assert.deepEqual(await links(page), [['/after', 'Document']]);
+  assert.equal((await requests(page)).length, 2);
+});
+
+test('reply anchor is metadata and a JSON-encoded multiline response is decoded once', async t => {
+  const page = await fixture(t, message(1, '<a href="/reply" class="_replyMessage" data-mid="91">Replied</a><span>Testさん\n一行目<br>二行目</span>'));
+  await mockTranslation(page, JSON.stringify('Đầu\nCuối'));
+  await translateButton(page).click();
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), 'RepliedTestさん\nĐầu\nCuối');
+  assert.equal((await requests(page))[0].text, '一行目\n二行目');
+  assert.deepEqual(await links(page), [['/reply', 'Replied']]);
+});
+
+test('target language change discards a pending translation and never uses replyLang', async t => {
+  const page = await fixture(t, message(1, '見てください。'));
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      if (msg.target === 'vi') window.finish = () => cb({ ok: true, translated: 'Cũ' });
+      else cb({ ok: true, translated: 'Please check.' });
+    };
+  });
+  await translateButton(page).click();
+  await page.evaluate(() => {
+    window.changeSettings({ targetLang: { newValue: 'en' }, replyLang: { newValue: 'fr' } });
+    window.finish();
+  });
+  assert.equal(await page.locator('.cwt-translated-text:visible').count(), 0);
+  await translateButton(page).click();
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), 'Please check.');
+  assert.deepEqual((await requests(page)).map(m => m.target), ['vi', 'en']);
+});
+
+test('double-escaped paragraphs keep native breaks, code, UNC paths, and href intact', async t => {
+  const unc = String.raw`\\network\new\name.txt`;
+  const inline = '`a\\\\nb`';
+  const page = await fixture(t, message(1, discussion + '<br>' + unc + '<br>' + inline + '<a href="' + longURL + '">QA</a>'));
+  await mockTranslation(page, 'Đã xem.\\\\n\\\\nXác nhận.\\\\r\\\\n⟦CWT_1⟧\n' + unc + '\n' + inline);
+  await translateButton(page).click();
+  assert.equal(await page.locator('.cwt-translated-text').innerText(), 'Replied\n\nSampleさん\nĐã xem.\n\nXác nhận.\nQA\n' + unc + '\n' + inline);
+  assert.deepEqual(await links(page), [[longURL,'QA']]);
+  await mockTranslation(page, '- Xem lại.\\\\n- Giữ ' + inline);
+  await summarize(page);
+  assert.equal(await page.locator('.cwt-summary-text').innerText(), '- Xem lại.\n- Giữ ' + inline);
+});
+
+test('both buttons skip attachment controls and nested history in mixed Japanese and Vietnamese', async t => {
+  const docs = '<div class="chatInfo"><div data-cwopen="[download:9]"><a href="/download/9">schedule.pdf</a><a class="_filePreviewButton">Preview</a></div></div>';
+  const page = await fixture(t, message(1, replyHeader + '<span>Sampleさん\n確認します。<br>Gửi trước 16 giờ.</span>' +
+    quote('Earlier question' + quote('Nested history')) + docs + file(71)));
+  await translateButton(page).click();
+  await summarize(page);
+  const calls = await requests(page);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].text, '確認します。\nGửi trước 16 giờ.');
+  assert.equal(calls[0].context, 'Earlier question');
+  assert.deepEqual(calls[1], summary(calls[0].text));
+  assert.ok(await page.locator('pre a[href="/download/9"]').isVisible());
+  assert.ok(await page.locator('.cwt-summary-image').isVisible());
+  assert.equal(await page.locator('pre ._filePreviewButton:visible').count(), 2);
+});
+
+test('recipient without the san suffix is not treated as the author when the name is known', async t => {
+  const to = '<div data-cwtag="[To:7]"><div class="chatTimeLineTo"></div></div>';
+  const page = await fixture(t, '<p data-testid="timeline_user-name">山田 太郎/Yamada Taro</p>' +
+    message(1, to + '<span>山田 太郎/Yamada Taro\n承知しました。</span>') + message(2, to + '<span>OK\n明日送ります。</span>'));
+  await summarize(page);
+  await summarize(page, 2);
+  assert.deepEqual(await requests(page), [summary('承知しました。'), summary('OK\n明日送ります。')]);
+});
+
+test('links on their own source line stay on their own line when the engine joins them', async t => {
+  const link = n => `<a href="https://example.test/${n}">https://example.test/${n}</a>`;
+  const page = await fixture(t, message(1, `状態：進行中\n${link(1)}\n確認してください。${link(2)}`));
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: true, translated: 'Trạng thái: đang làm⟦CWT_1⟧ Hãy kiểm tra. ⟦CWT_2⟧' });
+  });
+  await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').click();
+  assert.equal(await page.locator('.cwt-translated-text').textContent(),
+    'Trạng thái: đang làm\nhttps://example.test/1\nHãy kiểm tra. https://example.test/2');
+});
+
+test('Chatwork horizontal rule separates lines instead of joining words', async t => {
+  const page = await fixture(t, message(1, '進行中<hr data-cwtag="[hr]">確認してください。'));
+  await summarize(page);
+  assert.deepEqual(await requests(page), [summary('進行中\n確認してください。')]);
+});
+
+test('Google Docs preview control next to a link never becomes part of the URL or message', async t => {
+  const url = 'https://drive.example.test/folders/abc';
+  const page = await fixture(t, message(1, `画像：<span data-cwtag="${url}"><a href="${url}">${url}</a><a data-url="${url}" data-type="googledocs">Preview</a></span><span>\n確認してください。</span>`));
+  await summarize(page);
+  await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').click();
+  assert.deepEqual((await requests(page)).map(r => r.text), [`画像：${url}\n確認してください。`, '画像：⟦CWT_1⟧\n確認してください。']);
+});
+
+const badge = (kind, aid) => kind === 'RE'
+  ? `<div data-cwtag="[rp aid=${aid} to=1-9]"><div class="_replyMessage chatTimeLineReply" data-mid="9"><p>Replied to</p></div><button class="_profileUserIcon" data-aid="${aid}"></button></div>`
+  : `<div data-cwtag="[To:${aid}]"><div class="chatTimeLineTo"><i>TO</i></div><button class="_profileUserIcon" data-aid="${aid}"></button></div>`;
+const drive = n => `https://drive.example.test/folders/${n}`;
+const driveLink = n => `<span data-cwtag="${drive(n)}"><a href="${drive(n)}">${drive(n)}</a><a class="_previewLink" data-url="${drive(n)}" data-type="googledocs">Preview</a></span>`;
+
+test('translation keeps reply, CC recipients and clickable Preview controls in their original places', async t => {
+  const page = await fixture(t, message(1, badge('RE', 1) + '<span>山田 太郎さん\nCC：</span>' + badge('TO', 2) +
+    `<span>Sample User (VN)さん\n\n画像：</span>${driveLink('a')}<span>\nITEM1：</span>${driveLink('b')}<span>\n確認してください。</span>`));
+  await page.evaluate(() => {
+    window.previews = [];
+    // Chatwork ủy quyền click theo class ở cấp document.
+    document.addEventListener('click', e => { if (e.target.matches('._previewLink')) window.previews.push(e.target.dataset.url); });
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      cb({ ok: true, translated: msg.type === 'summarize' ? '- summary' : 'Ảnh: ⟦CWT_1⟧\nITEM1: ⟦CWT_2⟧\nHãy kiểm tra.' });
+    };
+  });
+  const translate = page.locator('.cwt-translate-btn:not(.cwt-summary-btn)');
+  for (let i = 0; i < 3; i++) await translate.click();
+  assert.deepEqual((await requests(page)).map(r => r.text), ['画像：⟦CWT_1⟧\nITEM1：⟦CWT_2⟧\n確認してください。']);
+  const out = page.locator('.cwt-translated-text');
+  assert.equal(await out.textContent(), `Replied to山田 太郎さん\nCC：TOSample User (VN)さん\n\nẢnh: ${drive('a')} Preview\nITEM1: ${drive('b')} Preview\nHãy kiểm tra.`);
+  assert.deepEqual(await out.locator('a[href]').evaluateAll(a => a.map(x => [x.getAttribute('href'), x.textContent])), [[drive('a'), drive('a')], [drive('b'), drive('b')]]);
+  for (const control of await out.locator('._previewLink').all()) await control.click();
+  assert.deepEqual(await page.evaluate(() => window.previews), [drive('a'), drive('b')]);
+  await summarize(page);
+  assert.equal((await requests(page)).at(-1).text, `CC：\n画像：${drive('a')}\nITEM1：${drive('b')}\n確認してください。`);
+});
+
+test('recipient in the middle of a message keeps its badge and name through the engine', async t => {
+  const page = await fixture(t, message(1, badge('TO', 1) + '<span>Aさん\n明日はお休みです。\n\n</span>' + badge('TO', 2) + '<span>Bさん\n調整をお願いします。</span>'));
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => { window.requests.push(msg); cb({ ok: true, translated: 'Mai nghỉ.\n\n⟦CWT_1⟧ Nhờ điều chỉnh.' }); };
+  });
+  await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').click();
+  assert.equal((await requests(page))[0].text, '明日はお休みです。\n\n⟦CWT_1⟧\n調整をお願いします。');
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), 'TOAさん\nMai nghỉ.\n\nTOBさん\nNhờ điều chỉnh.');
+});

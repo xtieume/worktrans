@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { font-family: sans-serif; width: 320px; padding: 12px; }
+    label { font-size: 13px; display: block; margin-bottom: 4px; }
+    select, input[type="text"], input[type="password"] { width: 100%; padding: 4px; box-sizing: border-box; margin-bottom: 12px; }
+    .cwt-checkbox-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+    .cwt-checkbox-row label { margin: 0; }
+    .cwt-hint { font-size: 11px; color: #777; margin: -8px 0 12px; }
+    .cwt-hint a { color: #2c5fa8; }
+    .cwt-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+    button { padding: 7px 10px; cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    #zaiStatus { font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #zaiStatus[data-state="error"] { color: #a62121; }
+    #zaiStatus[data-state="success"] { color: #176b36; }
+    hr { border: none; border-top: 1px solid #e0e0e0; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <label for="lang">Ngôn ngữ dịch mặc định</label>
+  <select id="lang"></select>
+
+  <div class="cwt-checkbox-row">
+    <input type="checkbox" id="autoTranslate" />
+    <label for="autoTranslate">Tự động dịch tất cả tin nhắn</label>
+  </div>
+
+  <label for="replyLang">Dịch ô soạn tin sang</label>
+  <select id="replyLang"><option value="">Tắt</option></select>
+  <div class="cwt-hint">Gõ trong ô chat sẽ hiện bản dịch phía trên để copy. Bối cảnh lấy từ tin đang reply/trích dẫn (chỉ engine AI dùng được bối cảnh).</div>
+
+  <hr />
+
+  <label for="engine">Công cụ dịch</label>
+  <select id="engine">
+    <option value="google">Google Translate (miễn phí)</option>
+    <option value="gemini">Gemini AI</option>
+    <option value="openai">OpenAI</option>
+    <option value="zai">Z.AI (GLM)</option>
+  </select>
+
+  <div id="geminiFields" class="cwt-engine-fields">
+    <label for="geminiApiKey">Gemini API key</label>
+    <input type="password" id="geminiApiKey" placeholder="AIza..." />
+    <div class="cwt-hint">
+      Lấy key tại <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>
+    </div>
+    <label for="geminiModel">Model</label>
+    <input type="text" id="geminiModel" placeholder="gemini-2.5-flash-lite" />
+  </div>
+
+  <div id="openaiFields" class="cwt-engine-fields">
+    <label for="openaiApiKey">OpenAI API key</label>
+    <input type="password" id="openaiApiKey" placeholder="sk-..." />
+    <div class="cwt-hint">
+      Lấy key tại <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a>
+    </div>
+    <label for="openaiModel">Model</label>
+    <input type="text" id="openaiModel" placeholder="gpt-4o-mini" />
+  </div>
+
+  <div id="zaiFields" class="cwt-engine-fields">
+    <label for="zaiApiKey">Z.AI API key</label>
+    <input type="password" id="zaiApiKey" placeholder="..." />
+    <div class="cwt-hint">
+      Lấy key tại <a href="https://z.ai/manage-apikey/apikey-list" target="_blank">z.ai/manage-apikey/apikey-list</a>
+    </div>
+    <label for="zaiBaseUrl">URL API (Base URL)</label>
+    <input type="text" id="zaiBaseUrl" placeholder="https://api.z.ai/api/anthropic" spellcheck="false" />
+    <div class="cwt-hint">Hỗ trợ URL Claude (/api/anthropic) và Chat Completions (/api/paas/v4). Bấm Test dịch để kiểm tra URL và model.</div>
+    <label for="zaiModel">Model đang dùng</label>
+    <input type="text" id="zaiModel" placeholder="glm-4.5-air" spellcheck="false" />
+    <label for="zaiModels">Model do API cung cấp</label>
+    <select id="zaiModels" disabled>
+      <option value="">Bấm “Lấy danh sách model”</option>
+    </select>
+    <div class="cwt-hint">Danh sách API có thể thiếu model hoặc chứa model cần trả phí. Bạn vẫn có thể nhập model thủ công và bấm Test dịch.</div>
+    <div class="cwt-actions">
+      <button type="button" id="zaiLoadModels">Lấy danh sách model</button>
+      <button type="button" id="zaiTest">Test dịch</button>
+    </div>
+    <div id="zaiStatus" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

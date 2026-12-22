@@ -1,0 +1,201 @@
+.cwt-translate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 8px 8px;
+  padding: 2px 8px;
+  border: 1px solid rgba(74, 144, 217, 0.35);
+  border-radius: 12px;
+  background: rgba(74, 144, 217, 0.08);
+  color: #2c5fa8;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.cwt-translate-btn:hover {
+  background: rgba(74, 144, 217, 0.16);
+}
+
+.cwt-translate-btn .cwt-translate-icon {
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+}
+
+.cwt-translate-btn .cwt-translate-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cwt-translate-btn.cwt-loading {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.cwt-translate-btn.cwt-loading .cwt-translate-icon svg {
+  animation: cwt-spin 0.8s linear infinite;
+}
+
+@keyframes cwt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* khối bản dịch: kế thừa class gốc của <pre> (font, cỡ chữ, xuống dòng),
+   chỉ thêm 1 viền trái nhạt để phân biệt với tin nhắn gốc */
+.cwt-translated-text {
+  border-left: 3px solid #4a90d9;
+  padding-left: 6px;
+  margin-top: 2px;
+  white-space: pre-wrap;
+}
+
+.cwt-translated-text a[href] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: #2c5fa8;
+  text-decoration: underline;
+}
+
+/* panel bản dịch ô soạn tin, nằm ngay trên khu vực gửi */
+.cwt-compose-panel {
+  margin: 4px 8px;
+  padding: 6px 8px;
+  border-left: 3px solid #4a90d9;
+  border-radius: 4px;
+  background: rgba(74, 144, 217, 0.08);
+  font-size: 13px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.cwt-compose-panel[data-state="error"] { border-left-color: #c0392b; }
+.cwt-compose-panel[data-state="loading"] .cwt-compose-text { opacity: 0.5; }
+.cwt-compose-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #2c5fa8;
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+.cwt-compose-copy {
+  padding: 1px 8px;
+  border: 1px solid rgba(74, 144, 217, 0.5);
+  border-radius: 10px;
+  background: #fff;
+  color: #2c5fa8;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cwt-compose-copy:disabled { opacity: 0.5; cursor: default; }
+.cwt-compose-text { white-space: pre-wrap; user-select: text; }
+.cwt-compose-back {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(74, 144, 217, 0.35);
+  color: #666;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.cwt-compose-back-label { color: #2c5fa8; font-size: 11px; }
+
+.cwt-send-translated {
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 1px solid #4a90d9;
+  border-radius: 4px;
+  background: #fff;
+  color: #2c5fa8;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  align-self: stretch;
+}
+.cwt-send-translated:hover { background: rgba(74, 144, 217, 0.1); }
+
+/* popover dịch tự do: popover native nằm ở top layer, tự đặt vị trí bằng bottom/right.
+   Trái: ô gõ, phải: bản dịch. */
+.cwt-free-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 760px;
+  max-width: calc(100vw - 16px);
+  padding: 10px;
+  border: 1px solid rgba(74, 144, 217, 0.5);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  color: #222;
+}
+.cwt-free-popover:popover-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+/* JS set height theo nội dung, chặn trần 40% màn hình */
+.cwt-free-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  max-height: 40vh;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font: inherit;
+  resize: none;
+  overflow-y: auto;
+}
+.cwt-free-output {
+  white-space: pre-wrap;
+  user-select: text;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.cwt-summary-btn {
+  margin-left: 4px;
+}
+/* khối tóm tắt dưới tin nhắn, viền màu khác bản dịch để phân biệt */
+.cwt-summary-text {
+  border-left: 3px solid #e0a030;
+  background: rgba(224, 160, 48, 0.08);
+  padding: 4px 8px;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+
+.cwt-summary-image {
+  display: block;
+  max-width: min(100%, 480px);
+  max-height: 320px;
+  object-fit: contain;
+  margin-top: 4px;
+}
+
+/* Giữ cây DOM của Chatwork cho thumbnail, tải tệp và Preview. */
+pre.cwt-source-hidden,
+pre.cwt-files-only > :not(.cwt-file-path, .cwt-file-root),
+pre.cwt-files-only .cwt-file-path > :not(.cwt-file-path, .cwt-file-root) {
+  display: none !important;
+}
+
+pre.cwt-files-only,
+pre.cwt-files-only .cwt-file-path {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  white-space: normal;
+  user-select: none;
+}
+
+pre.cwt-files-only .cwt-file-root {
+  font-size: var(--cwt-file-size);
+  line-height: var(--cwt-file-height);
+  user-select: text;
+}
