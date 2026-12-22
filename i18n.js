@@ -120,22 +120,22 @@ const UI_STRINGS = {
   replyOff: ['Off', 'Tắt', 'オフ'],
   // Luôn hiện rõ nội dung nào được gửi tới đâu, theo công tắc tự động dịch và ô dịch bản nháp.
   sentAutoDraft: [
-    'Sent to {engine}: every message shown in the room, and your draft as you type.',
-    'Gửi tới {engine}: mọi tin nhắn đang hiện trong phòng, và bản nháp khi bạn đang gõ.',
-    '{engine} への送信：ルームに表示された全メッセージと、入力中の下書き。',
+    'Sent to {engine}: every message shown, and your draft as you type.',
+    'Gửi tới {engine}: mọi tin nhắn đang hiện, và bản nháp khi bạn gõ.',
+    '{engine} への送信：表示中の全メッセージと、入力中の下書き。',
   ],
   sentAuto: [
-    'Sent to {engine}: every message shown in the room. Your draft is not sent.',
-    'Gửi tới {engine}: mọi tin nhắn đang hiện trong phòng. Bản nháp không được gửi.',
-    '{engine} への送信：ルームに表示された全メッセージ。下書きは送信されません。',
+    'Sent to {engine}: every message shown. Your draft is not sent.',
+    'Gửi tới {engine}: mọi tin nhắn đang hiện. Bản nháp không được gửi.',
+    '{engine} への送信：表示中の全メッセージ。下書きは送信されません。',
   ],
   sentDraft: [
-    'Sent to {engine}: messages you choose to translate or summarize, and your draft as you type.',
-    'Gửi tới {engine}: tin nhắn bạn bấm dịch hoặc tóm tắt, và bản nháp khi bạn đang gõ.',
+    'Sent to {engine}: messages you translate or summarize, and your draft as you type.',
+    'Gửi tới {engine}: tin nhắn bạn bấm dịch hoặc tóm tắt, và bản nháp khi bạn gõ.',
     '{engine} への送信：翻訳・要約を押したメッセージと、入力中の下書き。',
   ],
   sentManual: [
-    'Sent to {engine}: only messages you choose to translate or summarize.',
+    'Sent to {engine}: only messages you translate or summarize.',
     'Gửi tới {engine}: chỉ tin nhắn bạn bấm dịch hoặc tóm tắt.',
     '{engine} への送信：翻訳・要約を押したメッセージだけ。',
   ],
@@ -169,6 +169,11 @@ const UI_STRINGS = {
     'Google serves this model only to accounts that already used Gemini 2.5. If it fails, use {model}.',
     'Google chỉ cấp model này cho tài khoản từng dùng Gemini 2.5. Nếu lỗi, hãy dùng {model}.',
     'このモデルは Gemini 2.5 の利用実績があるアカウント専用です。エラーになる場合は {model} を使ってください。',
+  ],
+  modelHintRetiring: [
+    'OpenAI retires this model on January 14, 2027. Switch to {model}.',
+    'OpenAI ngừng model này từ ngày 14/1/2027. Hãy đổi sang {model}.',
+    'OpenAI はこのモデルを 2027 年 1 月 14 日に終了します。{model} に変更してください。',
   ],
   modelList: ['Models from the API', 'Model từ API', 'API のモデル一覧'],
   modelPick: ['Choose a model', 'Chọn model', 'モデルを選択'],

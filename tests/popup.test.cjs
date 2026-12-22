@@ -165,7 +165,7 @@ test('the interface language is separate, applies at once and is remembered', as
 
 test('the popup always says what is sent and to which engine', async t => {
   const { page } = await open(t);
-  assert.equal(await text(page, 'sentTo'), 'Sent to Google Translate: every message shown in the room, and your draft as you type.');
+  assert.equal(await text(page, 'sentTo'), 'Sent to Google Translate: every message shown, and your draft as you type.');
   assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['No summaries', 'No conversation context']);
   await page.selectOption('#engine', 'gemini');
   await page.getByText('Messages are translated with Google Translate').waitFor();
@@ -177,9 +177,9 @@ test('the popup always says what is sent and to which engine', async t => {
   await page.selectOption('#replyLang', '');
   await page.getByText('Your draft is not sent').waitFor();
   await page.uncheck('#autoTranslate');
-  await page.getByText('Sent to Gemini: only messages you choose').waitFor();
+  await page.getByText('Sent to Gemini: only messages you translate').waitFor();
   await page.selectOption('#replyLang', 'ja');
-  await page.getByText('messages you choose to translate or summarize, and your draft').waitFor();
+  await page.getByText('messages you translate or summarize, and your draft').waitFor();
 });
 
 test('clearing a model returns to the default instead of storing it', async t => {
@@ -218,14 +218,19 @@ test('every control has a name and nothing overflows in any language or theme', 
           const bad = document.documentElement.scrollWidth > innerWidth ? ['page'] : [];
           for (const el of document.querySelectorAll('h1, button, li, p, label, a')) if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) bad.push(el.id || el.textContent);
           for (const el of document.querySelectorAll('input, select')) if (el.offsetParent && !el.ariaLabel && ![...el.labels].some(l => l.textContent.trim())) bad.push(el.id);
-          // Ô chọn không được cắt chữ: đo chữ đang chọn, chừa chỗ cho mũi tên.
+          // Lựa chọn dài nhất phải vừa ô, và mọi ô chọn cùng lề với ô nhập, chừa chỗ cho mũi tên.
           const pen = document.createElement('canvas').getContext('2d');
           for (const el of document.querySelectorAll('select, #model')) {
             if (!el.offsetParent) continue;
-            pen.font = getComputedStyle(el).font;
-            const room = el.clientWidth - (el.tagName === 'SELECT' ? 32 : 16);
-            const width = pen.measureText(el.tagName === 'SELECT' ? el.selectedOptions[0].text : el.value).width;
-            if (width > room) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);
+            const css = getComputedStyle(el);
+            pen.font = css.font;
+            const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+            const texts = el.tagName === 'SELECT' ? [...el.options].map(o => o.text) : [el.value];
+            const width = Math.max(...texts.map(x => pen.measureText(x).width));
+            if (width > room + 1) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);
+            if (css.paddingLeft !== '8px') bad.push(`${el.id} left ${css.paddingLeft}`);
+            if (el.tagName === 'SELECT' && (css.appearance !== 'none' || css.paddingRight !== '30px')) bad.push(`${el.id} arrow`);
+            if (!el.closest('header') && el.offsetHeight !== 34) bad.push(`${el.id} height ${el.offsetHeight}`);
           }
           for (const el of document.querySelectorAll('body *')) {
             if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) bad.push('small ' + el.tagName);
@@ -257,6 +262,7 @@ const HEIGHTS = {
   zai: [580, ZAI],
   'missing key': [600, { engine: 'zai', zaiDefaultsVersion: 3 }],
   'old Gemini model without key': [600, { engine: 'gemini', geminiModel: 'gemini-2.5-flash-lite', zaiDefaultsVersion: 3 }],
+  'old OpenAI model without key': [600, { engine: 'openai', openaiModel: 'gpt-4o-mini', zaiDefaultsVersion: 3 }],
   'custom host': [600, CUSTOM],
   'custom host with model list': [600, CUSTOM, 'models'],
   'custom host with error': [600, CUSTOM, 'error'],
@@ -281,6 +287,17 @@ for (const [name, [limit, stored, action]] of Object.entries(HEIGHTS)) {
     for (const [state, height] of Object.entries(heights)) assert.ok(height <= limit, `${state}: ${height}px > ${limit}px`);
   });
 }
+
+test('a saved OpenAI model that is being retired is kept and explained', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'openai', openaiApiKey: 'k', openaiModel: 'gpt-4o-mini' } });
+  assert.equal(await text(page, 'modelHint'), 'OpenAI retires this model on January 14, 2027. Switch to gpt-6-luna.');
+  assert.equal(await page.inputValue('#model'), 'gpt-4o-mini');
+  await page.fill('#model', '');
+  await page.locator('#model').blur();
+  await page.locator('#modelHint').waitFor({ state: 'hidden' });
+  assert.equal(await page.inputValue('#model'), 'gpt-6-luna');
+  assert.equal('openaiModel' in (await app()).stored, false);
+});
 
 test('text and controls keep WCAG AA contrast in both themes', async t => {
   for (const colorScheme of ['light', 'dark']) {

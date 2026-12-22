@@ -2,6 +2,8 @@ const DEFAULT_ZAI_BASE_URL = 'https://api.z.ai/api/anthropic';
 // Dịch không cần model lớn: glm-4.5-air nhẹ, rẻ và tắt được thinking (~2s/tin khi đo thực tế).
 const DEFAULT_ZAI_MODEL = 'glm-4.5-air';
 const RESTRICTED_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+// OpenAI ngừng model này ngày 14/1/2027.
+const RETIRING_OPENAI_MODEL = 'gpt-4o-mini';
 
 // Mỗi nơi nhận key có ô lưu key riêng, nên đổi nhà cung cấp không bao giờ gửi key sang host khác.
 // protocol quy định rõ kiểu API, không suy từ đuôi URL. Mục không có protocol thì background gọi riêng.
@@ -12,7 +14,7 @@ const ENDPOINTS = {
     keyUrl: 'https://aistudio.google.com/apikey',
   },
   openai: {
-    name: 'OpenAI', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-4o-mini',
+    name: 'OpenAI', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
     keyUrl: 'https://platform.openai.com/api-keys',
   },
   zai: {

@@ -230,13 +230,18 @@ test('a timed-out API request gives a visible timeout error', async () => {
   assert.match(res.error, /20 seconds/);
 });
 
-test('OpenAI translation continues to use its existing model and endpoint', async () => {
-  const app = loadBackground({ engine: 'openai', openaiApiKey: 'openai-test-key' }, async (url, options) => {
-    assert.equal(url, 'https://api.openai.com/v1/chat/completions');
-    assert.equal(JSON.parse(options.body).model, 'gpt-4o-mini');
-    return success(translation);
-  });
-  assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).translated, 'Chào buổi sáng.');
+test('OpenAI uses the new default without reasoning and keeps a saved model', async () => {
+  for (const [stored, model, effort] of [[{}, 'gpt-6-luna', 'none'], [{ openaiModel: 'gpt-4o-mini' }, 'gpt-4o-mini', undefined], [{ openaiModel: 'my-model' }, 'my-model', undefined]]) {
+    const app = loadBackground({ engine: 'openai', openaiApiKey: 'openai-test-key', ...stored }, async (url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(body.model, model);
+      assert.equal(body.reasoning_effort, effort);
+      for (const key of ['temperature', 'top_p', 'max_tokens']) assert.equal(key in body, false);
+      return success(translation);
+    });
+    assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).translated, 'Chào buổi sáng.');
+  }
 });
 
 test('reply context goes into the prompt but the message is still what gets translated', async () => {

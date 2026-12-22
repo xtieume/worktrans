@@ -285,7 +285,10 @@ async function handleTranslate(text, target, context, mode) {
       return translateWithGemini(prompt, cfg.geminiApiKey, cfg.geminiModel || ENDPOINTS.gemini.defaultModel);
     }
     if (endpointId === 'openai' && cfg.openaiApiKey) {
-      return translateWithChatCompletions(prompt, { ...getEndpoint(cfg), baseUrl: 'https://api.openai.com/v1' });
+      const endpoint = { ...getEndpoint(cfg), baseUrl: 'https://api.openai.com/v1' };
+      // Model mặc định tự suy luận nếu không tắt. Model khác có thể từ chối tham số này nên không gửi.
+      return translateWithChatCompletions(prompt, endpoint,
+        endpoint.model === ENDPOINTS.openai.defaultModel ? { reasoning_effort: 'none' } : {});
     }
     if (ENDPOINTS[endpointId]?.protocol) return translateWithEndpoint(prompt, getEndpoint(cfg));
     if (summarize) throw new UiError('errSummaryNeedsAi');

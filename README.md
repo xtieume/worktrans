@@ -51,7 +51,7 @@ Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 | --- | --- | --- | :---: |
 | Google Translate | Not needed | – | No |
 | Gemini | [Get a key](https://aistudio.google.com/apikey) | `gemini-3.5-flash-lite` | Yes |
-| OpenAI | [Get a key](https://platform.openai.com/api-keys) | `gpt-4o-mini` | Yes |
+| OpenAI | [Get a key](https://platform.openai.com/api-keys) | `gpt-6-luna` | Yes |
 | Anthropic-compatible: Z.AI (GLM) | [Get a key](https://z.ai/manage-apikey/apikey-list) | `glm-4.5-air` | Yes |
 | Anthropic-compatible: Anthropic (Claude) | [Get a key](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` | Yes |
 | Anthropic-compatible or OpenAI-compatible: your own Base URL | From your provider | – | Yes |

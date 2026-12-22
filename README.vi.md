@@ -51,7 +51,7 @@ Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi đư�
 | --- | --- | --- | :---: |
 | Google Translate | Không cần | – | Không |
 | Gemini | [Lấy key](https://aistudio.google.com/apikey) | `gemini-3.5-flash-lite` | Có |
-| OpenAI | [Lấy key](https://platform.openai.com/api-keys) | `gpt-4o-mini` | Có |
+| OpenAI | [Lấy key](https://platform.openai.com/api-keys) | `gpt-6-luna` | Có |
 | Tương thích Anthropic: Z.AI (GLM) | [Lấy key](https://z.ai/manage-apikey/apikey-list) | `glm-4.5-air` | Có |
 | Tương thích Anthropic: Anthropic (Claude) | [Lấy key](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` | Có |
 | Tương thích Anthropic hoặc OpenAI: Base URL của bạn | Từ nhà cung cấp | – | Có |

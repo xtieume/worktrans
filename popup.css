@@ -13,6 +13,7 @@
   --amber: #ffbe2e;
   --notice: #fff3d6;
   --error: #b3202f;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234b5867' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -27,10 +28,11 @@
     --on-accent: #13202f;
     --notice: #3a3017;
     --error: #ff9ea8;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23aab5c2' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
   }
 }
 
-* { box-sizing: border-box; }
+*, ::before { box-sizing: border-box; }
 body {
   width: 520px;
   margin: 0;
@@ -69,7 +71,7 @@ section + section { border-top: 1px solid var(--rule); }
 #modelListRow { flex: 0 0 170px; }
 #modelList { width: 100%; }
 #endpoint { display: grid; gap: 10px; margin-top: 10px; }
-.label { display: flex; gap: 12px; }
+.label { display: flex; align-items: baseline; gap: 12px; }
 .hint, #keyLink, #capabilities { font-size: 12px; }
 .hint { color: var(--muted); }
 
@@ -84,14 +86,23 @@ select, input:not([type="checkbox"]), button {
   font: inherit;
   text-overflow: ellipsis;
 }
-select { width: auto; max-width: 100%; }
-header select { flex: none; min-height: 30px; padding: 3px 8px; border-color: transparent; }
+/* Mũi tên tự vẽ để lề trái, phải của mọi ô chọn khớp với ô nhập trên mọi hệ điều hành. */
+select {
+  appearance: none;
+  width: auto;
+  max-width: 100%;
+  padding-right: 30px;
+  background: var(--field) var(--arrow) no-repeat right 8px center / 12px;
+}
+option { background: var(--field); color: var(--ink); }
+header select { flex: none; min-height: 30px; padding-block: 3px; border-color: transparent; }
+:is(select, input):not(:disabled):hover { border-color: var(--accent); }
 input::placeholder { color: var(--muted); opacity: 1; }
 button, select, input[type="checkbox"], label[for="autoTranslate"] { cursor: pointer; }
 button { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-button:hover { background: color-mix(in srgb, var(--accent) 12%, var(--field)); }
+button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 12%, var(--field)); }
 button.primary { background: var(--accent); color: var(--on-accent); }
-button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
 :disabled { cursor: wait; opacity: .6; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 header :focus-visible { outline-color: #fff; }
@@ -107,7 +118,7 @@ a { color: var(--accent); }
   background: radial-gradient(circle at 11px 50%, var(--field-rule) 7px, transparent 7.5px) var(--field);
 }
 #autoTranslate:checked { border-color: var(--accent); background: radial-gradient(circle at 27px 50%, var(--on-accent) 7px, transparent 7.5px) var(--accent); }
-#sentTo { margin-top: 10px; text-wrap: balance; }
+#sentTo { margin-top: 10px; text-wrap: pretty; }
 
 #capabilities { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
 #capabilities li { display: flex; align-items: center; gap: 6px; }
@@ -128,3 +139,9 @@ a { color: var(--accent); }
 #apiStatus { flex: 1; min-width: 0; white-space: pre-line; }
 #apiStatus[data-state="error"] { color: var(--error); font-weight: 600; }
 #apiStatus[data-state="success"] { color: var(--accent); font-weight: 600; }
+
+/* Chế độ tương phản cao: trả ô chọn và công tắc về kiểu của hệ thống để mũi tên và trạng thái theo đúng màu người dùng. */
+@media (forced-colors: active) {
+  select { appearance: auto; background-image: none; padding-right: 8px; }
+  #autoTranslate { appearance: auto; }
+}

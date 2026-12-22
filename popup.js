@@ -112,9 +112,12 @@ async function render() {
   }
   $('model').value = settings[endpoint.modelField];
   $('model').placeholder = endpoint.defaultModel || '';
-  const restricted = endpoint.id === 'gemini' && settings.geminiModel === RESTRICTED_GEMINI_MODEL;
-  $('modelHint').hidden = !restricted;
-  if (restricted) setUi($('modelHint'), { text: ['modelHintRestricted', { model: endpoint.defaultModel }] });
+  const oldModelHint = {
+    gemini: settings.geminiModel === RESTRICTED_GEMINI_MODEL && 'modelHintRestricted',
+    openai: settings.openaiModel === RETIRING_OPENAI_MODEL && 'modelHintRetiring',
+  }[endpoint.id];
+  $('modelHint').hidden = !oldModelHint;
+  if (oldModelHint) setUi($('modelHint'), { text: [oldModelHint, { model: endpoint.defaultModel }] });
 
   const missing = await missingSetup(endpoint);
   if (currentEndpoint()?.id !== endpoint.id) return; // đã đổi công cụ trong lúc chờ
