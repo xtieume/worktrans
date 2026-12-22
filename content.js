@@ -10,7 +10,7 @@
 
   // Logo một màu: phần gập nhạt hơn, vẫn đọc được ở 12px.
   const TRANSLATE_ICON_SVG =
-    '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M24 8H56V52A20 20 0 0 0 76 72H120V88A16 16 0 0 1 104 104H64L32 128V104H24A16 16 0 0 1 8 88V24A16 16 0 0 1 24 8Z"/><path opacity=".55" d="M64 8L120 64H76A12 12 0 0 1 64 52Z"/></svg>';
+    '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
   const DEFAULTS = { uiLang: 'auto', targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja' };
   let settings = { ...DEFAULTS };

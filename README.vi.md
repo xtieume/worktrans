@@ -45,7 +45,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 
 Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi được lưu ngay.
 
-<img src="docs/popup-vi.png" width="360" alt="Popup cài đặt worktrans với giá trị mặc định">
+<img src="docs/popup-vi.png" width="520" alt="Popup cài đặt worktrans với giá trị mặc định">
 
 | Công cụ | API key | Model mặc định | Tóm tắt và bối cảnh |
 | --- | --- | --- | :---: |
@@ -81,7 +81,7 @@ worktrans không có máy chủ riêng. Trình duyệt gửi thẳng nội dung 
 - **Công cụ AI nhận thêm bối cảnh:** phần trích dẫn và tin được trả lời. Bản nháp không có hai phần này thì dùng tối đa ba tin gần nhất trong phòng.
 - **Ảnh và tệp không được gửi đi.**
 - **API key và cài đặt nằm trong `chrome.storage.sync`,** Chrome có thể đồng bộ qua tài khoản Google của bạn. Mỗi key chỉ được gửi tới nhà cung cấp mà bạn đã nhập key đó.
-- **Để ngừng gửi tự động,** tắt **Tự động dịch** và đặt **Dịch bản nháp của tôi sang** thành **Tắt**.
+- **Để ngừng gửi tự động,** tắt **Tự động dịch** và đặt **Dịch bản nháp sang** thành **Tắt**.
 
 ## Phát triển
 

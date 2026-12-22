@@ -45,7 +45,7 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 
-<img src="docs/popup-en.png" width="360" alt="worktrans settings popup with default values">
+<img src="docs/popup-en.png" width="520" alt="worktrans settings popup with default values">
 
 | Engine | API key | Default model | Summaries and context |
 | --- | --- | --- | :---: |

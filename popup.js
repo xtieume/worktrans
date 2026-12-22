@@ -81,32 +81,34 @@ async function render() {
   const endpoint = currentEndpoint();
   const engine = receiverName(endpoint);
 
-  document.querySelector(`[name="uiLang"][value="${UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto'}"]`).checked = true;
-  setUi($('uiLangHint'), { text: ['uiLangHint', { lang: UI_LANG_NAMES[resolveUiLang('auto', chrome.i18n.getUILanguage())] }] });
+  $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   for (const id of ['targetLang', 'replyLang', 'engine', 'zaiProvider']) $(id).value = settings[id];
   $('autoTranslate').checked = settings.autoTranslate;
-  setUi($('autoHint'), { text: [settings.autoTranslate ? 'autoOnHint' : 'autoOffHint', { engine }] });
-  setUi($('replyHint'), { text: settings.replyLang ? ['replyOnHint', { engine }] : ['replyOffHint'] });
+  const sent = settings.autoTranslate
+    ? settings.replyLang ? 'sentAutoDraft' : 'sentAuto'
+    : settings.replyLang ? 'sentDraft' : 'sentManual';
+  setUi($('sentTo'), { text: [sent, { engine }] });
 
   const usesAi = !!endpoint && engine !== 'Google Translate';
   showCapability($('capSummary'), usesAi, 'capSummary');
   showCapability($('capContext'), usesAi, 'capContext');
 
+  $('providerRow').hidden = settings.engine !== 'zai';
   $('endpoint').hidden = !endpoint;
   if (!endpoint) return;
-  $('providerRow').hidden = settings.engine !== 'zai';
   $('baseUrlRow').hidden = !endpoint.urlField;
-  $('actions').hidden = !endpoint.protocol;
+  $('actions').hidden = $('loadModels').hidden = !endpoint.protocol;
   if (endpoint.urlField) {
     $('baseUrl').value = settings[endpoint.urlField];
     $('baseUrl').placeholder = endpoint.urlExample;
     setUi($('baseUrlHint'), { text: [endpoint.id === 'compat' ? 'baseUrlHintOpenai' : 'baseUrlHintAnthropic'] });
   }
   $('apiKey').value = settings[endpoint.keyField];
-  $('keyHint').hidden = !endpoint.keyUrl;
+  $('keyLink').hidden = !endpoint.keyUrl;
   if (endpoint.keyUrl) {
     $('keyLink').href = endpoint.keyUrl;
-    setUi($('keyLink'), { text: ['getKey', { host: new URL(endpoint.keyUrl).host }] });
+    setUi($('keyLink'), { text: ['getKey'] });
+    $('keyLink').title = new URL(endpoint.keyUrl).host;
   }
   $('model').value = settings[endpoint.modelField];
   $('model').placeholder = endpoint.defaultModel || '';
@@ -128,7 +130,8 @@ function showApiStatus(strings, state = '') {
 
 function setKeyVisible(visible) {
   $('apiKey').type = visible ? 'text' : 'password';
-  setUi($('toggleKey'), { text: [visible ? 'hideKey' : 'showKey'], label: [visible ? 'hideKeyLabel' : 'showKeyLabel'] });
+  const key = visible ? 'hideKeyLabel' : 'showKeyLabel';
+  setUi($('toggleKey'), { label: [key], title: [key] });
 }
 
 function resetApiPanel() {
@@ -137,11 +140,11 @@ function resetApiPanel() {
   setKeyVisible(false);
 }
 
-document.querySelectorAll('[name="uiLang"]').forEach(radio => radio.addEventListener('change', () => {
-  uiLang = resolveUiLang(radio.value, chrome.i18n.getUILanguage());
+$('uiLang').addEventListener('change', () => {
+  uiLang = resolveUiLang($('uiLang').value, chrome.i18n.getUILanguage());
   refreshUi();
-  save({ uiLang: radio.value });
-}));
+  save({ uiLang: $('uiLang').value });
+});
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
 $('autoTranslate').addEventListener('change', () => save({ autoTranslate: $('autoTranslate').checked }));
 for (const id of ['engine', 'zaiProvider']) {
@@ -177,7 +180,7 @@ $('modelList').addEventListener('change', () => {
 });
 
 async function runApiAction(type) {
-  const controls = document.querySelectorAll('#engine, #endpoint select, #endpoint input, #endpoint button');
+  const controls = document.querySelectorAll('#engine, #zaiProvider, #endpoint select, #endpoint input, #endpoint button');
   controls.forEach(el => { el.disabled = true; });
   try {
     const { keyField, modelField, urlField } = currentEndpoint();

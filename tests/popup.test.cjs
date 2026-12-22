@@ -14,7 +14,7 @@ const CUSTOM = { engine: 'zai', zaiProvider: 'custom', customApiKey: 'test-key',
 
 // Mở popup thật trong trình duyệt, chỉ giả lập API của chrome.
 async function open(t, { stored = {}, response = { ok: true, translated: 'Chào buổi sáng.' }, granted = true, browserLang = 'en-US', failSave = false, colorScheme } = {}) {
-  const page = await browser.newPage({ viewport: { width: 360, height: 600 }, colorScheme });
+  const page = await browser.newPage({ viewport: { width: 520, height: 600 }, colorScheme });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
@@ -36,7 +36,7 @@ async function open(t, { stored = {}, response = { ok: true, translated: 'Chào 
     };
   }, { stored, response, granted, browserLang, failSave });
   await page.goto(url);
-  await page.locator('[name="uiLang"]:checked').waitFor({ state: 'attached' });
+  await page.locator('#sentTo:not(:empty)').waitFor();
   return { page, app: () => page.evaluate(() => ({ ...app })) };
 }
 const text = (page, id) => page.locator('#' + id).innerText();
@@ -128,7 +128,7 @@ test('API errors are visible in the chosen language and buttons become usable ag
   await page.click('#testTranslate');
   await page.getByText('Z.AI: too many requests').waitFor();
   assert.equal(await page.isEnabled('#testTranslate') && await page.isEnabled('#loadModels'), true);
-  await page.getByRole('radio', { name: '日本語' }).click();
+  await page.selectOption('#uiLang', 'ja');
   assert.match(await text(page, 'apiStatus'), /^Z\.AI：リクエストが多すぎます/);
 });
 
@@ -153,32 +153,33 @@ test('fields cannot be changed while a request is in flight', async t => {
 
 test('the interface language is separate, applies at once and is remembered', async t => {
   const { page, app } = await open(t, { browserLang: 'ja', stored: { targetLang: 'en', geminiApiKey: 'keep' } });
-  assert.equal(await page.isChecked('[name="uiLang"][value="auto"]'), true);
-  assert.equal(await text(page, 'readTitle'), 'メッセージを読む');
-  await page.getByRole('radio', { name: 'Tiếng Việt' }).click();
-  assert.equal(await text(page, 'readTitle'), 'Đọc tin nhắn');
+  assert.equal(await page.inputValue('#uiLang'), 'auto');
+  assert.equal(await page.locator('label[for="engine"]').innerText(), 'エンジン');
+  await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện / Interface language / 表示言語' }).selectOption('vi');
+  assert.equal(await page.locator('label[for="engine"]').innerText(), 'Công cụ');
   await page.getByText('Đã lưu').waitFor();
   assert.equal(await page.getAttribute('html', 'lang'), 'vi');
-  assert.match(await page.locator('.ui-lang legend').innerText(), /Ngôn ngữ giao diện \/ Interface language \/ 表示言語/);
   const { stored } = await app();
   assert.deepEqual([stored.uiLang, stored.targetLang, stored.geminiApiKey], ['vi', 'en', 'keep']);
-  await page.locator('[name="uiLang"][value="vi"]').press('ArrowRight');
-  assert.equal((await app()).stored.uiLang, 'en');
 });
 
-test('hints name the engine that really receives messages', async t => {
+test('the popup always says what is sent and to which engine', async t => {
   const { page } = await open(t);
-  assert.match(await text(page, 'autoHint'), /sent to Google Translate/);
+  assert.equal(await text(page, 'sentTo'), 'Sent to Google Translate: every message shown in the room, and your draft as you type.');
   assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['No summaries', 'No conversation context']);
   await page.selectOption('#engine', 'gemini');
   await page.getByText('Messages are translated with Google Translate').waitFor();
-  assert.match(await text(page, 'autoHint'), /sent to Google Translate/);
+  assert.match(await text(page, 'sentTo'), /^Sent to Google Translate:/);
   await page.fill('#apiKey', 'k');
   await page.locator('#apiKey').blur();
-  await page.getByText('sent to Gemini').first().waitFor();
+  await page.getByText('Sent to Gemini: every message').waitFor();
   assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['Summaries', 'Uses conversation context']);
+  await page.selectOption('#replyLang', '');
+  await page.getByText('Your draft is not sent').waitFor();
   await page.uncheck('#autoTranslate');
-  await page.getByText('only when you press Translate').waitFor();
+  await page.getByText('Sent to Gemini: only messages you choose').waitFor();
+  await page.selectOption('#replyLang', 'ja');
+  await page.getByText('messages you choose to translate or summarize, and your draft').waitFor();
 });
 
 test('clearing a model returns to the default instead of storing it', async t => {
@@ -210,17 +211,29 @@ test('every control has a name and nothing overflows in any language or theme', 
   for (const colorScheme of ['light', 'dark']) {
     const { page } = await open(t, { colorScheme });
     for (const lang of ['auto', 'vi', 'en', 'ja']) {
-      await page.locator(`[name="uiLang"][value="${lang}"]`).check({ force: true });
+      await page.selectOption('#uiLang', lang);
       for (const engine of ['google', 'gemini', 'openai', 'zai', 'compat']) {
         await page.selectOption('#engine', engine);
         const problems = await page.evaluate(() => {
           const bad = document.documentElement.scrollWidth > innerWidth ? ['page'] : [];
-          for (const el of document.querySelectorAll('button, .segments span, li, p, label, h2')) if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) bad.push(el.id || el.textContent);
-          for (const el of document.querySelectorAll('input, select')) if (el.offsetParent && ![...el.labels].some(l => l.textContent.trim())) bad.push(el.id);
+          for (const el of document.querySelectorAll('h1, button, li, p, label, a')) if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) bad.push(el.id || el.textContent);
+          for (const el of document.querySelectorAll('input, select')) if (el.offsetParent && !el.ariaLabel && ![...el.labels].some(l => l.textContent.trim())) bad.push(el.id);
+          // Ô chọn không được cắt chữ: đo chữ đang chọn, chừa chỗ cho mũi tên.
+          const pen = document.createElement('canvas').getContext('2d');
+          for (const el of document.querySelectorAll('select, #model')) {
+            if (!el.offsetParent) continue;
+            pen.font = getComputedStyle(el).font;
+            const room = el.clientWidth - (el.tagName === 'SELECT' ? 32 : 16);
+            const width = pen.measureText(el.tagName === 'SELECT' ? el.selectedOptions[0].text : el.value).width;
+            if (width > room) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);
+          }
+          for (const el of document.querySelectorAll('body *')) {
+            if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) bad.push('small ' + el.tagName);
+          }
           // Tương phản chữ tối thiểu 4.5:1
           const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
           const rgb = s => s.match(/[\d.]+/g).map(Number);
-          for (const el of document.querySelectorAll('h1, h2, legend, label, p, a, button, select, input:not([type="checkbox"], [type="radio"]), li, .segments span')) {
+          for (const el of document.querySelectorAll('h1, label, p, a, button, select, input:not([type="checkbox"]), li')) {
             if (!el.offsetParent) continue;
             let bg = el;
             while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
@@ -233,5 +246,63 @@ test('every control has a name and nothing overflows in any language or theme', 
         assert.deepEqual(problems, [], `${colorScheme} ${lang} ${engine}`);
       }
     }
+  }
+});
+
+// Chrome giới hạn popup cao 600px. Quá mức này người dùng phải cuộn.
+const HEIGHTS = {
+  google: [580, { zaiDefaultsVersion: 3 }],
+  gemini: [580, { engine: 'gemini', geminiApiKey: 'k', zaiDefaultsVersion: 3 }],
+  openai: [580, { engine: 'openai', openaiApiKey: 'k', zaiDefaultsVersion: 3 }],
+  zai: [580, ZAI],
+  'missing key': [600, { engine: 'zai', zaiDefaultsVersion: 3 }],
+  'old Gemini model without key': [600, { engine: 'gemini', geminiModel: 'gemini-2.5-flash-lite', zaiDefaultsVersion: 3 }],
+  'custom host': [600, CUSTOM],
+  'custom host with model list': [600, CUSTOM, 'models'],
+  'custom host with error': [600, CUSTOM, 'error'],
+  'OpenAI-compatible host': [600, { engine: 'compat', compatApiKey: 'k', compatModel: 'm', compatBaseUrl: 'https://proxy.example/v1', zaiDefaultsVersion: 3 }],
+};
+for (const [name, [limit, stored, action]] of Object.entries(HEIGHTS)) {
+  test(`the popup fits without scrolling: ${name}`, async t => {
+    const heights = {};
+    for (const colorScheme of ['light', 'dark']) {
+      for (const lang of ['vi', 'en', 'ja']) {
+        const response = action === 'models' ? { ok: true, models: ['a', 'provider/some-very-long-model-name-2026-12-22-preview'] }
+          : { ok: false, error: 'x', errorKey: 'errTimeout', errorParams: { provider: 'proxy.example', seconds: 60 } };
+        const { page } = await open(t, { stored: { ...stored, uiLang: lang }, response, colorScheme });
+        if (action) {
+          await page.click(action === 'models' ? '#loadModels' : '#testTranslate');
+          await page.locator(`#apiStatus[data-state="${action === 'models' ? 'success' : 'error'}"]`).waitFor();
+        }
+        heights[`${lang} ${colorScheme}`] = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
+      }
+    }
+    t.diagnostic(`${name}: ${JSON.stringify(heights)}`);
+    for (const [state, height] of Object.entries(heights)) assert.ok(height <= limit, `${state}: ${height}px > ${limit}px`);
+  });
+}
+
+test('text and controls keep WCAG AA contrast in both themes', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    const { page } = await open(t, { colorScheme });
+    const low = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const luminance = name => {
+        const [r, g, b] = css.getPropertyValue(name).match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16) / 255)
+          .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const pairs = [
+        ['--ink', '--surface', 4.5], ['--ink', '--field', 4.5], ['--ink', '--notice', 4.5],
+        ['--muted', '--surface', 4.5], ['--muted', '--field', 4.5],
+        ['--accent', '--surface', 4.5], ['--accent', '--field', 4.5], ['--on-accent', '--accent', 4.5],
+        ['--error', '--surface', 4.5], ['--field-rule', '--surface', 3], ['--field-rule', '--field', 3],
+      ];
+      return pairs.map(([a, b, min]) => {
+        const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+        return { pair: `${a} on ${b}`, ratio: (light + 0.05) / (dark + 0.05), min };
+      }).filter(x => x.ratio < x.min);
+    });
+    assert.deepEqual(low, [], colorScheme);
   }
 });

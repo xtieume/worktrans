@@ -1,7 +1,6 @@
 // Mọi chữ hiển thị cho người dùng nằm trong bảng này, theo thứ tự [en, vi, ja].
 // Popup, content script và background đều dùng chung. tests/i18n.test.cjs chặn chữ viết cứng ngoài bảng.
 const UI_LANGS = ['en', 'vi', 'ja'];
-const UI_LANG_NAMES = { en: 'English', vi: 'Tiếng Việt', ja: '日本語' };
 
 const UI_STRINGS = {
   // Nút và khung trong Chatwork
@@ -114,37 +113,34 @@ const UI_STRINGS = {
   ],
 
   // Popup
-  uiLangAuto: ['Automatic (follow browser)', 'Tự động (theo trình duyệt)', '自動（ブラウザーに合わせる）'],
-  uiLangHint: [
-    'Changes buttons and messages only, not the translation language. Your browser uses {lang}.',
-    'Chỉ đổi chữ trên nút và thông báo, không đổi ngôn ngữ dịch. Trình duyệt đang dùng {lang}.',
-    'ボタンやメッセージの表示だけが変わります。翻訳先の言語は変わりません。ブラウザーの言語：{lang}',
-  ],
-  readSection: ['Reading messages', 'Đọc tin nhắn', 'メッセージを読む'],
-  targetLang: ['Translate and summarize messages into', 'Dịch và tóm tắt tin nhắn sang', 'メッセージの翻訳・要約先'],
+  uiLangAuto: ['Automatic', 'Tự động', '自動'],
+  targetLang: ['Translate, summarize into', 'Dịch và tóm tắt sang', '翻訳・要約先の言語'],
   autoTranslate: ['Translate automatically', 'Tự động dịch', '自動で翻訳'],
-  autoOnHint: [
-    'Every message shown in the room is sent to {engine}.',
-    'Mọi tin nhắn đang hiện trong phòng đều được gửi tới {engine}.',
-    'ルームに表示されたすべてのメッセージが {engine} に送信されます。',
-  ],
-  autoOffHint: [
-    'A message is sent to {engine} only when you press Translate.',
-    'Tin nhắn chỉ được gửi tới {engine} khi bạn bấm Dịch.',
-    '「翻訳」を押したメッセージだけが {engine} に送信されます。',
-  ],
-  writeSection: ['Writing messages', 'Viết tin nhắn', 'メッセージを書く'],
-  replyLang: ['Translate my draft into', 'Dịch bản nháp của tôi sang', '下書きの翻訳先'],
+  replyLang: ['Translate my draft into', 'Dịch bản nháp sang', '下書きの翻訳先'],
   replyOff: ['Off', 'Tắt', 'オフ'],
-  replyOnHint: [
-    'While you type, your draft is sent to {engine}. The translation appears above the message box.',
-    'Khi bạn gõ, bản nháp được gửi tới {engine}. Bản dịch hiện phía trên ô soạn tin.',
-    '入力中の下書きが {engine} に送信され、訳文が入力欄の上に表示されます。',
+  // Luôn hiện rõ nội dung nào được gửi tới đâu, theo công tắc tự động dịch và ô dịch bản nháp.
+  sentAutoDraft: [
+    'Sent to {engine}: every message shown in the room, and your draft as you type.',
+    'Gửi tới {engine}: mọi tin nhắn đang hiện trong phòng, và bản nháp khi bạn đang gõ.',
+    '{engine} への送信：ルームに表示された全メッセージと、入力中の下書き。',
   ],
-  replyOffHint: ['Drafts are not translated.', 'Không dịch bản nháp.', '下書きは翻訳されません。'],
-  engineSection: ['Translation engine', 'Công cụ dịch', '翻訳エンジン'],
+  sentAuto: [
+    'Sent to {engine}: every message shown in the room. Your draft is not sent.',
+    'Gửi tới {engine}: mọi tin nhắn đang hiện trong phòng. Bản nháp không được gửi.',
+    '{engine} への送信：ルームに表示された全メッセージ。下書きは送信されません。',
+  ],
+  sentDraft: [
+    'Sent to {engine}: messages you choose to translate or summarize, and your draft as you type.',
+    'Gửi tới {engine}: tin nhắn bạn bấm dịch hoặc tóm tắt, và bản nháp khi bạn đang gõ.',
+    '{engine} への送信：翻訳・要約を押したメッセージと、入力中の下書き。',
+  ],
+  sentManual: [
+    'Sent to {engine}: only messages you choose to translate or summarize.',
+    'Gửi tới {engine}: chỉ tin nhắn bạn bấm dịch hoặc tóm tắt.',
+    '{engine} への送信：翻訳・要約を押したメッセージだけ。',
+  ],
   engine: ['Engine', 'Công cụ', 'エンジン'],
-  engineGoogle: ['Google Translate (free, no key)', 'Google Translate (miễn phí, không cần key)', 'Google 翻訳（無料・キー不要）'],
+  engineGoogle: ['Google Translate (free)', 'Google Translate (miễn phí)', 'Google 翻訳（無料）'],
   engineAnthropic: ['Anthropic-compatible', 'Tương thích Anthropic', 'Anthropic 互換'],
   engineOpenaiCompat: ['OpenAI-compatible', 'Tương thích OpenAI', 'OpenAI 互換'],
   capSummaryYes: ['Summaries', 'Có tóm tắt', '要約あり'],
@@ -155,30 +151,28 @@ const UI_STRINGS = {
   providerCustom: ['Custom', 'Tùy chỉnh', 'カスタム'],
   baseUrl: ['Base URL', 'Base URL', 'Base URL'],
   baseUrlHintAnthropic: [
-    'Server that supports the Anthropic Messages API. Your key is sent only to this address.',
+    'Must support the Anthropic Messages API. Your key is sent only here.',
     'Máy chủ hỗ trợ Anthropic Messages API. Key chỉ được gửi tới địa chỉ này.',
     'Anthropic Messages API に対応したサーバー。キーはこのアドレスにだけ送信されます。',
   ],
   baseUrlHintOpenai: [
-    'Server that supports the Chat Completions API. Your key is sent only to this address.',
+    'Must support the Chat Completions API. Your key is sent only here.',
     'Máy chủ hỗ trợ Chat Completions API. Key chỉ được gửi tới địa chỉ này.',
     'Chat Completions API に対応したサーバー。キーはこのアドレスにだけ送信されます。',
   ],
   apiKey: ['API key', 'API key', 'API キー'],
-  showKey: ['Show', 'Hiện', '表示'],
-  hideKey: ['Hide', 'Ẩn', '隠す'],
   showKeyLabel: ['Show API key', 'Hiện API key', 'API キーを表示'],
   hideKeyLabel: ['Hide API key', 'Ẩn API key', 'API キーを隠す'],
-  getKey: ['Get a key at {host}', 'Lấy key tại {host}', '{host} でキーを取得'],
+  getKey: ['Get a key', 'Lấy key', 'キーを取得'],
   model: ['Model', 'Model', 'モデル'],
   modelHintRestricted: [
     'Google serves this model only to accounts that already used Gemini 2.5. If it fails, use {model}.',
     'Google chỉ cấp model này cho tài khoản từng dùng Gemini 2.5. Nếu lỗi, hãy dùng {model}.',
     'このモデルは Gemini 2.5 の利用実績があるアカウント専用です。エラーになる場合は {model} を使ってください。',
   ],
-  modelList: ['Models from the API', 'Model do API cung cấp', 'API のモデル一覧'],
+  modelList: ['Models from the API', 'Model từ API', 'API のモデル一覧'],
   modelPick: ['Choose a model', 'Chọn model', 'モデルを選択'],
-  loadModels: ['Get models', 'Lấy danh sách', '一覧を取得'],
+  loadModels: ['Get list', 'Danh sách', '一覧'],
   testTranslate: ['Test translation', 'Dịch thử', '翻訳をテスト'],
   noKeyFallback: [
     'No API key yet. Messages are translated with Google Translate and summaries are unavailable.',

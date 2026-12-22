@@ -5,17 +5,17 @@
   gap: 4px;
   margin: 6px 0 8px 8px;
   padding: 2px 8px;
-  border: 1px solid rgba(0, 107, 84, 0.35);
+  border: 1px solid rgba(31, 58, 95, 0.35);
   border-radius: 12px;
-  background: rgba(0, 107, 84, 0.08);
-  color: #006b54;
+  background: rgba(31, 58, 95, 0.08);
+  color: #1f3a5f;
   font-size: 12px;
   line-height: 1.6;
   cursor: pointer;
 }
 
 .cwt-translate-btn:hover {
-  background: rgba(0, 107, 84, 0.16);
+  background: rgba(31, 58, 95, 0.16);
 }
 
 .cwt-translate-btn .cwt-translate-icon {
@@ -48,7 +48,7 @@
 /* khối bản dịch: kế thừa class gốc của <pre> (font, cỡ chữ, xuống dòng),
    chỉ thêm 1 viền trái nhạt để phân biệt với tin nhắn gốc */
 .cwt-translated-text {
-  border-left: 3px solid #0a8f6c;
+  border-left: 3px solid #1f3a5f;
   padding-left: 6px;
   margin-top: 2px;
   white-space: pre-wrap;
@@ -57,7 +57,7 @@
 .cwt-translated-text a[href] {
   overflow-wrap: anywhere;
   white-space: normal;
-  color: #006b54;
+  color: #1f3a5f;
   text-decoration: underline;
 }
 
@@ -65,9 +65,9 @@
 .cwt-compose-panel {
   margin: 4px 8px;
   padding: 6px 8px;
-  border-left: 3px solid #0a8f6c;
+  border-left: 3px solid #1f3a5f;
   border-radius: 4px;
-  background: rgba(0, 107, 84, 0.08);
+  background: rgba(31, 58, 95, 0.08);
   font-size: 13px;
   max-height: 160px;
   overflow-y: auto;
@@ -78,16 +78,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #006b54;
+  color: #1f3a5f;
   font-size: 11px;
   margin-bottom: 2px;
 }
 .cwt-compose-copy {
   padding: 1px 8px;
-  border: 1px solid rgba(0, 107, 84, 0.5);
+  border: 1px solid rgba(31, 58, 95, 0.5);
   border-radius: 10px;
   background: #fff;
-  color: #006b54;
+  color: #1f3a5f;
   font-size: 11px;
   cursor: pointer;
 }
@@ -96,26 +96,26 @@
 .cwt-compose-back {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px dashed rgba(0, 107, 84, 0.35);
+  border-top: 1px dashed rgba(31, 58, 95, 0.35);
   color: #666;
   font-size: 12px;
   white-space: pre-wrap;
 }
-.cwt-compose-back-label { color: #006b54; font-size: 11px; }
+.cwt-compose-back-label { color: #1f3a5f; font-size: 11px; }
 
 .cwt-send-translated {
   margin-right: 8px;
   padding: 0 12px;
-  border: 1px solid #0a8f6c;
+  border: 1px solid #1f3a5f;
   border-radius: 4px;
   background: #fff;
-  color: #006b54;
+  color: #1f3a5f;
   font-size: 13px;
   font-weight: bold;
   cursor: pointer;
   align-self: stretch;
 }
-.cwt-send-translated:hover { background: rgba(0, 107, 84, 0.1); }
+.cwt-send-translated:hover { background: rgba(31, 58, 95, 0.1); }
 
 /* popover dịch tự do: popover native nằm ở top layer, tự đặt vị trí bằng bottom/right.
    Trái: ô gõ, phải: bản dịch. */
@@ -126,7 +126,7 @@
   width: 760px;
   max-width: calc(100vw - 16px);
   padding: 10px;
-  border: 1px solid rgba(0, 107, 84, 0.5);
+  border: 1px solid rgba(31, 58, 95, 0.5);
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
@@ -162,13 +162,13 @@
 .cwt-summary-btn {
   margin-left: 4px;
   border-color: rgba(178, 120, 0, 0.45);
-  background: rgba(242, 176, 30, 0.12);
+  background: rgba(255, 190, 46, 0.12);
   color: #7a5200;
 }
-.cwt-summary-btn:hover { background: rgba(242, 176, 30, 0.24); }
+.cwt-summary-btn:hover { background: rgba(255, 190, 46, 0.24); }
 
 :is(.cwt-translate-btn, .cwt-send-translated, .cwt-compose-copy, .cwt-free-input):focus-visible {
-  outline: 2px solid #006b54;
+  outline: 2px solid #1f3a5f;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -176,8 +176,8 @@
 }
 /* khối tóm tắt dưới tin nhắn, viền màu khác bản dịch để phân biệt */
 .cwt-summary-text {
-  border-left: 3px solid #f2b01e;
-  background: rgba(242, 176, 30, 0.08);
+  border-left: 3px solid #ffbe2e;
+  background: rgba(255, 190, 46, 0.08);
   padding: 4px 8px;
   margin-top: 4px;
   white-space: pre-wrap;
