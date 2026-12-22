@@ -1,80 +1,160 @@
+<div align="center">
+
+<img src="icons/icon128.png" width="96" height="96" alt="worktrans icon">
+
 # worktrans
 
-Extension Chrome thêm nút **Dịch** và **Tóm tắt** vào từng tin nhắn trên Chatwork, và dịch tin bạn đang soạn.
+Translate and summarize Chatwork messages without leaving the conversation.
 
-> Khi mới cài, tự động dịch đang **bật** và công cụ dịch là Google Translate. Mở Chatwork là tin nhắn trong phòng được gửi tới Google để dịch. Xem [Quyền riêng tư](#quyền-riêng-tư) trước khi dùng.
+[![Release](https://img.shields.io/github/v/release/xtieume/worktrans)](https://github.com/xtieume/worktrans/releases/latest)
+[![Test and release](https://github.com/xtieume/worktrans/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 
-## Cài đặt
+**English** · [Tiếng Việt](README.vi.md)
 
-1. Tải `worktrans-vX.Y.Z.zip` ở trang [Releases](https://github.com/xtieume/worktrans/releases/latest).
-2. Giải nén vào một thư mục cố định, ví dụ `worktrans`. Đừng xóa hay di chuyển thư mục này sau khi cài.
-3. Mở `chrome://extensions`, bật **Developer mode**.
-4. Bấm **Load unpacked**, chọn thư mục có file `manifest.json`.
-5. Tải lại trang Chatwork.
+<img src="docs/demo-en.png" width="640" alt="The extension running on a sample page with fictional messages and canned responses.">
 
-Muốn tắt tự động dịch trước khi mở Chatwork: bấm biểu tượng worktrans, bỏ chọn **Tự động dịch tất cả tin nhắn**.
+<sub>The extension running on a sample page with fictional messages and canned responses.</sub>
 
-## Cập nhật mà giữ cài đặt
+</div>
 
-1. Tải bản mới, thay toàn bộ file trong **đúng thư mục cũ** bằng file mới.
-2. Ở `chrome://extensions`, bấm nút tải lại của worktrans, rồi tải lại trang Chatwork.
+> [!IMPORTANT]
+> Automatic translation is **on** by default and uses Google Translate. After installation, opening a Chatwork room sends its loaded messages to Google. Read [Privacy](#privacy) before you start.
 
-Đừng bấm **Remove** và đừng nạp từ thư mục khác: Chrome sẽ coi là extension mới và mất cài đặt.
+## Contents
 
-## Chọn công cụ dịch
+- [Features](#features)
+- [Installation](#installation)
+- [Updating](#updating)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [Privacy](#privacy)
+- [Development](#development)
+- [Releasing](#releasing)
+- [Contributing](#contributing)
 
-Bấm biểu tượng worktrans để đổi. Cài đặt được lưu ngay.
+## Features
 
-| Công cụ | Khóa API | Dịch | Tóm tắt |
-| --- | --- | --- | --- |
-| Google Translate (mặc định) | Không cần | Có | Không |
-| Gemini | [Lấy khóa](https://aistudio.google.com/apikey) | Có | Có |
-| OpenAI | [Lấy khóa](https://platform.openai.com/api-keys) | Có | Có |
-| Z.AI (GLM) | [Lấy khóa](https://z.ai/manage-apikey/apikey-list) | Có | Có |
+- **Message translation.** Translate one message with a button, or every message automatically. Links, images and attachments stay in place.
+- **Summaries.** Get a short summary below a message, together with its images.
+- **Compose in your language.** See a translation while you type, plus a back-translation to check the meaning.
+- **Quick translation.** Translate any text in a separate panel without touching the chat box.
+- **Your choice of engine.** Google Translate, Gemini, OpenAI or Z.AI.
+- **Seven languages.** Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai.
 
-- Dùng khóa API có thể mất phí theo nhà cung cấp.
-- Chọn Gemini hoặc OpenAI mà chưa nhập khóa thì tin vẫn được dịch bằng Google Translate.
-- Z.AI cho đổi URL API, lấy danh sách model và có nút **Test dịch**. Dùng URL ở tên miền khác thì Chrome sẽ hỏi quyền truy cập.
-- Ngôn ngữ hỗ trợ: Việt, Anh, Nhật, Trung (giản thể), Hàn, Pháp, Thái.
+The extension's interface is in Vietnamese. This guide gives each label with its English meaning.
 
-## Cách dùng
+## Installation
 
-- **Dịch**: hiện bản dịch thay cho chữ gốc, giữ nguyên ảnh và tệp. Bấm **Xem bản gốc** để quay lại.
-- **Tóm tắt**: hiện tóm tắt ngay dưới tin, kèm ảnh trong tin. Bấm lần nữa để ẩn.
-- **Dịch ô soạn**: gõ trong ô chat, bản dịch hiện phía trên cùng bản dịch ngược để kiểm tra ý. Mặc định dịch sang tiếng Nhật; đổi ngôn ngữ hoặc tắt trong popup.
-- **Gửi bản dịch**: thay nội dung đang gõ bằng bản dịch rồi **gửi ngay**, giữ thẻ trả lời, trích dẫn và To.
-- **Dịch nhanh**: mở khung dịch riêng, không đụng tới ô chat.
+1. Download `worktrans-vX.Y.Z.zip` from the [latest release](https://github.com/xtieume/worktrans/releases/latest).
+2. Extract it to a permanent folder, for example `worktrans`. Chrome loads the extension from this folder, so do not move or delete it.
+3. Open `chrome://extensions` and turn on **Developer mode**.
+4. Click **Load unpacked** and select the folder that contains `manifest.json`.
+5. Reload any open Chatwork tab.
 
-Phần trích dẫn trong tin không được dịch hay tóm tắt.
+To turn off automatic translation first, click the worktrans icon and clear **Tự động dịch tất cả tin nhắn** (Translate all messages automatically) before you open Chatwork.
 
-## Quyền riêng tư
+## Updating
 
-Extension gửi nội dung thẳng tới công cụ dịch bạn chọn, không qua máy chủ của dự án này. Nơi nhận xử lý dữ liệu theo chính sách của họ. Nội dung được gửi gồm:
+1. Download the new release and replace all files in the **same folder**.
+2. Open `chrome://extensions`, click the reload button on the worktrans card, then reload Chatwork.
 
-- **Tự động dịch đang bật**: nội dung các tin đang tải trong phòng bạn mở và tin mới tới, không cần bấm nút.
-- **Bấm Dịch hoặc Tóm tắt**: nội dung tin đó.
-- **Ô soạn và Dịch nhanh**: nội dung đang gõ, kể cả khi chưa gửi. Với ô soạn, bản dịch cũng được gửi lại để dịch ngược.
-- **Bối cảnh, chỉ với Gemini, OpenAI và Z.AI**: phần trích dẫn trong tin cần dịch và tin mà nó trả lời, nếu đang hiện trên trang. Với ô soạn là tin đang trả lời hoặc trích dẫn; nếu không có thì là tối đa 3 tin cuối trong phòng.
+> [!WARNING]
+> Do not click **Remove**, and do not load the new version from another folder. Chrome would treat it as a new extension and your settings would be lost.
 
-Extension không gửi file ảnh hay tệp đính kèm tới công cụ dịch.
+## Configuration
 
-Khóa API và cài đặt lưu trong `chrome.storage.sync`, nên có thể đồng bộ qua tài khoản Google nếu Chrome đang bật đồng bộ.
+Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 
-Nếu phòng có thông tin mật, hãy tắt tự động dịch và đặt **Dịch ô soạn tin sang** thành **Tắt**.
+<img src="docs/popup.png" width="344" alt="worktrans settings popup with default values">
 
-## Chạy test
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| **Ngôn ngữ dịch mặc định** | Language you read | Vietnamese |
+| **Tự động dịch tất cả tin nhắn** | Translate all messages automatically | On |
+| **Dịch ô soạn tin sang** | Language to translate your drafts into, or **Tắt** (Off) | Japanese |
+| **Công cụ dịch** | Translation engine | Google Translate |
 
-Cần Node.js, Google Chrome, `zip` và `unzip`.
+### Engines and API keys
+
+| Engine | API key | Default model | Translate | Summarize |
+| --- | --- | --- | :---: | :---: |
+| Google Translate | Not needed | – | Yes | No |
+| Gemini | [Get a key](https://aistudio.google.com/apikey) | `gemini-2.5-flash-lite` | Yes | Yes |
+| OpenAI | [Get a key](https://platform.openai.com/api-keys) | `gpt-4o-mini` | Yes | Yes |
+| Z.AI (GLM) | [Get a key](https://z.ai/manage-apikey/apikey-list) | `glm-4.5-air` | Yes | Yes |
+
+- Your provider may charge for API use.
+- If you select Gemini or OpenAI without a key, translation falls back to Google Translate.
+- For Z.AI you can change the API URL, load the model list and run a test translation. Chrome asks for permission when the URL uses a new domain.
+
+## Usage
+
+| Button | What it does |
+| --- | --- |
+| **Dịch** (Translate) | Shows the translation in place of the text. Click **Xem bản gốc** (Show original) to switch back. |
+| **Tóm tắt** (Summarize) | Shows a summary below the message. Click again to hide it. |
+| **Gửi bản dịch** (Send translation) | Replaces your draft with its translation and **sends it immediately**. Reply, quote and To tags are kept. |
+| **Dịch nhanh** (Quick translate) | Opens a separate translation panel. |
+
+When you type in the chat box, the translation appears above it with a **Copy** button. The line **Dịch ngược** (Back-translation) translates the result back into your reading language.
+
+Quoted text inside a message is not translated or summarized.
+
+## Privacy
+
+worktrans has no server of its own. It sends text directly from your browser to the engine you select, and that provider's terms apply. It sends:
+
+- **With automatic translation on:** the text of messages loaded in the rooms you open, and of new messages as they arrive. You do not need to click anything.
+- **When you click Dịch or Tóm tắt:** the text of that message.
+- **While you type in the chat box or the quick translation panel:** your draft, even if you never send it. For the chat box, the translation is also sent back for the back-translation.
+- **As context, with Gemini, OpenAI and Z.AI only:** quoted text and the message being replied to, if it is on the page. If a draft has no reply or quote, up to three of the latest messages in the room are used.
+
+Images and attached files are not sent to the engine.
+
+API keys and settings are stored in `chrome.storage.sync`. Chrome may sync them through your Google account if sync is on.
+
+For confidential rooms, turn off automatic translation and set **Dịch ô soạn tin sang** to **Tắt** (Off).
+
+## Development
+
+The extension is plain JavaScript with no build step. To work on it, clone the repository and use **Load unpacked** on its root folder.
+
+| Path | Purpose |
+| --- | --- |
+| `manifest.json` | Extension manifest |
+| `content.js`, `content.css` | Buttons, message reading and compose tools on Chatwork pages |
+| `background.js` | Requests to the translation engines |
+| `api.js` | Shared Z.AI defaults and URL checks |
+| `popup.html`, `popup.js` | Settings popup |
+| `tests/` | Automated tests |
+| `.github/` | Test and release workflow, packaging scripts |
+
+Running the tests requires Node.js, Google Chrome, `zip` and `unzip`:
 
 ```sh
 npm install --no-save --no-package-lock playwright@1.65.2
 node --test tests/*.test.cjs
 ```
 
-## Phát hành
+## Releasing
 
-Mỗi lần merge vào `main`, GitHub Actions chạy test rồi tạo tag, GitHub Release và file zip. Test lỗi thì không phát hành.
+Every push to `main`, including a merged pull request, runs the tests. If they pass, GitHub Actions creates a tag and a GitHub Release with the packaged extension.
 
-- Mặc định tăng số cuối từ tag mới nhất, ví dụ `v1.0.0` thành `v1.0.1`.
-- Muốn chọn số khác: sửa `version` trong `manifest.json` thành số lớn hơn tag mới nhất, ví dụ `1.1.0`.
-- Số phiên bản chỉ được ghi vào file zip, không commit ngược lên `main`.
+- By default, the patch number of the latest tag goes up by one, for example from `v1.0.0` to `v1.0.1`.
+- To choose a version, set `version` in `manifest.json` to a number higher than the latest tag.
+- The version is written only to the packaged manifest. Nothing is committed back to `main`.
+
+## Contributing
+
+Bug reports and ideas are welcome in [Issues](https://github.com/xtieume/worktrans/issues). For code changes:
+
+1. Create a branch and keep the change focused.
+2. Add or update tests, then run the full suite.
+3. Open a pull request against `main`.
+
+Never include API keys, real names or real Chatwork messages in issues, tests or screenshots.
+
+---
+
+<sub>worktrans is an independent project and is not an official Chatwork product.</sub>
