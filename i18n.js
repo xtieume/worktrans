@@ -115,7 +115,7 @@ const UI_STRINGS = {
   // Popup
   uiLangAuto: ['Automatic', 'Tự động', '自動'],
   targetLang: ['Translate, summarize into', 'Dịch và tóm tắt sang', '翻訳・要約先の言語'],
-  autoTranslate: ['Translate automatically', 'Tự động dịch', '自動で翻訳'],
+  autoTranslate: ['Auto-translate', 'Tự động dịch', '自動で翻訳'],
   replyLang: ['Translate my draft into', 'Dịch bản nháp sang', '下書きの翻訳先'],
   replyOff: ['Off', 'Tắt', 'オフ'],
   // Luôn hiện rõ nội dung nào được gửi tới đâu, theo công tắc tự động dịch và ô dịch bản nháp.
@@ -153,12 +153,12 @@ const UI_STRINGS = {
   baseUrlHintAnthropic: [
     'Must support the Anthropic Messages API. Your key is sent only here.',
     'Máy chủ hỗ trợ Anthropic Messages API. Key chỉ được gửi tới địa chỉ này.',
-    'Anthropic Messages API に対応したサーバー。キーはこのアドレスにだけ送信されます。',
+    'Anthropic Messages API 対応のサーバー。キーの送信先はここだけです。',
   ],
   baseUrlHintOpenai: [
     'Must support the Chat Completions API. Your key is sent only here.',
     'Máy chủ hỗ trợ Chat Completions API. Key chỉ được gửi tới địa chỉ này.',
-    'Chat Completions API に対応したサーバー。キーはこのアドレスにだけ送信されます。',
+    'Chat Completions API 対応のサーバー。キーの送信先はここだけです。',
   ],
   apiKey: ['API key', 'API key', 'API キー'],
   showKeyLabel: ['Show API key', 'Hiện API key', 'API キーを表示'],
@@ -187,7 +187,7 @@ const UI_STRINGS = {
   needPermission: [
     'Press “Test translation” to allow access to {host}.',
     'Bấm “Dịch thử” để cho phép truy cập {host}.',
-    '「翻訳をテスト」を押して {host} へのアクセスを許可してください。',
+    '「翻訳をテスト」で {host} へのアクセスを許可してください。',
   ],
   keyCleared: [
     'The address changed, so the old key was removed. Enter the key for {host}.',

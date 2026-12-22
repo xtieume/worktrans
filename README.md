@@ -81,7 +81,7 @@ worktrans has no server of its own. Your browser sends text directly to the engi
 - **AI engines also receive context:** quoted text and the message being replied to. A draft without either uses up to three recent messages in the room.
 - **Images and files are not sent.**
 - **API keys and settings are stored in `chrome.storage.sync`,** which Chrome may sync through your Google account. Each key is sent only to the provider it was entered for.
-- **To stop automatic sending,** turn off **Translate automatically** and set **Translate my draft into** to **Off**.
+- **To stop automatic sending,** turn off **Auto-translate** and set **Translate my draft into** to **Off**.
 
 ## Development
 
