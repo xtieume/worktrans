@@ -18,12 +18,13 @@ test('release version comes from the manifest or bumps the latest tag', () => {
   assert.equal(nextVersion('1.9.0', 'v1.10.2'), '1.10.3');
 });
 
-test('the package holds only the files the extension runs', t => {
+test('the package holds only the extension files and the license', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const zip = execFileSync(script('package.sh'), ['7.8.9', dir], { encoding: 'utf8' }).trim();
   assert.equal(path.basename(zip), 'worktrans-v7.8.9.zip');
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
+    'LICENSE',
     'api.js', 'background.js', 'content.css', 'content.js',
     'icons/icon128.png', 'icons/icon16.png', 'icons/icon48.png',
     'manifest.json', 'popup.html', 'popup.js',
