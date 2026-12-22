@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Chatwork Translator",
+  "name": "worktrans",
   "version": "1.0.0",
   "description": "Thêm nút dịch nhanh cho từng tin nhắn trên Chatwork, mặc định dịch sang tiếng Việt.",
   "permissions": ["storage"],

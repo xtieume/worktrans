@@ -1,0 +1,54 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Test giao diện dùng Google Chrome có sẵn trên runner.
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.65.2
+      - run: node --test tests/*.test.cjs
+
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Mỗi lúc chỉ một bản phát hành, để hai lần merge không chọn trùng version.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Package and publish
+        run: |
+          set -euo pipefail
+          # Lấy tag sau khi tới lượt, vì lần chạy trước có thể vừa tạo tag mới.
+          git fetch --quiet --tags origin
+          latest=$(git tag -l | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [[ -n $latest ]] && git merge-base --is-ancestor HEAD "$latest"; then
+            echo "Commit này đã có trong $latest, không phát hành lại."
+            exit 0
+          fi
+          version=$(git tag -l | .github/scripts/next-version.sh "$(jq -r .version manifest.json)")
+          zip=$(.github/scripts/package.sh "$version" "$RUNNER_TEMP")
+          unzip -l "$zip"
+          gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "worktrans v$version" --generate-notes
