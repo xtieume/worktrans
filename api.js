@@ -1,44 +1,145 @@
 const DEFAULT_ZAI_BASE_URL = 'https://api.z.ai/api/anthropic';
 // Dịch không cần model lớn: glm-4.5-air nhẹ, rẻ và tắt được thinking (~2s/tin khi đo thực tế).
 const DEFAULT_ZAI_MODEL = 'glm-4.5-air';
+const RESTRICTED_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+// OpenAI ngừng model này ngày 14/1/2027.
+const RETIRING_OPENAI_MODEL = 'gpt-4o-mini';
+
+// Mỗi nơi nhận key có ô lưu key riêng, nên đổi nhà cung cấp không bao giờ gửi key sang host khác.
+// protocol quy định rõ kiểu API, không suy từ đuôi URL. Mục không có protocol thì background gọi riêng.
+// Các khóa zai* là tên cũ, giữ nguyên để người đang dùng không mất cấu hình.
+const ENDPOINTS = {
+  gemini: {
+    name: 'Gemini', keyField: 'geminiApiKey', modelField: 'geminiModel', defaultModel: 'gemini-3.5-flash-lite',
+    keyUrl: 'https://aistudio.google.com/apikey',
+  },
+  openai: {
+    name: 'OpenAI', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
+    keyUrl: 'https://platform.openai.com/api-keys',
+  },
+  zai: {
+    name: 'Z.AI', keyField: 'zaiApiKey', modelField: 'zaiModel', defaultModel: DEFAULT_ZAI_MODEL,
+    protocol: 'anthropic', baseUrl: DEFAULT_ZAI_BASE_URL, keyUrl: 'https://z.ai/manage-apikey/apikey-list',
+  },
+  anthropic: {
+    name: 'Anthropic', keyField: 'claudeApiKey', modelField: 'claudeModel', defaultModel: 'claude-haiku-5-5',
+    protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys',
+  },
+  custom: {
+    keyField: 'customApiKey', modelField: 'customModel', urlField: 'customBaseUrl',
+    protocol: 'anthropic', urlExample: 'https://example.com/anthropic',
+  },
+  compat: {
+    keyField: 'compatApiKey', modelField: 'compatModel', urlField: 'compatBaseUrl',
+    protocol: 'openai', urlExample: 'https://example.com/v1',
+  },
+};
+const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
+
+const DEFAULT_SETTINGS = {
+  uiLang: 'auto',
+  targetLang: 'vi',
+  autoTranslate: true,
+  replyLang: 'ja',
+  engine: 'google',
+  zaiProvider: 'zai',
+  zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
+  zaiDefaultsVersion: 0,
+};
+for (const { keyField, modelField, urlField, defaultModel = '' } of Object.values(ENDPOINTS)) {
+  DEFAULT_SETTINGS[keyField] = '';
+  DEFAULT_SETTINGS[modelField] = defaultModel;
+  if (urlField) DEFAULT_SETTINGS[urlField] = '';
+}
 
 // v1: chuyển URL PaaS cũ sang endpoint Anthropic. v2: đổi default cũ glm-5.3-flash sang glm-4.5-air.
+// v3: mục Z.AI cố định URL, nên URL tự nhập (kèm key và model) chuyển sang đúng nhà cung cấp của nó.
 function getZaiDefaultsMigration(config) {
   const version = config.zaiDefaultsVersion || 0;
-  if (version >= 2) return {};
-  const patch = { zaiDefaultsVersion: 2 };
+  if (version >= 3) return {};
+  const patch = { zaiDefaultsVersion: 3 };
+  const storedUrl = config.zaiBaseUrl || DEFAULT_ZAI_BASE_URL;
   let baseUrl;
   try {
-    baseUrl = normalizeApiBaseUrl(config.zaiBaseUrl || DEFAULT_ZAI_BASE_URL);
+    baseUrl = normalizeApiBaseUrl(storedUrl);
   } catch {
-    return patch;
+    baseUrl = null;
   }
   if (version < 1 && baseUrl === 'https://api.z.ai/api/paas/v4') {
-    patch.zaiBaseUrl = DEFAULT_ZAI_BASE_URL;
-    patch.zaiModel = DEFAULT_ZAI_MODEL;
-  } else if (baseUrl === DEFAULT_ZAI_BASE_URL && (config.zaiModel === 'glm-5.3-flash' || (version < 1 && config.zaiModel === 'glm-4.5-flash'))) {
-    patch.zaiModel = DEFAULT_ZAI_MODEL;
+    return { ...patch, zaiBaseUrl: DEFAULT_ZAI_BASE_URL, zaiModel: DEFAULT_ZAI_MODEL };
   }
+  if (baseUrl && anthropicApiBaseUrl(baseUrl) === DEFAULT_ZAI_BASE_URL + '/v1') {
+    if (version < 2 && (config.zaiModel === 'glm-5.3-flash' || (version < 1 && config.zaiModel === 'glm-4.5-flash'))) {
+      patch.zaiModel = DEFAULT_ZAI_MODEL;
+    }
+    return patch;
+  }
+
+  const url = baseUrl && new URL(baseUrl);
+  const isAnthropicPath = !url || /\/anthropic(?:\/v1)?$/.test(url.pathname); // cách phân loại của bản cũ
+  const id = url?.origin === ENDPOINTS.anthropic.baseUrl ? 'anthropic' : isAnthropicPath ? 'custom' : 'compat';
+  const { keyField, modelField, urlField } = ENDPOINTS[id];
+  patch[keyField] = config.zaiApiKey || '';
+  patch[modelField] = config.zaiModel || DEFAULT_ZAI_MODEL;
+  if (urlField) patch[urlField] = baseUrl || storedUrl;
+  if (id === 'compat') {
+    if (config.engine === 'zai') patch.engine = 'compat';
+  } else {
+    patch.zaiProvider = id;
+  }
+  // Key của host khác không được nằm lại ở mục Z.AI.
+  if (url?.origin !== new URL(DEFAULT_ZAI_BASE_URL).origin) patch.zaiApiKey = '';
+  patch.zaiModel = DEFAULT_ZAI_MODEL;
+  patch.zaiBaseUrl = DEFAULT_ZAI_BASE_URL;
   return patch;
 }
 
-function isAnthropicBaseUrl(baseUrl) {
-  return /\/anthropic(?:\/v1)?$/.test(new URL(baseUrl).pathname);
+async function loadSettings() {
+  const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
+  const migration = getZaiDefaultsMigration(settings);
+  if (Object.keys(migration).length) {
+    await chrome.storage.sync.set(migration);
+    Object.assign(settings, migration);
+  }
+  return settings;
+}
+
+// Mục trong ENDPOINTS mà cấu hình đang chọn, hoặc null với Google Translate.
+function getEndpointId(settings) {
+  if (settings.engine === 'zai') return ANTHROPIC_PROVIDERS.includes(settings.zaiProvider) ? settings.zaiProvider : 'zai';
+  return Object.hasOwn(ENDPOINTS, settings.engine) ? settings.engine : null;
+}
+
+// Cấu hình đầy đủ để gọi API. Thiếu gì thì báo đúng ô đó.
+function getEndpoint(settings) {
+  const id = getEndpointId(settings);
+  const { name, keyField, modelField, urlField, defaultModel, protocol, baseUrl: fixedUrl, urlExample } = ENDPOINTS[id];
+  let baseUrl = fixedUrl;
+  if (urlField) {
+    if (!settings[urlField]?.trim()) throw new UiError('errMissingUrl');
+    baseUrl = normalizeApiBaseUrl(settings[urlField], urlExample);
+  }
+  const provider = name || new URL(baseUrl).host;
+  const apiKey = (settings[keyField] || '').trim();
+  if (!apiKey) throw new UiError('errMissingKey', { provider });
+  const model = (settings[modelField] || defaultModel || '').trim();
+  if (!model) throw new UiError('errMissingModel', { provider });
+  return { id, provider, protocol, baseUrl, apiKey, model };
 }
 
 function anthropicApiBaseUrl(baseUrl) {
   return baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`;
 }
 
-function normalizeApiBaseUrl(value) {
+function normalizeApiBaseUrl(value, example = ENDPOINTS.custom.urlExample) {
   let url;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new Error('URL API không hợp lệ. Ví dụ: https://api.z.ai/api/paas/v4');
+    throw new UiError('errInvalidUrl', { example });
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    throw new Error('URL API phải dùng HTTPS, không chứa tài khoản, mật khẩu hoặc tham số.');
+    throw new UiError('errUnsafeUrl');
   }
   url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '').replace(/\/v1\/messages$/, '/v1');
   return url.href.replace(/\/+$/, '');

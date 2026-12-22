@@ -25,9 +25,10 @@ test('the package holds only the extension files and the license', t => {
   assert.equal(path.basename(zip), 'worktrans-v7.8.9.zip');
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
     'LICENSE',
-    'api.js', 'background.js', 'content.css', 'content.js',
-    'icons/icon128.png', 'icons/icon16.png', 'icons/icon48.png',
-    'manifest.json', 'popup.html', 'popup.js',
+    '_locales/en/messages.json', '_locales/ja/messages.json', '_locales/vi/messages.json',
+    'api.js', 'background.js', 'content.css', 'content.js', 'i18n.js',
+    'icons/icon128.png', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png',
+    'manifest.json', 'popup.css', 'popup.html', 'popup.js',
   ]);
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
   assert.equal(manifest.name, 'worktrans');

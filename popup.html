@@ -1,94 +1,111 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>worktrans</title>
-  <style>
-    body { font-family: sans-serif; width: 320px; padding: 12px; }
-    h1 { font-size: 16px; margin: 0 0 12px; }
-    label { font-size: 13px; display: block; margin-bottom: 4px; }
-    select, input[type="text"], input[type="password"] { width: 100%; padding: 4px; box-sizing: border-box; margin-bottom: 12px; }
-    .cwt-checkbox-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
-    .cwt-checkbox-row label { margin: 0; }
-    .cwt-hint { font-size: 11px; color: #777; margin: -8px 0 12px; }
-    .cwt-hint a { color: #2c5fa8; }
-    .cwt-actions { display: flex; gap: 8px; margin-bottom: 12px; }
-    button { padding: 7px 10px; cursor: pointer; }
-    button:disabled { cursor: wait; opacity: .65; }
-    #zaiStatus { font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-    #zaiStatus[data-state="error"] { color: #a62121; }
-    #zaiStatus[data-state="success"] { color: #176b36; }
-    hr { border: none; border-top: 1px solid #e0e0e0; margin: 12px 0; }
-  </style>
+  <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <h1>worktrans</h1>
-
-  <label for="lang">Ngôn ngữ dịch mặc định</label>
-  <select id="lang"></select>
-
-  <div class="cwt-checkbox-row">
-    <input type="checkbox" id="autoTranslate" />
-    <label for="autoTranslate">Tự động dịch tất cả tin nhắn</label>
-  </div>
-
-  <label for="replyLang">Dịch ô soạn tin sang</label>
-  <select id="replyLang"><option value="">Tắt</option></select>
-  <div class="cwt-hint">Gõ trong ô chat sẽ hiện bản dịch phía trên để copy. Bối cảnh lấy từ tin đang reply/trích dẫn (chỉ engine AI dùng được bối cảnh).</div>
-
-  <hr />
-
-  <label for="engine">Công cụ dịch</label>
-  <select id="engine">
-    <option value="google">Google Translate (miễn phí)</option>
-    <option value="gemini">Gemini AI</option>
-    <option value="openai">OpenAI</option>
-    <option value="zai">Z.AI (GLM)</option>
-  </select>
-
-  <div id="geminiFields" class="cwt-engine-fields">
-    <label for="geminiApiKey">Gemini API key</label>
-    <input type="password" id="geminiApiKey" placeholder="AIza..." />
-    <div class="cwt-hint">
-      Lấy key tại <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>
-    </div>
-    <label for="geminiModel">Model</label>
-    <input type="text" id="geminiModel" placeholder="gemini-2.5-flash-lite" />
-  </div>
-
-  <div id="openaiFields" class="cwt-engine-fields">
-    <label for="openaiApiKey">OpenAI API key</label>
-    <input type="password" id="openaiApiKey" placeholder="sk-..." />
-    <div class="cwt-hint">
-      Lấy key tại <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a>
-    </div>
-    <label for="openaiModel">Model</label>
-    <input type="text" id="openaiModel" placeholder="gpt-4o-mini" />
-  </div>
-
-  <div id="zaiFields" class="cwt-engine-fields">
-    <label for="zaiApiKey">Z.AI API key</label>
-    <input type="password" id="zaiApiKey" placeholder="..." />
-    <div class="cwt-hint">
-      Lấy key tại <a href="https://z.ai/manage-apikey/apikey-list" target="_blank">z.ai/manage-apikey/apikey-list</a>
-    </div>
-    <label for="zaiBaseUrl">URL API (Base URL)</label>
-    <input type="text" id="zaiBaseUrl" placeholder="https://api.z.ai/api/anthropic" spellcheck="false" />
-    <div class="cwt-hint">Hỗ trợ URL Claude (/api/anthropic) và Chat Completions (/api/paas/v4). Bấm Test dịch để kiểm tra URL và model.</div>
-    <label for="zaiModel">Model đang dùng</label>
-    <input type="text" id="zaiModel" placeholder="glm-4.5-air" spellcheck="false" />
-    <label for="zaiModels">Model do API cung cấp</label>
-    <select id="zaiModels" disabled>
-      <option value="">Bấm “Lấy danh sách model”</option>
+  <header>
+    <svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="26" fill="#13202F" stroke="#7F8FA3" stroke-width="4"/><path fill="#FFFFFF" d="M38 24H70L106 60V80A14 14 0 0 1 92 94H62L38 112V94H36A14 14 0 0 1 22 80V40A16 16 0 0 1 38 24Z"/><path fill="#F03748" d="M70 24L106 60H80A10 10 0 0 1 70 50Z"/></svg>
+    <h1>worktrans</h1>
+    <span id="saveStatus" role="status" aria-live="polite"></span>
+    <!-- Tên ba thứ tiếng cố định, để ai cũng tìm được mục này dù không đọc được ngôn ngữ đang hiện. -->
+    <select id="uiLang" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
+      <option value="auto" data-i18n="uiLangAuto"></option>
+      <option value="vi" lang="vi">Tiếng Việt</option>
+      <option value="en" lang="en">English</option>
+      <option value="ja" lang="ja">日本語</option>
     </select>
-    <div class="cwt-hint">Danh sách API có thể thiếu model hoặc chứa model cần trả phí. Bạn vẫn có thể nhập model thủ công và bấm Test dịch.</div>
-    <div class="cwt-actions">
-      <button type="button" id="zaiLoadModels">Lấy danh sách model</button>
-      <button type="button" id="zaiTest">Test dịch</button>
-    </div>
-    <div id="zaiStatus" role="status" aria-live="polite"></div>
-  </div>
+  </header>
 
+  <main>
+    <section>
+      <div class="fields">
+        <div class="field">
+          <label for="targetLang" data-i18n="targetLang"></label>
+          <select id="targetLang"></select>
+        </div>
+        <div class="field">
+          <label for="replyLang" data-i18n="replyLang"></label>
+          <select id="replyLang" aria-describedby="sentTo"><option value="" data-i18n="replyOff"></option></select>
+        </div>
+        <div class="field">
+          <label for="autoTranslate" data-i18n="autoTranslate"></label>
+          <input type="checkbox" role="switch" id="autoTranslate" aria-describedby="sentTo" />
+        </div>
+      </div>
+      <p id="sentTo"></p>
+    </section>
+
+    <section>
+      <div class="fields">
+        <div class="field">
+          <label for="engine" data-i18n="engine"></label>
+          <select id="engine" aria-describedby="capabilities">
+            <option value="google" data-i18n="engineGoogle"></option>
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="zai" data-i18n="engineAnthropic"></option>
+            <option value="compat" data-i18n="engineOpenaiCompat"></option>
+          </select>
+        </div>
+        <div class="field" id="providerRow" hidden>
+          <label for="zaiProvider" data-i18n="provider"></label>
+          <select id="zaiProvider">
+            <option value="zai">Z.AI (GLM)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="custom" data-i18n="providerCustom"></option>
+          </select>
+        </div>
+      </div>
+      <ul id="capabilities">
+        <li id="capSummary"></li>
+        <li id="capContext"></li>
+      </ul>
+
+      <div id="endpoint" hidden>
+        <p class="notice" id="notice" hidden></p>
+        <div class="field" id="baseUrlRow">
+          <label for="baseUrl" data-i18n="baseUrl"></label>
+          <input type="url" id="baseUrl" spellcheck="false" autocomplete="off" aria-describedby="baseUrlHint" />
+          <p class="hint" id="baseUrlHint"></p>
+        </div>
+        <div class="field">
+          <div class="label">
+            <label for="apiKey" data-i18n="apiKey"></label>
+            <a id="keyLink" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <div class="key">
+            <input type="password" id="apiKey" spellcheck="false" autocomplete="off" />
+            <button type="button" id="toggleKey" aria-controls="apiKey">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="fields">
+          <div class="field grow">
+            <label for="model" data-i18n="model"></label>
+            <div class="joined">
+              <input type="text" id="model" spellcheck="false" autocomplete="off" aria-describedby="modelHint" />
+              <button type="button" id="loadModels" data-i18n="loadModels"></button>
+            </div>
+          </div>
+          <div class="field" id="modelListRow" hidden>
+            <label for="modelList" data-i18n="modelList"></label>
+            <select id="modelList"></select>
+          </div>
+        </div>
+        <p class="hint" id="modelHint" hidden></p>
+        <div id="actions">
+          <button type="button" id="testTranslate" class="primary" data-i18n="testTranslate"></button>
+          <p id="apiStatus" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="i18n.js"></script>
   <script src="api.js"></script>
   <script src="popup.js"></script>
 </body>

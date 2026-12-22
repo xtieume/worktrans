@@ -1,115 +1,325 @@
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
 
-function loadPopup({ response = { ok: true, translated: 'Chào buổi sáng.' }, granted = true, config = {} } = {}) {
-  const elements = new Map();
-  const stored = { engine: 'zai', zaiApiKey: 'test-key', zaiModel: 'glm-4.5-flash', ...config };
-  const sent = [], requested = [];
-  function element() {
-    return { value: '', textContent: '', style: {}, dataset: {}, disabled: false, children: [], listeners: {},
-      appendChild(child) { this.children.push(child); },
-      replaceChildren(...children) { this.children = children; },
-      addEventListener(name, callback) { this.listeners[name] = callback; },
+const url = pathToFileURL(path.resolve(__dirname, '../popup.html')).href;
+let browser;
+before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
+after(() => browser?.close());
+
+const ZAI = { engine: 'zai', zaiApiKey: 'test-key', zaiModel: 'glm-4.5-flash', zaiDefaultsVersion: 3 };
+const CUSTOM = { engine: 'zai', zaiProvider: 'custom', customApiKey: 'test-key', customModel: 'm', customBaseUrl: 'https://proxy.example', zaiDefaultsVersion: 3 };
+
+// Mở popup thật trong trình duyệt, chỉ giả lập API của chrome.
+async function open(t, { stored = {}, response = { ok: true, translated: 'Chào buổi sáng.' }, granted = true, browserLang = 'en-US', failSave = false, colorScheme } = {}) {
+  const page = await browser.newPage({ viewport: { width: 520, height: 600 }, colorScheme });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  page.setDefaultTimeout(3000);
+  await page.addInitScript(({ stored, response, granted, browserLang, failSave }) => {
+    window.app = { stored, sent: [], requested: [], allowed: ['https://api.z.ai/*'] };
+    window.chrome = {
+      i18n: { getUILanguage: () => browserLang },
+      permissions: {
+        request: async ({ origins }) => { app.requested.push(...origins); if (granted) app.allowed.push(...origins); return granted; },
+        contains: async ({ origins }) => origins.every(o => app.allowed.includes(o)),
+      },
+      storage: { sync: {
+        get: async defaults => ({ ...defaults, ...app.stored }),
+        set: async patch => { if (failSave) throw new Error('QUOTA_BYTES'); Object.assign(app.stored, patch); },
+        remove: async keys => keys.forEach(key => delete app.stored[key]),
+      } },
+      runtime: { sendMessage: msg => { app.sent.push(msg); return response === 'wait' ? new Promise(resolve => { app.release = resolve; }) : Promise.resolve(response); } },
     };
+  }, { stored, response, granted, browserLang, failSave });
+  await page.goto(url);
+  await page.locator('#sentTo:not(:empty)').waitFor();
+  return { page, app: () => page.evaluate(() => ({ ...app })) };
+}
+const text = (page, id) => page.locator('#' + id).innerText();
+
+test('the test button saves unsaved fields and shows the returned translation', async t => {
+  const { page, app } = await open(t, { stored: CUSTOM });
+  await page.fill('#apiKey', 'new-key');
+  await page.fill('#baseUrl', 'https://proxy.example/v1/messages');
+  await page.click('#testTranslate');
+  await page.getByText('Chào buổi sáng').waitFor();
+  const { sent, stored, requested } = await app();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'api-test');
+  assert.equal(sent[0].config.customApiKey, 'new-key');
+  assert.equal(stored.customApiKey, 'new-key');
+  assert.equal(stored.customBaseUrl, 'https://proxy.example/v1');
+  assert.deepEqual(requested, ['https://proxy.example/*']);
+  assert.equal(await page.isEnabled('#testTranslate'), true);
+});
+
+test('model discovery keeps a typed model until one is chosen', async t => {
+  const { page, app } = await open(t, { stored: ZAI, response: { ok: true, models: ['glm-4.5', 'glm-5.3'] } });
+  assert.equal(await page.isVisible('#modelList'), false);
+  await page.click('#loadModels');
+  await page.locator('#modelList').waitFor();
+  assert.deepEqual(await page.locator('#modelList option').evaluateAll(all => all.slice(1).map(o => o.value)), ['glm-4.5', 'glm-5.3']);
+  assert.equal(await page.inputValue('#model'), 'glm-4.5-flash');
+  await page.selectOption('#modelList', 'glm-5.3');
+  await page.getByText('Model selected').waitFor();
+  assert.equal(await page.inputValue('#model'), 'glm-5.3');
+  assert.equal((await app()).stored.zaiModel, 'glm-5.3');
+});
+
+test('models can be listed before a model name is known', async t => {
+  const { page, app } = await open(t, { stored: { ...CUSTOM, customModel: '' }, response: { ok: true, models: ['a'] } });
+  await page.click('#testTranslate');
+  await page.getByText('Enter a model name').waitFor();
+  await page.click('#loadModels');
+  await page.locator('#modelList').waitFor();
+  assert.equal('customModel' in (await app()).stored, false);
+});
+
+test('opening the popup upgrades old Z.AI settings and keeps the saved key', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'zai', zaiApiKey: 'test-key', zaiModel: 'glm-4.5-flash', zaiBaseUrl: 'https://api.z.ai/api/paas/v4' } });
+  assert.equal(await page.inputValue('#model'), 'glm-4.5-air');
+  assert.equal(await page.inputValue('#apiKey'), 'test-key');
+  assert.equal((await app()).stored.zaiBaseUrl, 'https://api.z.ai/api/anthropic');
+});
+
+test('opening the popup shows an old custom address under the matching engine', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'zai', zaiApiKey: 'test-key', zaiBaseUrl: 'https://proxy.example/v4', zaiModel: 'custom-model', zaiDefaultsVersion: 2 } });
+  assert.equal(await page.inputValue('#engine'), 'compat');
+  assert.equal(await page.inputValue('#baseUrl'), 'https://proxy.example/v4');
+  assert.equal(await page.inputValue('#model'), 'custom-model');
+  assert.equal(await page.inputValue('#apiKey'), 'test-key');
+  await page.selectOption('#engine', 'zai');
+  await page.getByText('Not ready yet').waitFor();
+  assert.equal(await page.inputValue('#apiKey'), '');
+  assert.equal((await app()).stored.zaiApiKey, '');
+});
+
+test('switching provider shows its own key, and a new address drops the old key', async t => {
+  const { page, app } = await open(t, { stored: { ...ZAI, claudeApiKey: 'claude-key', ...Object.fromEntries(Object.entries(CUSTOM).filter(([k]) => k.startsWith('custom'))) } });
+  await page.selectOption('#zaiProvider', 'anthropic');
+  await page.getByText('Press “Test translation” to allow access to api.anthropic.com.').waitFor();
+  assert.equal(await page.inputValue('#apiKey'), 'claude-key');
+  assert.equal(await page.inputValue('#model'), 'claude-haiku-5-5');
+  assert.equal(await page.isVisible('#baseUrl'), false);
+  await page.selectOption('#zaiProvider', 'custom');
+  await page.locator('#baseUrl').waitFor();
+  await page.fill('#baseUrl', 'https://other.example/v1');
+  await page.locator('#baseUrl').blur();
+  await page.getByText('Enter the key for other.example').waitFor();
+  assert.equal(await page.inputValue('#apiKey'), '');
+  const { stored, sent } = await app();
+  assert.deepEqual([stored.customApiKey, stored.zaiApiKey, stored.claudeApiKey, sent.length], ['', 'test-key', 'claude-key', 0]);
+});
+
+test('denying access to an address prevents sending its key', async t => {
+  const { page, app } = await open(t, { stored: CUSTOM, granted: false });
+  await page.click('#testTranslate');
+  await page.getByText('Access to proxy.example was not allowed').waitFor();
+  assert.equal(await page.getAttribute('#apiStatus', 'data-state'), 'error');
+  assert.equal((await app()).sent.length, 0);
+});
+
+test('API errors are visible in the chosen language and buttons become usable again', async t => {
+  const { page } = await open(t, { stored: ZAI, response: { ok: false, error: 'x', errorKey: 'errRateLimit', errorParams: { provider: 'Z.AI' } } });
+  await page.click('#testTranslate');
+  await page.getByText('Z.AI: too many requests').waitFor();
+  assert.equal(await page.isEnabled('#testTranslate') && await page.isEnabled('#loadModels'), true);
+  await page.selectOption('#uiLang', 'ja');
+  assert.match(await text(page, 'apiStatus'), /^Z\.AI：リクエストが多すぎます/);
+});
+
+test('a missing key is reported before any permission or network request', async t => {
+  const { page, app } = await open(t, { stored: { ...ZAI, zaiApiKey: '' } });
+  await page.click('#testTranslate');
+  await page.getByText('Enter the API key for Z.AI.').waitFor();
+  const { requested, sent } = await app();
+  assert.deepEqual([requested, sent], [[], []]);
+});
+
+test('fields cannot be changed while a request is in flight', async t => {
+  const { page } = await open(t, { stored: CUSTOM, response: 'wait' });
+  await page.click('#testTranslate');
+  await page.getByText('Translating a sample').waitFor();
+  const ids = ['engine', 'zaiProvider', 'apiKey', 'baseUrl', 'model', 'testTranslate', 'loadModels'];
+  for (const id of ids) assert.equal(await page.isDisabled('#' + id), true, id);
+  await page.evaluate(() => app.release({ ok: true, translated: 'Xin chào' }));
+  await page.getByText('Xin chào').waitFor();
+  for (const id of ids) assert.equal(await page.isDisabled('#' + id), false, id);
+});
+
+test('the interface language is separate, applies at once and is remembered', async t => {
+  const { page, app } = await open(t, { browserLang: 'ja', stored: { targetLang: 'en', geminiApiKey: 'keep' } });
+  assert.equal(await page.inputValue('#uiLang'), 'auto');
+  assert.equal(await page.locator('label[for="engine"]').innerText(), 'エンジン');
+  await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện / Interface language / 表示言語' }).selectOption('vi');
+  assert.equal(await page.locator('label[for="engine"]').innerText(), 'Công cụ');
+  await page.getByText('Đã lưu').waitFor();
+  assert.equal(await page.getAttribute('html', 'lang'), 'vi');
+  const { stored } = await app();
+  assert.deepEqual([stored.uiLang, stored.targetLang, stored.geminiApiKey], ['vi', 'en', 'keep']);
+});
+
+test('the popup always says what is sent and to which engine', async t => {
+  const { page } = await open(t);
+  assert.equal(await text(page, 'sentTo'), 'Sent to Google Translate: every message shown, and your draft as you type.');
+  assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['No summaries', 'No conversation context']);
+  await page.selectOption('#engine', 'gemini');
+  await page.getByText('Messages are translated with Google Translate').waitFor();
+  assert.match(await text(page, 'sentTo'), /^Sent to Google Translate:/);
+  await page.fill('#apiKey', 'k');
+  await page.locator('#apiKey').blur();
+  await page.getByText('Sent to Gemini: every message').waitFor();
+  assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['Summaries', 'Uses conversation context']);
+  await page.selectOption('#replyLang', '');
+  await page.getByText('Your draft is not sent').waitFor();
+  await page.uncheck('#autoTranslate');
+  await page.getByText('Sent to Gemini: only messages you translate').waitFor();
+  await page.selectOption('#replyLang', 'ja');
+  await page.getByText('messages you translate or summarize, and your draft').waitFor();
+});
+
+test('clearing a model returns to the default instead of storing it', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'gemini', geminiApiKey: 'k', geminiModel: 'gemini-2.5-flash-lite' } });
+  assert.match(await text(page, 'modelHint'), /use gemini-3\.5-flash-lite/);
+  await page.fill('#model', '');
+  await page.locator('#model').blur();
+  await page.getByText('Saved').waitFor();
+  assert.equal(await page.inputValue('#model'), 'gemini-3.5-flash-lite');
+  assert.equal('geminiModel' in (await app()).stored, false);
+});
+
+test('a failed save is reported', async t => {
+  const { page } = await open(t, { stored: { zaiDefaultsVersion: 3 }, failSave: true });
+  await page.selectOption('#targetLang', 'ja');
+  await page.getByText('Could not save: QUOTA_BYTES').waitFor();
+});
+
+test('the key is hidden until asked for', async t => {
+  const { page } = await open(t, { stored: ZAI });
+  assert.equal(await page.getAttribute('#apiKey', 'type'), 'password');
+  await page.getByRole('button', { name: 'Show API key' }).click();
+  assert.equal(await page.getAttribute('#apiKey', 'type'), 'text');
+  await page.selectOption('#engine', 'compat');
+  assert.equal(await page.getAttribute('#apiKey', 'type'), 'password');
+});
+
+test('every control has a name and nothing overflows in any language or theme', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    const { page } = await open(t, { colorScheme });
+    for (const lang of ['auto', 'vi', 'en', 'ja']) {
+      await page.selectOption('#uiLang', lang);
+      for (const engine of ['google', 'gemini', 'openai', 'zai', 'compat']) {
+        await page.selectOption('#engine', engine);
+        const problems = await page.evaluate(() => {
+          const bad = document.documentElement.scrollWidth > innerWidth ? ['page'] : [];
+          for (const el of document.querySelectorAll('h1, button, li, p, label, a')) if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) bad.push(el.id || el.textContent);
+          for (const el of document.querySelectorAll('input, select')) if (el.offsetParent && !el.ariaLabel && ![...el.labels].some(l => l.textContent.trim())) bad.push(el.id);
+          // Lựa chọn dài nhất phải vừa ô, và mọi ô chọn cùng lề với ô nhập, chừa chỗ cho mũi tên.
+          const pen = document.createElement('canvas').getContext('2d');
+          for (const el of document.querySelectorAll('select, #model')) {
+            if (!el.offsetParent) continue;
+            const css = getComputedStyle(el);
+            pen.font = css.font;
+            const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+            const texts = el.tagName === 'SELECT' ? [...el.options].map(o => o.text) : [el.value];
+            const width = Math.max(...texts.map(x => pen.measureText(x).width));
+            if (width > room + 1) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);
+            if (css.paddingLeft !== '8px') bad.push(`${el.id} left ${css.paddingLeft}`);
+            if (el.tagName === 'SELECT' && (css.appearance !== 'none' || css.paddingRight !== '30px')) bad.push(`${el.id} arrow`);
+            if (!el.closest('header') && el.offsetHeight !== 34) bad.push(`${el.id} height ${el.offsetHeight}`);
+          }
+          for (const el of document.querySelectorAll('body *')) {
+            if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) bad.push('small ' + el.tagName);
+          }
+          // Tương phản chữ tối thiểu 4.5:1
+          const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const rgb = s => s.match(/[\d.]+/g).map(Number);
+          for (const el of document.querySelectorAll('h1, label, p, a, button, select, input:not([type="checkbox"]), li')) {
+            if (!el.offsetParent) continue;
+            let bg = el;
+            while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
+            const [a, b] = [rgb(getComputedStyle(el).color), rgb(getComputedStyle(bg || document.body).backgroundColor)].map(c => lum(c.slice(0, 3)));
+            const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            if (ratio < 4.5) bad.push(`${el.id || el.textContent.trim()} ${ratio.toFixed(2)}`);
+          }
+          return bad;
+        });
+        assert.deepEqual(problems, [], `${colorScheme} ${lang} ${engine}`);
+      }
+    }
   }
-  const context = vm.createContext({ URL, console,
-    document: {
-      getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
-      createElement: element,
-      querySelectorAll: () => ['zaiFields', 'openaiFields', 'geminiFields'].map(id => context.document.getElementById(id)),
-    },
-    chrome: {
-      permissions: { request: async opts => { requested.push(opts); return granted; } },
-      storage: { sync: { get: (defaults, cb) => cb({ ...defaults, ...stored }), set: async cfg => Object.assign(stored, cfg) } },
-      runtime: { sendMessage: async msg => { sent.push(msg); return response; } },
-    },
+});
+
+// Chrome giới hạn popup cao 600px. Quá mức này người dùng phải cuộn.
+const HEIGHTS = {
+  google: [580, { zaiDefaultsVersion: 3 }],
+  gemini: [580, { engine: 'gemini', geminiApiKey: 'k', zaiDefaultsVersion: 3 }],
+  openai: [580, { engine: 'openai', openaiApiKey: 'k', zaiDefaultsVersion: 3 }],
+  zai: [580, ZAI],
+  'missing key': [600, { engine: 'zai', zaiDefaultsVersion: 3 }],
+  'old Gemini model without key': [600, { engine: 'gemini', geminiModel: 'gemini-2.5-flash-lite', zaiDefaultsVersion: 3 }],
+  'old OpenAI model without key': [600, { engine: 'openai', openaiModel: 'gpt-4o-mini', zaiDefaultsVersion: 3 }],
+  'custom host': [600, CUSTOM],
+  'custom host with model list': [600, CUSTOM, 'models'],
+  'custom host with error': [600, CUSTOM, 'error'],
+  'OpenAI-compatible host': [600, { engine: 'compat', compatApiKey: 'k', compatModel: 'm', compatBaseUrl: 'https://proxy.example/v1', zaiDefaultsVersion: 3 }],
+};
+for (const [name, [limit, stored, action]] of Object.entries(HEIGHTS)) {
+  test(`the popup fits without scrolling: ${name}`, async t => {
+    const heights = {};
+    for (const colorScheme of ['light', 'dark']) {
+      for (const lang of ['vi', 'en', 'ja']) {
+        const response = action === 'models' ? { ok: true, models: ['a', 'provider/some-very-long-model-name-2026-12-22-preview'] }
+          : { ok: false, error: 'x', errorKey: 'errTimeout', errorParams: { provider: 'proxy.example', seconds: 60 } };
+        const { page } = await open(t, { stored: { ...stored, uiLang: lang }, response, colorScheme });
+        if (action) {
+          await page.click(action === 'models' ? '#loadModels' : '#testTranslate');
+          await page.locator(`#apiStatus[data-state="${action === 'models' ? 'success' : 'error'}"]`).waitFor();
+        }
+        heights[`${lang} ${colorScheme}`] = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
+      }
+    }
+    t.diagnostic(`${name}: ${JSON.stringify(heights)}`);
+    for (const [state, height] of Object.entries(heights)) assert.ok(height <= limit, `${state}: ${height}px > ${limit}px`);
   });
-  const root = path.resolve(__dirname, '..');
-  if (fs.existsSync(path.join(root, 'api.js'))) vm.runInContext(fs.readFileSync(path.join(root, 'api.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(root, 'popup.js'), 'utf8'), context);
-  return { elements, stored, sent, requested, click: id => elements.get(id)?.listeners.click?.() };
 }
 
-test('test button saves unsaved fields and shows the returned translation', async () => {
-  const app = loadPopup();
-  app.elements.get('zaiApiKey').value = 'new-key';
-  if (app.elements.has('zaiBaseUrl')) app.elements.get('zaiBaseUrl').value = 'https://proxy.example/v4/';
-  await app.click('zaiTest');
-  assert.equal(app.sent.length, 1);
-  assert.equal(app.sent[0].config.zaiApiKey, 'new-key');
-  assert.equal(app.sent[0].config.zaiBaseUrl, 'https://proxy.example/v4');
-  assert.equal(app.stored.zaiBaseUrl, 'https://proxy.example/v4');
-  assert.match(app.elements.get('zaiStatus').textContent, /Chào buổi sáng/);
-  assert.equal(app.elements.get('zaiTest').disabled, false);
+test('a saved OpenAI model that is being retired is kept and explained', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'openai', openaiApiKey: 'k', openaiModel: 'gpt-4o-mini' } });
+  assert.equal(await text(page, 'modelHint'), 'OpenAI retires this model on January 14, 2027. Switch to gpt-6-luna.');
+  assert.equal(await page.inputValue('#model'), 'gpt-4o-mini');
+  await page.fill('#model', '');
+  await page.locator('#model').blur();
+  await page.locator('#modelHint').waitFor({ state: 'hidden' });
+  assert.equal(await page.inputValue('#model'), 'gpt-6-luna');
+  assert.equal('openaiModel' in (await app()).stored, false);
 });
 
-test('model discovery populates all results without replacing a manual model', async () => {
-  const app = loadPopup({ config: { zaiDefaultsVersion: 2 }, response: { ok: true, models: ['glm-4.5', 'glm-5.3'] } });
-  await app.click('zaiLoadModels');
-  assert.equal(app.sent.length, 1);
-  assert.deepEqual(app.elements.get('zaiModels').children.slice(1).map(o => o.value), ['glm-4.5', 'glm-5.3']);
-  assert.equal(app.elements.get('zaiModel').value, 'glm-4.5-flash');
-  app.elements.get('zaiModels').value = 'glm-5.3';
-  await app.elements.get('zaiModels').listeners.change();
-  assert.equal(app.stored.zaiModel, 'glm-5.3');
-});
-
-test('opening popup upgrades old Z.AI settings and preserves the saved key', () => {
-  const app = loadPopup({ config: { zaiBaseUrl: 'https://api.z.ai/api/paas/v4' } });
-  assert.equal(app.elements.get('zaiBaseUrl').value, 'https://api.z.ai/api/anthropic');
-  assert.equal(app.elements.get('zaiModel').value, 'glm-4.5-air');
-  assert.equal(app.stored.zaiBaseUrl, 'https://api.z.ai/api/anthropic');
-  assert.equal(app.stored.zaiModel, 'glm-4.5-air');
-  assert.equal(app.stored.zaiApiKey, 'test-key');
-});
-
-test('opening popup preserves a custom Z.AI URL and model', () => {
-  const app = loadPopup({ config: { zaiBaseUrl: 'https://proxy.example/v4', zaiModel: 'custom-model' } });
-  assert.equal(app.elements.get('zaiBaseUrl').value, 'https://proxy.example/v4');
-  assert.equal(app.elements.get('zaiModel').value, 'custom-model');
-});
-
-test('opening popup after migration preserves later manual selections', () => {
-  const app = loadPopup({ config: { zaiDefaultsVersion: 2, zaiBaseUrl: 'https://api.z.ai/api/paas/v4', zaiModel: 'glm-5.3' } });
-  assert.equal(app.elements.get('zaiBaseUrl').value, 'https://api.z.ai/api/paas/v4');
-  assert.equal(app.elements.get('zaiModel').value, 'glm-5.3');
-});
-
-test('denying access to a custom URL prevents sending its API key', async () => {
-  const app = loadPopup({ granted: false });
-  await app.click('zaiTest');
-  assert.equal(app.sent.length, 0);
-  assert.match(app.elements.get('zaiStatus').textContent, /quyền/);
-});
-
-test('API test errors are visible and buttons become usable again', async () => {
-  const app = loadPopup({ response: { ok: false, error: 'HTTP 429 (1113): Insufficient balance' } });
-  await app.click('zaiTest');
-  assert.match(app.elements.get('zaiStatus').textContent, /1113/);
-  assert.equal(app.elements.get('zaiTest').disabled, false);
-  assert.equal(app.elements.get('zaiLoadModels').disabled, false);
-});
-
-test('missing key is shown before any permission or network request', async () => {
-  const app = loadPopup();
-  app.elements.get('zaiApiKey').value = '';
-  await app.click('zaiTest');
-  assert.equal(app.requested.length, 0);
-  assert.equal(app.sent.length, 0);
-  assert.match(app.elements.get('zaiStatus').textContent, /API key/);
-});
-
-test('URL and model cannot be changed while a request is in flight', async () => {
-  let release;
-  const app = loadPopup({ response: new Promise(resolve => { release = resolve; }) });
-  const action = app.click('zaiTest');
-  for (const id of ['zaiApiKey', 'zaiBaseUrl', 'zaiModel', 'zaiModels']) {
-    assert.equal(app.elements.get(id).disabled, true);
+test('text and controls keep WCAG AA contrast in both themes', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    const { page } = await open(t, { colorScheme });
+    const low = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const luminance = name => {
+        const [r, g, b] = css.getPropertyValue(name).match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16) / 255)
+          .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const pairs = [
+        ['--ink', '--surface', 4.5], ['--ink', '--field', 4.5], ['--ink', '--notice', 4.5],
+        ['--muted', '--surface', 4.5], ['--muted', '--field', 4.5],
+        ['--accent', '--surface', 4.5], ['--accent', '--field', 4.5], ['--on-accent', '--accent', 4.5],
+        ['--error', '--surface', 4.5], ['--field-rule', '--surface', 3], ['--field-rule', '--field', 3],
+      ];
+      return pairs.map(([a, b, min]) => {
+        const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+        return { pair: `${a} on ${b}`, ratio: (light + 0.05) / (dark + 0.05), min };
+      }).filter(x => x.ratio < x.min);
+    });
+    assert.deepEqual(low, [], colorScheme);
   }
-  release({ ok: true, translated: 'Chào buổi sáng.' });
-  await action;
-  for (const id of ['zaiApiKey', 'zaiBaseUrl', 'zaiModel']) assert.equal(app.elements.get(id).disabled, false);
 });

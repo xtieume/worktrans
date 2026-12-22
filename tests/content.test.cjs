@@ -36,13 +36,15 @@ async function fixture(t, html, autoTranslate = false) {
   await page.evaluate(autoTranslate => {
     window.requests = [];
     window.chrome = window.chrome || {};
-    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
+    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate, uiLang: 'vi' }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
+    chrome.i18n = { getUILanguage: () => 'vi' };
     chrome.runtime = { sendMessage(msg, cb) {
       window.requests.push(msg);
       cb({ ok: true, translated: msg.type === 'summarize' ? '- summary' : 'translated' });
     } };
   }, autoTranslate);
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
   return page;
 }
@@ -498,4 +500,48 @@ test('recipient in the middle of a message keeps its badge and name through the 
   await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').click();
   assert.equal((await requests(page))[0].text, '明日はお休みです。\n\n⟦CWT_1⟧\n調整をお願いします。');
   assert.equal(await page.locator('.cwt-translated-text').textContent(), 'TOAさん\nMai nghỉ.\n\nTOBさん\nNhờ điều chỉnh.');
+});
+
+// Chatwork giả có đủ ô soạn tin và nút gửi, để mọi phần của extension đều hiện ra.
+const composer = '<div id="_chatSendArea"><textarea id="_chatText"></textarea><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>';
+
+test('changing the interface language relabels everything on screen without any API request', async t => {
+  const page = await fixture(t, message(1, 'Hello') + message(2, 'World') + message(3, file(1)) + composer);
+  await page.locator('[data-mid="1"] .cwt-translate-btn').first().click();
+  await summarize(page, 1);
+  await page.evaluate(() => {
+    window.answer = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (msg, cb) => { window.requests.push(msg); cb({ ok: false, error: 'x', errorKey: 'errMissingKey', errorParams: { provider: 'Z.AI' } }); };
+  });
+  await summarize(page, 2);
+  await summarize(page, 3);
+  await page.fill('#_chatText', 'Draft');
+  await page.locator('.cwt-compose-panel[data-state="error"]').waitFor();
+  await page.locator('.cwt-free-btn').click();
+  await page.fill('.cwt-free-input', 'Free');
+  await page.getByText('Dịch thất bại').nth(1).waitFor();
+
+  const before = await requests(page);
+  const visible = () => page.evaluate(() => [...document.querySelectorAll('[data-cwt-ui]')]
+    .flatMap(el => [el.textContent, el.title, el.placeholder, el.alt, el.ariaLabel]).filter(Boolean));
+  const vietnamese = await visible();
+  assert.ok(vietnamese.includes('Tóm tắt thất bại: Hãy nhập API key của Z.AI.'));
+
+  await page.evaluate(() => window.changeSettings({ uiLang: { newValue: 'ja' } }));
+  const japanese = await visible();
+  assert.equal(japanese.length, vietnamese.length);
+  for (const text of ['原文を表示', '翻訳', '要約', 'クイック翻訳', '訳文を送信', 'コピー', '元のメッセージの添付画像', '翻訳したい文章を入力…',
+    '要約できませんでした：Z.AI の API キーを入力してください。', '翻訳できませんでした']) assert.ok(japanese.includes(text), text);
+  // Không còn chữ tiếng Việt nào sót lại ngoài bảng.
+  assert.deepEqual(japanese.filter(text => /[à-ỹđ]/i.test(text)), []);
+  assert.deepEqual(await requests(page), before);
+  assert.equal(await page.locator('[data-mid="1"] .cwt-translated-text').innerText(), 'translated');
+  assert.equal(await page.locator('[data-mid="1"] .cwt-summary-text').innerText(), '- summary');
+  assert.equal(await page.locator('[data-mid="3"] .cwt-summary-image').count(), 1);
+  assert.equal(await page.inputValue('.cwt-free-input'), 'Free');
+
+  // Nút tạo sau khi đổi cũng theo ngôn ngữ mới.
+  await page.evaluate(html => document.body.insertAdjacentHTML('beforeend', html), message(9, 'Later'));
+  await page.locator('[data-mid="9"] .cwt-summary-btn').waitFor();
+  assert.equal(await page.locator('[data-mid="9"] .cwt-summary-btn').innerText(), '要約');
 });

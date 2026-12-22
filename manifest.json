@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "worktrans",
   "version": "1.0.0",
-  "description": "Thêm nút dịch nhanh cho từng tin nhắn trên Chatwork, mặc định dịch sang tiếng Việt.",
+  "default_locale": "en",
+  "description": "__MSG_description__",
   "permissions": ["storage"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": [
@@ -18,13 +19,14 @@
   "content_scripts": [
     {
       "matches": ["*://*.chatwork.com/*"],
-      "js": ["content.js"],
+      "js": ["i18n.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }
   ],
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
@@ -32,8 +34,7 @@
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
+      "32": "icons/icon32.png"
     }
   }
 }
