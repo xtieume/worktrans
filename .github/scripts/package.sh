@@ -10,6 +10,10 @@ trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/icons"
 cp ./*.js ./*.css ./*.html LICENSE "$stage"
 cp icons/*.png "$stage/icons"
+(cd _locales && find . -name messages.json) | while read -r file; do
+  mkdir -p "$stage/_locales/$(dirname "$file")"
+  cp "_locales/$file" "$stage/_locales/$file"
+done
 # Version chỉ ghi vào bản đóng gói, manifest trong repo giữ nguyên.
 VERSION=$version node -e '
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
@@ -34,6 +38,8 @@ unzip -Z1 "$zip" | node -e '
   for (const page of [...refs].filter(name => name.endsWith(".html"))) {
     for (const m of read(page).matchAll(/(?:src|href)="([^":#]+)"/g)) refs.add(m[1]);
   }
+  // Chrome từ chối tải extension khi thiếu bản dịch của default_locale.
+  if (manifest.default_locale) refs.add(`_locales/${manifest.default_locale}/messages.json`);
   const worker = manifest.background.service_worker;
   for (const m of read(worker).matchAll(/importScripts\(([^)]*)\)/g)) {
     for (const s of m[1].matchAll(/["\x27]([^"\x27]+)["\x27]/g)) refs.add(s[1]);

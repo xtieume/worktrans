@@ -1,0 +1,79 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const context = vm.createContext({});
+vm.runInContext(read('i18n.js') + ';Object.assign(globalThis, { UI_STRINGS, UI_LANGS, UiError });', context);
+const { UI_STRINGS, UI_LANGS, UiError, uiText, uiErrorParam, resolveUiLang } = context;
+const SCRIPTS = ['api.js', 'background.js', 'content.js', 'popup.js'];
+
+test('every string exists in all three languages with the same placeholders', () => {
+  const placeholders = text => (text.match(/\{\w+\}/g) || []).sort().join();
+  for (const [key, values] of Object.entries(UI_STRINGS)) {
+    assert.equal(values.length, UI_LANGS.length, key);
+    for (const value of values) {
+      assert.ok(value.trim(), key);
+      assert.equal(placeholders(value), placeholders(values[0]), key);
+    }
+    assert.doesNotMatch(values[0] + values[2], /[ăđơưạ-ỹ]/i, key);
+  }
+  const locales = UI_LANGS.map(lang => JSON.parse(read(`_locales/${lang}/messages.json`)));
+  for (const messages of locales) {
+    assert.deepEqual(Object.keys(messages), ['description']);
+    assert.ok(messages.description.message.length <= 132); // giới hạn của Chrome
+  }
+});
+
+test('the browser language decides by default and unknown languages fall back to English', () => {
+  assert.equal(resolveUiLang('auto', 'ja'), 'ja');
+  assert.equal(resolveUiLang(undefined, 'vi-VN'), 'vi');
+  assert.equal(resolveUiLang('auto', 'en-GB'), 'en');
+  assert.equal(resolveUiLang('auto', 'fr'), 'en');
+  assert.equal(resolveUiLang('auto', undefined), 'en');
+  assert.equal(resolveUiLang('ja', 'vi'), 'ja');
+  assert.equal(resolveUiLang('xx', 'vi'), 'vi');
+});
+
+test('nested errors are shown in the chosen language', () => {
+  const error = uiErrorParam(new UiError('errApi', { provider: 'X', status: 500, message: { key: 'errApiNoMessage' } }));
+  assert.equal(uiText('summaryFailedWith', { error }, 'ja'), '要約できませんでした：X：HTTP 500：リクエストに失敗しました');
+  assert.equal(uiText('summaryFailedWith', { error: uiErrorParam(undefined) }, 'vi'), 'Tóm tắt thất bại: Lỗi không xác định');
+  assert.equal(uiText('summaryFailedWith', { error: uiErrorParam({ error: 'raw $& {x}' }) }, 'en'), 'Summary failed: raw $& {x}');
+});
+
+test('no interface text is written outside the string table', () => {
+  // Câu nhắc cho model, câu mẫu và phép dò dấu tiếng Việt không phải chữ giao diện.
+  const allowed = [/target === 'vi' && \/\[đ\]/, /prefer “kiểm tra”/, /^const SAMPLE = /, /buildPrompt\('おはようございます。'/, /^\s*\['(vi|ja|zh-CN|ko|fr|th)', '/];
+  for (const name of SCRIPTS) {
+    const found = read(name).split('\n').filter(line => {
+      const code = line.replace(/(^|\s)\/\/.*$/, '');
+      if (allowed.some(re => re.test(code))) return false;
+      return /['"`>][^'"`]*[à-ỹđぁ-ヶ]/i.test(code) || // chữ Việt, Nhật
+        /new Error\(['"`]|alert\(['"`]/.test(code) || // lỗi và hộp thoại viết thẳng
+        /\.(textContent|innerText|title|placeholder|alt|ariaLabel)\s*=\s*['"`][^'"`]*\p{L}/u.test(code) ||
+        /<[^>]*(title|placeholder|alt|aria-label)="[^"$]*\p{L}/u.test(code) ||
+        /<(button|span|div)[^>]*>\s*\p{L}[^<]*<\//u.test(code);
+    });
+    assert.deepEqual(found, [], name);
+  }
+  const html = read('popup.html').replace(/<!--[\s\S]*?-->/g, '').replace(/<title>.*<\/title>/, '');
+  const words = [...html.matchAll(/>([^<]*\p{L}[^<]*)</gu)].map(m => m[1].trim());
+  assert.deepEqual(words, ['worktrans', 'Ngôn ngữ giao diện', 'Interface language', '表示言語', 'Tiếng Việt', 'English', '日本語',
+    'Gemini', 'OpenAI', 'Z.AI (GLM)', 'Anthropic (Claude)']);
+  assert.doesNotMatch(html, /\s(title|placeholder|aria-label)="/);
+});
+
+test('every key used in the code exists in the table and every table entry is used', () => {
+  const code = SCRIPTS.map(read).join('\n') + read('popup.html') + read('i18n.js').replace(/const UI_STRINGS = \{[\s\S]*?\n\};/, '');
+  const used = [
+    ...code.matchAll(/(?:uiText\(|new UiError\(|key: |text: \[|title: \[|label: \[|alt: \[|placeholder: \[|show\w*Status\(\[)'(\w+)'/g),
+    ...code.matchAll(/data-i18n="(\w+)"/g),
+  ].map(m => m[1]);
+  assert.deepEqual([...new Set(used)].filter(key => !Object.hasOwn(UI_STRINGS, key)), []);
+  const composed = ['showOriginalTitle', 'translateTitle', 'capSummaryYes', 'capSummaryNo', 'capContextYes', 'capContextNo'];
+  assert.deepEqual(Object.keys(UI_STRINGS).filter(key => !composed.includes(key) && !code.includes(`'${key}'`) && !code.includes(`"${key}"`)), []);
+});

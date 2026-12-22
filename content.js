@@ -8,10 +8,11 @@
   const BTN_ATTR = 'data-cwt-btn-done';
   const AUTO_ATTR = 'data-cwt-auto-done';
 
+  // Logo một màu: phần gập nhạt hơn, vẫn đọc được ở 12px.
   const TRANSLATE_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>';
+    '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M24 8H56V52A20 20 0 0 0 76 72H120V88A16 16 0 0 1 104 104H64L32 128V104H24A16 16 0 0 1 8 88V24A16 16 0 0 1 24 8Z"/><path opacity=".55" d="M64 8L120 64H76A12 12 0 0 1 64 52Z"/></svg>';
 
-  const DEFAULTS = { targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja' };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja' };
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
 
@@ -22,6 +23,7 @@
     return new Promise(resolve => {
       chrome.storage.sync.get(DEFAULTS, items => {
         settings = items;
+        uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
         resolve();
       });
     });
@@ -38,7 +40,7 @@
   // request tự động xếp hàng chạy tuần tự. Bấm tay thì chạy ngay, không chờ hàng.
   // Hàng đợi là stack (LIFO): scan duyệt DOM từ trên xuống nên tin mới nhất
   // (dưới cùng) được dịch trước, tin cũ hơn dịch sau.
-  const ZAI_REQUEST_GAP_MS = 500; // ponytail: chỉnh theo RPM thật của tài khoản bạn tại bigmodel.cn/usercenter/proj-mgmt/rate-limits
+  const ENDPOINT_REQUEST_GAP_MS = 500; // ponytail: chỉnh theo RPM thật của tài khoản bạn tại bigmodel.cn/usercenter/proj-mgmt/rate-limits
   const GOOGLE_REQUEST_GAP_MS = 300; // ponytail: endpoint gtx miễn phí không công bố limit, tăng nếu vẫn hay 429
   const pending = [];
   let draining = false;
@@ -59,7 +61,7 @@
       } catch (err) {
         reject(err);
       }
-      const gap = settings.engine === 'zai' ? ZAI_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0;
+      const gap = ['zai', 'compat'].includes(settings.engine) ? ENDPOINT_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0;
       if (gap) await new Promise(r => setTimeout(r, gap));
     }
     draining = false;
@@ -236,14 +238,9 @@
   }
 
   function setBtnState(btn, state) {
-    const label = btn.querySelector('.cwt-translate-label');
-    if (state === 'translated') {
-      label.textContent = 'Xem bản gốc';
-      btn.title = 'Xem tin nhắn gốc';
-    } else {
-      label.textContent = 'Dịch';
-      btn.title = 'Dịch tin nhắn';
-    }
+    const key = state === 'translated' ? 'showOriginal' : 'translate';
+    setUi(btn.querySelector('.cwt-translate-label'), { text: [key] });
+    setUi(btn, { title: [key + 'Title'] });
   }
 
   function setBtnLoading(btn, loading) {
@@ -283,7 +280,7 @@
     }
 
     if (version !== settingsVersion || target !== settings.targetLang) return null;
-    if (!res || !res.ok) throw new Error((res && res.error) || 'unknown error');
+    if (!res?.ok) throw Object.assign(new Error(res?.error), { key: res?.errorKey, params: res?.errorParams });
     translateCache.get(messageEl)?.node.remove();
     const node = buildTranslatedNode(pre, restoreLinkLines(restoreLineBreaks(res.translated, text), text), links, header);
     node.style.display = 'none';
@@ -350,7 +347,7 @@
       try {
         await translateMessage(messageEl, pre, true);
       } catch (err) {
-        alert('Dịch thất bại: ' + err.message);
+        alert(uiText('translateFailedWith', { error: uiErrorParam(err) }));
       }
     });
 
@@ -495,7 +492,7 @@
   function appendSummaryImage(node, source) {
     const img = document.createElement('img');
     img.className = 'cwt-summary-image';
-    img.alt = 'Ảnh đính kèm trong tin nhắn gốc';
+    setUi(img, { alt: ['summaryImageAlt'] });
     if (source.hasAttribute('crossorigin')) img.crossOrigin = source.crossOrigin;
     img.referrerPolicy = source.referrerPolicy;
     img.src = source.currentSrc || source.src;
@@ -507,8 +504,9 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cwt-translate-btn cwt-summary-btn';
-    btn.innerHTML = '<span class="cwt-translate-label">Tóm tắt</span>';
-    btn.title = 'Tóm tắt tin nhắn';
+    btn.innerHTML = '<span class="cwt-translate-label"></span>';
+    setUi(btn.firstElementChild, { text: ['summarize'] });
+    setUi(btn, { title: ['summarizeTitle'] });
     let node = null; // ponytail: cache theo ngôn ngữ lúc tóm tắt, đổi targetLang thì bấm ẩn rồi cache vẫn cũ
     let cached;
     btn.addEventListener('click', async e => {
@@ -522,6 +520,7 @@
       const target = settings.targetLang;
       const version = settingsVersion;
       let summary = '';
+      let notice = null; // chữ của giao diện, khác với nội dung tóm tắt
       if (text) {
         if (cached?.text === text && cached.version === version) {
           summary = cached.summary;
@@ -535,16 +534,22 @@
             summary = restoreLineBreaks(res.translated, text, true);
             cached = { text, version, summary };
           } else {
-            summary = 'Tóm tắt thất bại: ' + (res?.error || 'unknown error');
+            notice = ['summaryFailedWith', { error: uiErrorParam(res) }];
           }
         }
       } else if (!images.length) {
-        summary = 'Không có nội dung mới để tóm tắt.';
+        notice = ['summaryEmpty'];
       }
       node?.remove();
       node = document.createElement('div');
       node.className = 'cwt-summary-text';
-      node.textContent = summary;
+      if (notice) {
+        const line = document.createElement('span');
+        setUi(line, { text: notice });
+        node.append(line);
+      } else {
+        node.textContent = summary;
+      }
       for (const image of images) appendSummaryImage(node, image);
       // đặt sau khối bản dịch (nếu có) để thứ tự: gốc/bản dịch rồi tới tóm tắt
       const after = messageEl.querySelector(TEXT_SELECTOR) || messageEl.querySelector('.cwt-translated-text');
@@ -664,34 +669,44 @@
     composePanel.className = 'cwt-compose-panel';
     composePanel.innerHTML =
       '<div class="cwt-compose-head"><span class="cwt-compose-label"></span>' +
-      '<button type="button" class="cwt-compose-copy">Copy</button></div>' +
+      '<button type="button" class="cwt-compose-copy"></button></div>' +
       '<div class="cwt-compose-text"></div>' +
-      '<div class="cwt-compose-back" hidden><span class="cwt-compose-back-label">Dịch ngược:</span> <span class="cwt-compose-back-text"></span></div>';
-    composePanel.querySelector('.cwt-compose-copy').addEventListener('click', async e => {
-      const btn = e.currentTarget;
+      '<div class="cwt-compose-back" hidden><span class="cwt-compose-back-label"></span> <span class="cwt-compose-back-text"></span></div>';
+    const copyBtn = composePanel.querySelector('.cwt-compose-copy');
+    setUi(copyBtn, { text: ['copy'] });
+    setUi(composePanel.querySelector('.cwt-compose-back-label'), { text: ['backTranslation'] });
+    copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(composePanel.querySelector('.cwt-compose-text').textContent);
-      btn.textContent = 'Đã copy';
-      setTimeout(() => (btn.textContent = 'Copy'), 1200);
+      setUi(copyBtn, { text: ['copied'] });
+      setTimeout(() => setUi(copyBtn, { text: ['copy'] }), 1200);
     });
     const sendArea = document.getElementById('_chatSendArea') || textarea.parentElement;
     sendArea.insertAdjacentElement('beforebegin', composePanel);
     return composePanel;
   }
 
-  function showCompose(textarea, label, text, state) {
+  // label: [khóa, tham số] trong bảng chữ. error: tham số lỗi, thay cho text khi dịch hỏng.
+  function showCompose(textarea, label, text, state, error) {
     const panel = getComposePanel(textarea);
     panel.hidden = false;
     panel.dataset.state = state;
-    panel.querySelector('.cwt-compose-label').textContent = label;
-    panel.querySelector('.cwt-compose-text').textContent = text;
+    setUi(panel.querySelector('.cwt-compose-label'), { text: label });
+    showResult(panel.querySelector('.cwt-compose-text'), text, error);
     panel.querySelector('.cwt-compose-copy').disabled = state !== 'done';
   }
 
+  function showResult(el, text, error) {
+    if (error) setUi(el, { text: ['errPlain', { error }] });
+    else setPlainText(el, text);
+  }
+
   // dòng dưới: dùng chính engine đang chọn dịch ngược bản dịch về ngôn ngữ đọc của bạn để kiểm tra đúng ý chưa
-  function showBackTranslation(text) {
+  function showBackTranslation(text, error) {
     const back = composePanel.querySelector('.cwt-compose-back');
-    back.hidden = !text;
-    back.querySelector('.cwt-compose-back-text').textContent = text || '';
+    const el = back.querySelector('.cwt-compose-back-text');
+    back.hidden = !text && !error;
+    if (error) setUi(el, { text: ['backTranslationError', { error }] });
+    else setPlainText(el, text);
   }
 
   function hideCompose() {
@@ -707,20 +722,20 @@
     if (!lang || !text) return hideCompose();
     composeTimer = setTimeout(async () => {
       const seq = ++composeSeq;
-      showCompose(textarea, 'Đang dịch…', composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
+      showCompose(textarea, ['translating'], composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
       const res = await sendTranslateRequest(text, lang, context);
       if (seq !== composeSeq) return; // người dùng đã gõ tiếp
       if (!res || !res.ok) {
-        showCompose(textarea, 'Dịch thất bại', (res && res.error) || 'unknown error', 'error');
+        showCompose(textarea, ['translateFailed'], '', 'error', uiErrorParam(res));
         showBackTranslation('');
         return;
       }
       lastComposed = { source, translated: res.translated, tags };
-      showCompose(textarea, `Bản dịch (${lang})`, res.translated, 'done');
+      showCompose(textarea, ['translationIn', { lang }], res.translated, 'done');
       showBackTranslation('…');
       const back = await sendTranslateRequest(res.translated, settings.targetLang);
       if (seq !== composeSeq) return;
-      showBackTranslation(back && back.ok ? back.translated : `(lỗi: ${(back && back.error) || 'unknown'})`);
+      showBackTranslation(back?.ok ? back.translated : '', back?.ok ? null : uiErrorParam(back));
     }, COMPOSE_DEBOUNCE_MS);
   }
 
@@ -733,8 +748,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cwt-send-translated';
-    btn.textContent = 'Gửi bản dịch';
-    btn.title = 'Gửi bản dịch thay cho nội dung đang gõ';
+    setUi(btn, { text: ['sendTranslation'], title: ['sendTranslationTitle'] });
     btn.addEventListener('click', sendTranslated);
     // flex row > [checkbox Enter, <div> > wrapper(nút Gửi + dropdown)]: chèn cạnh <div> ngoài cùng để nằm cùng hàng
     const group = sendBtn.parentElement.parentElement || sendBtn.parentElement;
@@ -753,14 +767,16 @@
     freePopover.className = 'cwt-free-popover';
     freePopover.popover = 'auto';
     freePopover.innerHTML =
-      '<textarea class="cwt-free-input" placeholder="Gõ gì đó để dịch…"></textarea>' +
+      '<textarea class="cwt-free-input"></textarea>' +
       '<div class="cwt-free-right"><div class="cwt-compose-head"><span class="cwt-free-label"></span>' +
-      '<button type="button" class="cwt-compose-copy" disabled>Copy</button></div>' +
+      '<button type="button" class="cwt-compose-copy" disabled></button></div>' +
       '<div class="cwt-free-output"></div></div>';
     const input = freePopover.querySelector('.cwt-free-input');
     const label = freePopover.querySelector('.cwt-free-label');
     const output = freePopover.querySelector('.cwt-free-output');
     const copyBtn = freePopover.querySelector('.cwt-compose-copy');
+    setUi(input, { placeholder: ['quickPlaceholder'], label: ['quickPlaceholder'] });
+    setUi(copyBtn, { text: ['copy'] });
     let timer = 0;
     let seq = 0;
     input.addEventListener('input', () => {
@@ -772,24 +788,25 @@
       const mySeq = ++seq;
       copyBtn.disabled = true;
       if (!text) {
-        label.textContent = output.textContent = '';
+        setPlainText(label, '');
+        setPlainText(output, '');
         return;
       }
       // ponytail: tự chọn chiều dịch theo chữ Nhật/Hán; cần dịch sang ngôn ngữ khác thì thêm select
       const target = JA_RE.test(text) ? settings.targetLang : settings.replyLang || 'ja';
       timer = setTimeout(async () => {
-        label.textContent = `Đang dịch → ${target}…`;
+        setUi(label, { text: ['translatingTo', { lang: target }] });
         const res = await sendTranslateRequest(text, target);
         if (mySeq !== seq) return;
-        label.textContent = res && res.ok ? `Bản dịch (${target})` : 'Dịch thất bại';
-        output.textContent = res && res.ok ? res.translated : (res && res.error) || 'unknown error';
-        copyBtn.disabled = !(res && res.ok);
+        setUi(label, { text: res?.ok ? ['translationIn', { lang: target }] : ['translateFailed'] });
+        showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
+        copyBtn.disabled = !res?.ok;
       }, COMPOSE_DEBOUNCE_MS);
     });
     copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(output.textContent);
-      copyBtn.textContent = 'Đã copy';
-      setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
+      setUi(copyBtn, { text: ['copied'] });
+      setTimeout(() => setUi(copyBtn, { text: ['copy'] }), 1200);
     });
     freePopover.addEventListener('toggle', e => {
       if (e.newState === 'open') input.focus();
@@ -802,8 +819,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cwt-send-translated cwt-free-btn';
-    btn.textContent = 'Dịch nhanh';
-    btn.title = 'Mở khung dịch tự do';
+    setUi(btn, { text: ['quickTranslate'], title: ['quickTranslateTitle'] });
     const pop = getFreePopover();
     btn.popoverTargetElement = pop;
     // mở ngay phía trên nút, căn mép phải theo nút
@@ -820,7 +836,7 @@
     const ta = document.getElementById(COMPOSER_ID);
     // chỉ gửi khi bản dịch khớp đúng nội dung hiện tại, tránh gửi bản dịch cũ lúc vừa gõ thêm
     if (!ta || !lastComposed || lastComposed.source !== ta.value) {
-      alert('Bản dịch chưa cập nhật theo nội dung mới, đợi bản dịch hiện xong rồi bấm lại.');
+      alert(uiText('staleTranslation'));
       return;
     }
     // textarea do React quản lý: phải set qua native setter + bắn input thì state React mới đổi
@@ -856,6 +872,11 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
+    // Chỉ đổi chữ của nút và thông báo đang hiện. Bản dịch, tóm tắt và cache giữ nguyên, không gọi API.
+    if (changes.uiLang) {
+      uiLang = resolveUiLang(changes.uiLang.newValue, chrome.i18n.getUILanguage());
+      refreshUi();
+    }
     if (changes.targetLang) {
       settings.targetLang = changes.targetLang.newValue || DEFAULTS.targetLang;
     }
@@ -878,6 +899,15 @@
       'zaiApiKey',
       'zaiModel',
       'zaiBaseUrl',
+      'zaiProvider',
+      'claudeApiKey',
+      'claudeModel',
+      'customApiKey',
+      'customModel',
+      'customBaseUrl',
+      'compatApiKey',
+      'compatModel',
+      'compatBaseUrl',
     ];
     if (changes.targetLang || engineRelatedKeys.some(key => changes[key])) {
       settingsVersion++;

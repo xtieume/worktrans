@@ -1,0 +1,138 @@
+/* Xanh moegi cho dịch, vàng yamabuki cho tóm tắt, giống màu nút trong Chatwork. */
+:root {
+  color-scheme: light dark;
+  --surface: #f4f7f5;
+  --field: #ffffff;
+  --ink: #16211d;
+  --muted: #4c5d56;
+  --rule: #cbd6d0;
+  --field-rule: #7c8d86;
+  --band: #006b54;
+  --green: #006b54;
+  --on-green: #ffffff;
+  --amber: #f2b01e;
+  --notice: #fdf1d3;
+  --error: #a3261d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #17211d;
+    --field: #202c27;
+    --ink: #e8f0ec;
+    --muted: #a9bbb3;
+    --rule: #35443d;
+    --field-rule: #7a8c84;
+    --band: #0b4b3c;
+    --green: #5cc9a7;
+    --on-green: #0d1a15;
+    --amber: #f5c04a;
+    --notice: #3a3017;
+    --error: #ffab9f;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  width: 360px;
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  /* Font có đủ dấu tiếng Việt đứng trước: nhiều font Nhật ghép dấu sai chỗ. Chữ Nhật tự lấy font phía sau. */
+  font: 13px/1.5 "Segoe UI", system-ui, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", Meiryo, sans-serif;
+}
+[hidden] { display: none !important; }
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--band);
+  color: #fff;
+}
+h1 { margin: 0; font-size: 17px; font-weight: 650; }
+#saveStatus { margin-left: auto; font-size: 12px; text-align: right; }
+
+main { padding: 0 16px 16px; }
+fieldset, section { margin: 0; padding: 14px 0; border: 0; border-bottom: 1px solid var(--rule); }
+section:last-child { border-bottom: 0; padding-bottom: 0; }
+h2, legend { margin: 0 0 8px; padding: 0; font-size: 14px; font-weight: 650; line-height: 1.4; }
+legend { float: left; width: 100%; font-size: 13px; }
+legend span { display: inline-block; }
+legend + * { clear: both; }
+label { display: block; margin-bottom: 4px; }
+p { margin: 0; overflow-wrap: anywhere; }
+.hint { margin-top: 5px; color: var(--muted); font-size: 12px; }
+
+select, input:not([type="radio"], [type="checkbox"]), button {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--field-rule);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+input::placeholder { color: var(--muted); opacity: 1; }
+button, select, .switch label, .segments label { cursor: pointer; }
+button { border-color: var(--green); color: var(--green); font-weight: 600; }
+button:hover { background: color-mix(in srgb, var(--green) 12%, var(--field)); }
+button.primary { background: var(--green); color: var(--on-green); }
+button.primary:hover { background: color-mix(in srgb, var(--green) 88%, var(--ink)); }
+:disabled { cursor: wait; opacity: .6; }
+:focus-visible, .segments input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+a { color: var(--green); }
+
+.segments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.segments .wide { grid-column: 1 / -1; }
+.segments label { position: relative; margin: 0; }
+.segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.segments span {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid var(--field-rule);
+  border-radius: 6px;
+  background: var(--field);
+  text-align: center;
+}
+.segments input:checked + span { border-color: var(--green); background: var(--green); color: var(--on-green); font-weight: 650; }
+
+.switch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin-top: 12px; }
+.switch label { margin: 0; font-weight: 600; }
+.switch .hint { grid-column: 1 / -1; }
+.switch input {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid var(--field-rule);
+  border-radius: 12px;
+  background: radial-gradient(circle at 11px 50%, var(--field-rule) 7px, transparent 7.5px) var(--field);
+  cursor: pointer;
+}
+.switch input:checked { border-color: var(--green); background: radial-gradient(circle at 27px 50%, var(--on-green) 7px, transparent 7.5px) var(--green); }
+
+#capabilities { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
+#capabilities li { display: flex; align-items: center; gap: 6px; }
+#capabilities li::before { content: "✓"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--green); color: var(--on-green); font-size: 11px; font-weight: 700; }
+#capSummary:not([data-off])::before { background: var(--amber) !important; color: #16211d !important; }
+#capabilities li[data-off] { color: var(--muted); }
+#capabilities li[data-off]::before { content: "–"; background: none; border: 1px solid var(--field-rule); color: var(--muted); }
+
+#endpoint { margin-top: 14px; }
+#endpoint > label, #endpoint > div + div:not(.joined), #endpoint > * + label { margin-top: 12px; }
+.notice { margin-bottom: 12px; padding: 8px 10px; border-left: 3px solid var(--amber); background: var(--notice); }
+.joined { display: flex; gap: 6px; }
+.joined input { flex: 1; min-width: 0; }
+.joined button { flex: none; width: auto; min-width: 58px; }
+#actions { display: flex; gap: 8px; }
+#apiStatus { white-space: pre-line; }
+#apiStatus:not(:empty) { margin-top: 10px; }
+#apiStatus[data-state="error"] { color: var(--error); font-weight: 600; }
+#apiStatus[data-state="success"] { color: var(--green); font-weight: 600; }

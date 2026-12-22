@@ -1,4 +1,4 @@
-importScripts('api.js');
+importScripts('i18n.js', 'api.js');
 
 const LANG_NAMES = {
   vi: 'Vietnamese',
@@ -64,7 +64,7 @@ async function translateWithGoogle(text, target) {
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`;
   // Google trả trang HTML (429/captcha) khi bị gọi dồn dập, nên phải qua fetchApiJson để báo lỗi rõ ràng
   const data = await fetchApiJson(url, {}, 'Google');
-  if (!Array.isArray(data?.[0])) throw new Error('Google không trả về nội dung dịch');
+  if (!Array.isArray(data?.[0])) throw new UiError('errEmpty', { provider: 'Google' });
   return data[0].map(chunk => chunk[0]).join('');
 }
 
@@ -78,12 +78,12 @@ async function translateWithGemini(prompt, apiKey, model) {
       contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
     }),
   }, 'Gemini');
-  const translated = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!translated) throw new Error('Gemini không trả về nội dung dịch');
+  const translated = data.candidates?.[0]?.content?.parts?.filter(part => part.text && !part.thought).map(part => part.text).join('').trim();
+  if (!translated) throw new UiError('errEmpty', { provider: 'Gemini' });
   return translated;
 }
 
-async function fetchApiJson(url, options, providerName, timeoutMs = 20000) {
+async function fetchApiJson(url, options, provider, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -93,34 +93,35 @@ async function fetchApiJson(url, options, providerName, timeoutMs = 20000) {
       data = await res.json();
     } catch {
       if (res.status === 429) {
-        const err = new Error(`${providerName}: bị giới hạn tốc độ (HTTP 429). Đợi một lát rồi thử lại.`);
+        const err = new UiError('errRateLimit', { provider });
         err.status = 429;
         throw err;
       }
-      throw new Error(`${providerName}: HTTP ${res.status}, phản hồi không phải JSON. Kiểm tra URL API.`);
+      throw new UiError('errNotJson', { provider, status: res.status });
     }
     if (!res.ok || data.error || (data.code && !data.choices && !data.data)) {
       const apiError = data.error || data;
       const code = apiError.code == null ? '' : String(apiError.code);
-      const key = options.headers?.Authorization?.replace(/^Bearer /, '');
-      const message = String(apiError.message || 'Yêu cầu API thất bại');
-      const safeMessage = key ? message.split(key).join('[ẩn key]') : message;
-      const err = new Error(`${providerName}: HTTP ${res.status}${code ? ` (${code})` : ''}: ${safeMessage}`);
+      const key = options.headers?.Authorization?.replace(/^Bearer /, '') || new URL(url).searchParams.get('key');
+      const raw = apiError.message ? String(apiError.message) : '';
+      const message = (key ? raw.split(key).join('[***]') : raw) || { key: 'errApiNoMessage' };
+      const err = new UiError('errApi', { provider, status: `${res.status}${code ? ` (${code})` : ''}`, message });
       err.status = res.status;
       err.code = code;
       throw err;
     }
     return data;
   } catch (err) {
-    if (err.name === 'AbortError') throw new Error(`${providerName}: quá thời gian chờ ${timeoutMs / 1000} giây. Hãy thử lại hoặc chọn model khác.`);
+    if (err.name === 'AbortError') throw new UiError('errTimeout', { provider, seconds: timeoutMs / 1000 });
+    if (err.name === 'TypeError') throw new UiError('errNetwork', { provider });
     throw err;
   } finally {
     clearTimeout(timer);
   }
 }
 
-// OpenAI và Z.AI đều dùng chung format Chat Completions API (choices[0].message.content)
-async function translateWithChatCompletions(prompt, apiKey, model, baseUrl, providerName, extraBody, timeoutMs) {
+// OpenAI và các API tương thích dùng chung format Chat Completions (choices[0].message.content)
+async function translateWithChatCompletions(prompt, { apiKey, model, baseUrl, provider }, extraBody, timeoutMs) {
   const data = await fetchApiJson(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -135,31 +136,43 @@ async function translateWithChatCompletions(prompt, apiKey, model, baseUrl, prov
       ],
       ...extraBody,
     }),
-  }, providerName, timeoutMs);
+  }, provider, timeoutMs);
   const translated = data.choices?.[0]?.message?.content?.trim();
-  if (!translated) throw new Error(`${providerName} không trả về nội dung dịch`);
+  if (!translated) throw new UiError('errEmpty', { provider });
   return translated;
 }
 
-async function translateWithAnthropic(prompt, apiKey, model, baseUrl, extraBody, timeoutMs) {
+// Anthropic chỉ nhận request gọi thẳng từ trình duyệt khi có header direct-browser-access.
+// Z.AI và Anthropic đều nhận key qua Authorization: Bearer.
+function anthropicHeaders({ apiKey, baseUrl }) {
+  return {
+    Authorization: `Bearer ${apiKey}`,
+    'anthropic-version': '2023-06-01',
+    ...(isAnthropicHost(baseUrl) && { 'anthropic-dangerous-direct-browser-access': 'true' }),
+  };
+}
+
+function isAnthropicHost(baseUrl) {
+  return new URL(baseUrl).origin === ENDPOINTS.anthropic.baseUrl;
+}
+
+async function translateWithAnthropic(prompt, endpoint, extraBody, timeoutMs) {
+  const { model, baseUrl, provider } = endpoint;
   const data = await fetchApiJson(`${anthropicApiBaseUrl(baseUrl)}/messages`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-      'anthropic-version': '2023-06-01',
-    },
+    headers: { 'Content-Type': 'application/json', ...anthropicHeaders(endpoint) },
     body: JSON.stringify({
       model,
-      max_tokens: 4096,
+      // Model tự suy luận tính cả phần suy luận vào giới hạn này nên cần rộng hơn GLM đã tắt thinking.
+      max_tokens: isGlm(endpoint) ? 4096 : 8192,
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.user }],
       ...extraBody,
     }),
-  }, 'Z.AI', timeoutMs);
+  }, provider, timeoutMs);
+  if (data.stop_reason === 'max_tokens') throw new UiError('errTruncated', { provider });
   const translated = data.content?.filter(block => block.type === 'text').map(block => block.text).join('').trim();
-  if (!translated) throw new Error('Z.AI không trả về nội dung dịch. Hãy thử lại với tin nhắn ngắn hơn.');
-  if (data.stop_reason === 'max_tokens') throw new Error('Z.AI: bản dịch bị cắt do giới hạn đầu ra. Hãy chia nhỏ tin nhắn.');
+  if (!translated) throw new UiError('errEmpty', { provider });
   return translated;
 }
 
@@ -186,54 +199,58 @@ async function withRateLimitRetry(fn) {
   }
 }
 
-// Dịch không cần suy luận: luôn tắt thinking để nhanh. Riêng model nào bắt buộc
+// Dịch không cần suy luận: với GLM luôn tắt thinking để nhanh. Riêng model nào bắt buộc
 // thinking (API báo lỗi 400 về thinking) thì gửi lại 1 lần với mức nghĩ thấp nhất.
-const ZAI_TRANSLATE_TIMEOUT_MS = 60000;
+// Tham số này chỉ gửi cho GLM, nhà cung cấp khác dùng mặc định của họ.
+const ENDPOINT_TIMEOUT_MS = 60000;
+
+function isGlm({ baseUrl, model }) {
+  return /(^|\.)(z\.ai|bigmodel\.cn)$/.test(new URL(baseUrl).hostname) || /^(.*\/)?glm-/i.test(model);
+}
 
 function isThinkingRequiredError(err) {
   return err.status === 400 && /thinking|reasoning/i.test(err.message);
 }
 
-async function translateWithZaiRetry(prompt, apiKey, model, baseUrl = DEFAULT_ZAI_BASE_URL) {
-  const send = thinkingOff => withRateLimitRetry(() => {
-    if (isAnthropicBaseUrl(baseUrl)) {
-      const body = thinkingOff ? { thinking: { type: 'disabled' } } : {};
-      return translateWithAnthropic(prompt, apiKey, model, baseUrl, body, ZAI_TRANSLATE_TIMEOUT_MS);
-    }
-    const body = thinkingOff ? { thinking: { type: 'disabled' } } : { reasoning_effort: 'low' };
-    return translateWithChatCompletions(prompt, apiKey, model, baseUrl, 'Z.AI', body, ZAI_TRANSLATE_TIMEOUT_MS);
-  });
+async function translateWithEndpoint(prompt, endpoint) {
+  const isAnthropic = endpoint.protocol === 'anthropic';
+  const send = body => withRateLimitRetry(() =>
+    (isAnthropic ? translateWithAnthropic : translateWithChatCompletions)(prompt, endpoint, body, ENDPOINT_TIMEOUT_MS)
+  );
+  await requireHostAccess(endpoint.baseUrl);
+  if (!isGlm(endpoint)) return send({});
   try {
-    return await send(true);
+    return await send({ thinking: { type: 'disabled' } });
   } catch (err) {
     if (!isThinkingRequiredError(err)) throw err;
-    return send(false);
+    return send(isAnthropic ? {} : { reasoning_effort: 'low' });
   }
 }
 
-function getZaiConfig(cfg) {
-  const apiKey = (cfg.zaiApiKey || '').trim();
-  if (!apiKey) throw new Error('Hãy nhập Z.AI API key.');
-  return {
-    apiKey,
-    model: (cfg.zaiModel || DEFAULT_ZAI_MODEL).trim(),
-    baseUrl: normalizeApiBaseUrl(cfg.zaiBaseUrl || DEFAULT_ZAI_BASE_URL),
-  };
+// Host ngoài manifest chỉ được cấp quyền khi người dùng bấm nút trong popup.
+async function requireHostAccess(baseUrl) {
+  const { origin, host } = new URL(baseUrl);
+  if (!await chrome.permissions.contains({ origins: [origin + '/*'] })) throw new UiError('errPermission', { host });
 }
 
-async function listZaiModels(cfg) {
-  const { apiKey, baseUrl } = getZaiConfig(cfg);
-  const modelsBaseUrl = isAnthropicBaseUrl(baseUrl) ? anthropicApiBaseUrl(baseUrl) : baseUrl;
-  const data = await fetchApiJson(`${modelsBaseUrl}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  }, 'Z.AI');
-  if (!Array.isArray(data.data)) throw new Error('API không trả về danh sách model hợp lệ. Bạn vẫn có thể nhập model thủ công.');
+async function listModels(settings) {
+  // Chưa chọn model vẫn lấy được danh sách.
+  const { modelField } = ENDPOINTS[getEndpointId(settings)];
+  const endpoint = getEndpoint({ ...settings, [modelField]: settings[modelField] || '-' });
+  const { protocol, baseUrl, apiKey, provider } = endpoint;
+  await requireHostAccess(baseUrl);
+  const isAnthropic = protocol === 'anthropic';
+  // API của Anthropic chia trang, mặc định 20 model.
+  const query = isAnthropicHost(baseUrl) ? '?limit=1000' : '';
+  const data = await fetchApiJson(`${isAnthropic ? anthropicApiBaseUrl(baseUrl) : baseUrl}/models${query}`, {
+    headers: isAnthropic ? anthropicHeaders(endpoint) : { Authorization: `Bearer ${apiKey}` },
+  }, provider);
+  if (!Array.isArray(data.data)) throw new UiError('errModelList');
   return [...new Set(data.data.map(item => item?.id).filter(id => typeof id === 'string' && id.trim()))].sort();
 }
 
-async function testZaiTranslation(cfg) {
-  const { apiKey, model, baseUrl } = getZaiConfig(cfg);
-  return translateWithZaiRetry(buildPrompt('おはようございます。', cfg.targetLang || 'vi'), apiKey, model, baseUrl);
+async function testTranslation(settings) {
+  return translateWithEndpoint(buildPrompt('おはようございます。', settings.targetLang || 'vi'), getEndpoint(settings));
 }
 
 // Chỉ phát hiện khi hệ chữ khác chiếm đa số. Tên riêng hoặc vài thuật ngữ có thể khác hệ chữ.
@@ -260,41 +277,18 @@ function hasStrayCjk(output, source, target) {
 
 // mode 'summarize': tóm tắt thay vì dịch, chỉ engine AI làm được
 async function handleTranslate(text, target, context, mode) {
-  const cfg = await new Promise(resolve =>
-    chrome.storage.sync.get(
-      {
-        engine: 'google',
-        geminiApiKey: '',
-        geminiModel: 'gemini-2.5-flash-lite',
-        openaiApiKey: '',
-        openaiModel: 'gpt-4o-mini',
-        zaiApiKey: '',
-        zaiModel: DEFAULT_ZAI_MODEL,
-        zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
-      },
-      resolve
-    )
-  );
-
-  const migration = getZaiDefaultsMigration(cfg);
-  if (Object.keys(migration).length) {
-    await chrome.storage.sync.set(migration);
-    Object.assign(cfg, migration);
-  }
-
+  const cfg = await loadSettings();
+  const endpointId = getEndpointId(cfg);
   const summarize = mode === 'summarize';
   function send(prompt) {
-    if (cfg.engine === 'gemini' && cfg.geminiApiKey) {
-      return translateWithGemini(prompt, cfg.geminiApiKey, cfg.geminiModel);
+    if (endpointId === 'gemini' && cfg.geminiApiKey) {
+      return translateWithGemini(prompt, cfg.geminiApiKey, cfg.geminiModel || ENDPOINTS.gemini.defaultModel);
     }
-    if (cfg.engine === 'openai' && cfg.openaiApiKey) {
-      return translateWithChatCompletions(prompt, cfg.openaiApiKey, cfg.openaiModel, 'https://api.openai.com/v1', 'OpenAI');
+    if (endpointId === 'openai' && cfg.openaiApiKey) {
+      return translateWithChatCompletions(prompt, { ...getEndpoint(cfg), baseUrl: 'https://api.openai.com/v1' });
     }
-    if (cfg.engine === 'zai') {
-      const { apiKey, model, baseUrl } = getZaiConfig(cfg);
-      return translateWithZaiRetry(prompt, apiKey, model, baseUrl);
-    }
-    if (summarize) throw new Error('Tóm tắt cần engine AI (Gemini/OpenAI/Z.AI) có API key. Chọn trong popup extension.');
+    if (ENDPOINTS[endpointId]?.protocol) return translateWithEndpoint(prompt, getEndpoint(cfg));
+    if (summarize) throw new UiError('errSummaryNeedsAi');
     // ponytail: Google Translate không nhận được bối cảnh, muốn dịch theo ngữ cảnh thì dùng engine AI
     usesGoogle = true;
     return withRateLimitRetry(() => translateWithGoogle(text, target));
@@ -311,7 +305,7 @@ async function handleTranslate(text, target, context, mode) {
     result = await send(prompt);
   }
   if (wrongScript(result, target)) {
-    throw new Error(`Model trả sai ngôn ngữ ${summarize ? 'tóm tắt' : 'dịch'} (${target}). Hãy thử lại hoặc đổi model.`);
+    throw new UiError('errWrongLanguage', { lang: target });
   }
   if (!hasStrayCjk(result, text, target)) return result;
 
@@ -323,17 +317,20 @@ async function handleTranslate(text, target, context, mode) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!['translate', 'summarize', 'zai-models', 'zai-test'].includes(msg.type)) return;
+  if (!['translate', 'summarize', 'api-models', 'api-test'].includes(msg.type)) return;
 
   Promise.resolve().then(async () => {
-    if (msg.type === 'zai-models') return { ok: true, models: await listZaiModels(msg.config || {}) };
-    const translated = msg.type === 'zai-test'
-      ? await testZaiTranslation(msg.config || {})
+    if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
+    const translated = msg.type === 'api-test'
+      ? await testTranslation(msg.config)
       : await handleTranslate(msg.text, msg.target, msg.context, msg.type);
     return { ok: true, translated };
   })
     .then(sendResponse)
-    .catch(err => sendResponse({ ok: false, error: String(err.message || err) }));
+    .catch(err => sendResponse({ ok: false, error: String(err.message || err), errorKey: err.key, errorParams: err.params }));
 
   return true; // giữ sendResponse sống cho fetch bất đồng bộ
 });
+
+// Chuyển cấu hình cũ ngay khi cập nhật, trước khi trang Chatwork nào kịp dịch.
+chrome.runtime.onInstalled.addListener(() => { loadSettings(); });
