@@ -9,6 +9,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 [![Release](https://img.shields.io/github/v/release/xtieume/worktrans)](https://github.com/xtieume/worktrans/releases/latest)
 [![Test and release](https://github.com/xtieume/worktrans/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · **Tiếng Việt**
 
@@ -32,6 +33,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 - [Phát triển](#phát-triển)
 - [Phát hành](#phát-hành)
 - [Đóng góp](#đóng-góp)
+- [Giấy phép](#giấy-phép)
 
 ## Tính năng
 
@@ -152,6 +154,10 @@ Bạn có thể báo lỗi và góp ý ở [Issues](https://github.com/xtieume/w
 3. Mở pull request vào `main`.
 
 Đừng đưa khóa API, tên người thật hay tin nhắn Chatwork thật vào issue, test hoặc ảnh chụp.
+
+## Giấy phép
+
+Phát hành theo [Giấy phép MIT](LICENSE).
 
 ---
 

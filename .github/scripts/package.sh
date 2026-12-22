@@ -8,7 +8,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 mkdir "$stage/icons"
-cp ./*.js ./*.css ./*.html "$stage"
+cp ./*.js ./*.css ./*.html LICENSE "$stage"
 cp icons/*.png "$stage/icons"
 # Version chỉ ghi vào bản đóng gói, manifest trong repo giữ nguyên.
 VERSION=$version node -e '
