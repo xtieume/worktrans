@@ -521,5 +521,6 @@ test('embedded settings keep both screens usable at side panel width and tell th
   await page.evaluate(() => { location.hash = '#home'; });
   await page.locator('#openTools').waitFor();
   assert.deepEqual(await wide(), []);
+  assert.equal(await page.locator('#toolLine').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'the tool line must not be cut off');
   assert.deepEqual(await page.evaluate(() => window.views), ['home', 'tools', 'home']);
 });

@@ -62,6 +62,7 @@ a { color: var(--accent); }
   background: transparent;
   color: var(--muted);
 }
+.icon-btn:focus-visible { outline-offset: -2px; }
 .icon-btn:hover:not(:disabled) { background: var(--raised); color: var(--text); }
 .icon-btn[data-dark="true"] .theme-moon, .icon-btn[data-dark="false"] .theme-sun { display: none; }
 .lang-select {

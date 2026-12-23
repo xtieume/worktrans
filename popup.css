@@ -224,4 +224,6 @@ body.embedded #toolsView > footer { padding: 12px 16px; }
   .model-fields { grid-template-columns: minmax(0, 1fr); }
   .checks { grid-template-columns: minmax(0, 1fr); padding-block: 4px; }
   .checks label { min-height: 36px; }
+  .group-head { flex-wrap: wrap; gap: 0 12px; }
+  #toolLine { white-space: normal; }
 }
