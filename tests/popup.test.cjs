@@ -455,7 +455,7 @@ test('Open chat button opens the side panel for the current window and reports e
   await page.getByText('Không mở được khung chat: blocked').waitFor();
 });
 
-test('every provider has an SVG icon, fits on one line, and updates the summary icon', async t => {
+test('every provider has a multi-color brand SVG logo, sits in an elevated dropdown card, fits on one line, and updates the summary icon', async t => {
   for (const lang of ['vi', 'en', 'ja']) {
     const { page } = await open(t, { stored: { uiLang: lang } });
     await page.locator('#toolPicker summary').click();
@@ -466,13 +466,25 @@ test('every provider has an SVG icon, fits on one line, and updates the summary 
         const pill = label.querySelector('.choice-pill');
         const svg = pill?.querySelector('svg.tool-icon');
         if (!svg) issues.push('missing-icon:' + label.textContent.trim());
+        else if (/currentColor/i.test(svg.outerHTML)) issues.push('monochrome:' + label.textContent.trim());
         if (pill && pill.scrollWidth > pill.clientWidth + 1) issues.push('overflow:' + label.textContent.trim());
         if (pill && pill.getBoundingClientRect().height > 34) issues.push('wrapped:' + label.textContent.trim());
       }
-      return { count: items.length, issues, summaryHasIcon: !!document.querySelector('#selectedToolIcon svg.tool-icon') };
+      const cardStyle = getComputedStyle(document.querySelector('#toolPicker #engine'));
+      return {
+        count: items.length,
+        issues,
+        summaryHasIcon: !!document.querySelector('#selectedToolIcon svg.tool-icon'),
+        cardRadius: parseFloat(cardStyle.borderRadius),
+        cardBorderWidth: parseFloat(cardStyle.borderTopWidth),
+        cardShadow: cardStyle.boxShadow,
+      };
     });
     assert.equal(check.count, 9, lang);
     assert.equal(check.summaryHasIcon, true, lang);
+    assert.ok(check.cardRadius >= 8, `card rounded (${check.cardRadius})`);
+    assert.ok(check.cardBorderWidth >= 1, 'card bordered');
+    assert.notEqual(check.cardShadow, 'none', 'card elevated shadow');
     assert.deepEqual(check.issues, [], lang);
   }
 });
