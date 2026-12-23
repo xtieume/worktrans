@@ -12,6 +12,15 @@ test('native host rejects a foreign origin', async t => {
   assert.equal((await host.end('chrome-extension://' + 'b'.repeat(32) + '/')).code, 1);
 });
 
+test('native host accepts both registered origins and rejects other origins', async t => {
+  const second = 'chrome-extension://' + 'b'.repeat(32) + '/';
+  const third = 'chrome-extension://' + 'c'.repeat(32) + '/';
+  const host = fixture(t, [origin, second]);
+  assert.equal((await host.end(origin)).code, 0);
+  assert.equal((await host.end(second)).code, 0);
+  assert.equal((await host.end(third)).code, 1);
+});
+
 test('native host rejects unsupported operations and CLIs', async t => {
   const host = fixture(t);
   assert.equal((await host.request({ op: 'run', cli: 'agy' })).code, 'bad-request');
@@ -55,12 +64,12 @@ printf '%s\\n' '{"type":"result","subtype":"success","result":"unexpected"}'
   assert.equal(existsSync(sentinel), false);
 });
 
-function fixture(t) {
+function fixture(t, origins = [origin]) {
   const dir = mkdtempSync(path.join(tmpdir(), 'worktrans-native-test-'));
   const file = path.join(dir, 'host.mjs');
   copyFileSync(path.join(__dirname, '../native/host.mjs'), file);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const start = sender => spawn(process.execPath, [file, origin, sender], {
+  const start = sender => spawn(process.execPath, [file, origins.join(','), sender], {
     env: { HOME: dir, WORKTRANS_RUN_TIMEOUT_MS: '10000' },
   });
   const collect = child => new Promise(resolve => {

@@ -7,8 +7,10 @@ import { accessSync, constants, mkdirSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-const [allowedOrigin, origin] = process.argv.slice(2);
-if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(allowedOrigin || '') || origin !== allowedOrigin) process.exit(1);
+const [configuredOrigins = '', origin] = process.argv.slice(2);
+const allowedOrigins = configuredOrigins.split(',');
+if (allowedOrigins.some(value => !/^chrome-extension:\/\/[a-p]{32}\/$/.test(value)) ||
+    !allowedOrigins.includes(origin)) process.exit(1);
 
 const ms = (name, fallback) => Number(process.env[name]) || fallback; // test rút ngắn thời gian bằng biến môi trường
 const MAX_TEXT = 200_000; // ký tự, cộng cả câu nhắc và tin

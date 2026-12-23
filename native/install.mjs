@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cài: node native/install.mjs          Gỡ: node native/install.mjs --uninstall
-// Đăng ký native/host.mjs với Chrome của user hiện tại, chỉ cho đúng extension nằm ở thư mục chứa script này.
+// Mặc định chỉ cấp quyền cho extension chứa script. Có thể chỉ định thêm một bản cài với --allow-folder.
 // Host được chép ra ngoài vì macOS có thể chặn chương trình do Chrome mở đọc file trong Desktop, Documents.
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,8 +27,13 @@ if (process.argv.includes('--uninstall')) {
 
 // Extension nạp từ thư mục: ID = 32 chữ số hex đầu của SHA-256 đường dẫn thật, viết bằng a-p.
 const folder = realpathSync(path.join(import.meta.dirname, '..'));
-const id = [...createHash('sha256').update(folder).digest('hex').slice(0, 32)].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('');
-const origin = `chrome-extension://${id}/`;
+function originFor(folderPath) {
+  const hex = createHash('sha256').update(realpathSync(folderPath)).digest('hex').slice(0, 32);
+  const id = [...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('');
+  return `chrome-extension://${id}/`;
+}
+const extraFolder = option('--allow-folder');
+const allowedOrigins = [...new Set([originFor(folder), ...(extraFolder ? [originFor(extraFolder)] : [])])];
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
 
 mkdirSync(base, { recursive: true, mode: 0o700 });
@@ -36,9 +41,9 @@ mkdirSync(hosts, { recursive: true });
 const host = path.join(base, 'host.mjs');
 const launcher = path.join(base, 'host.sh');
 copyFileSync(path.join(import.meta.dirname, 'host.mjs'), host);
-writeFileSync(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(host)} ${quote(origin)} "$@"\n`);
+writeFileSync(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(host)} ${quote(allowedOrigins.join(","))} "$@"\n`);
 chmodSync(launcher, 0o700);
 writeFileSync(registration, JSON.stringify({
-  name: NAME, description: 'worktrans CLI (thử)', path: launcher, type: 'stdio', allowed_origins: [origin],
+  name: NAME, description: 'worktrans CLI (thử)', path: launcher, type: 'stdio', allowed_origins: allowedOrigins,
 }, null, 2) + '\n');
-console.log(`Đã cài cho extension ${id}\n  ${registration}\n  ${base}\nGỡ: node ${quote(path.join(folder, 'native/install.mjs'))} --uninstall`);
+console.log(`Đã cài cho extension ${allowedOrigins.join(", ")}\n  ${registration}\n  ${base}\nGỡ: node ${quote(path.join(folder, 'native/install.mjs'))} --uninstall`);
