@@ -1,0 +1,2 @@
+# Windows checkouts keep LF, so tests and packaging read the same text everywhere.
+* text=auto eol=lf

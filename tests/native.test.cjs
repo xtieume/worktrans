@@ -21,7 +21,7 @@ if (args === 'auth status') {
 }
 if (${JSON.stringify(mode)} === 'tool_block') {
   if (args.includes('touch')) process.exit(1);
-  if (!args.includes('--tools ') || !args.includes('--strict-mcp-config') || !args.includes('--no-session-persistence')) process.exit(1);
+  if (process.argv[process.argv.indexOf('--tools') + 1] !== '' || !args.includes('--tools ') || !args.includes('--strict-mcp-config') || !args.includes('--no-session-persistence')) process.exit(1);
   let buf = '';
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', chunk => {
@@ -69,6 +69,7 @@ function sendNativeFrame(child, message) {
     };
     child.stdout.on('data', onData);
     child.once('error', reject);
+    child.once('close', code => reject(new Error(`native host closed early (${code})`)));
     const body = Buffer.from(JSON.stringify(message));
     const head = Buffer.alloc(4);
     head.writeUInt32LE(body.length, 0);
@@ -176,7 +177,8 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
   // 3. End-to-end Native Messaging handshake through host.cmd with a mock Claude stub
   writeMockClaude(temp, 'ok');
   const allowedOrigin = manifest.allowed_origins[0];
-  const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${launcherPath}" ${allowedOrigin}`], {
+  const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `""${launcherPath}" ${allowedOrigin}"`], {
+    windowsVerbatimArguments: true, // giống lệnh Chrome dùng để mở host.cmd
     env: { ...process.env, HOME: temp, USERPROFILE: temp, WORKTRANS_RUN_TIMEOUT_MS: '10000' },
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -196,7 +198,8 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
 
   // 4. Verify foreign origin is rejected through host.cmd
   const foreignExit = await new Promise(resolve => {
-    const c = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${launcherPath}" chrome-extension://${'p'.repeat(32)}/`], {
+    const c = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `""${launcherPath}" chrome-extension://${'p'.repeat(32)}/"`], {
+      windowsVerbatimArguments: true,
       env: { ...process.env, HOME: temp, USERPROFILE: temp },
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],

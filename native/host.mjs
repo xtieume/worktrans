@@ -102,15 +102,22 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 if (!IS_WIN) process.on('SIGHUP', shutdown);
 
+// File .cmd phải chạy qua cmd.exe, và Node không tự đặt ngoặc khi dùng shell.
+// Thiếu ngoặc thì đối số rỗng của --tools biến mất và đường dẫn có dấu cách bị cắt.
+function spawnCli(bin, args, options) {
+  if (!IS_WIN || !/\.(cmd|bat)$/i.test(bin)) return spawn(bin, args, options);
+  const quote = text => `"${text.replaceAll('"', '\\"')}"`;
+  return spawn([bin, ...args].map(quote).join(' '), { ...options, shell: true });
+}
+
 // Mở CLI, gọi onJson cho từng dòng JSON nó in ra. onEnd nhận lý do khi tiến trình dừng.
 function start(cli, args, { onJson, onEnd, env }) {
   const bin = findCli(cli);
-  const child = spawn(bin, args, {
+  const child = spawnCli(bin, args, {
     cwd: DIRS[cli],
     env: childEnv(cli, env),
     detached: !IS_WIN,
     windowsHide: true,
-    shell: IS_WIN && /\.(cmd|bat)$/i.test(bin),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   children.add(child);
@@ -341,12 +348,11 @@ const CLIS = {
 function output(cli, args) {
   return new Promise((resolve, reject) => {
     const bin = findCli(cli);
-    const child = spawn(bin, args, {
+    const child = spawnCli(bin, args, {
       cwd: DIRS[cli],
       env: childEnv(cli),
       detached: !IS_WIN,
       windowsHide: true,
-      shell: IS_WIN && /\.(cmd|bat)$/i.test(bin),
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     children.add(child);
