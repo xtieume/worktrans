@@ -343,3 +343,16 @@ test('language defaults follow the interface until the user picks one', async t 
   const old = await open(t, { browserLang: 'ja', stored: { zaiDefaultsVersion: 3 } });
   assert.equal(await langs(old.page), 'vi/ja');
 });
+
+test('OpenCode Go requests access to its origin and sends the entered Go key', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'opencode-go', cliProvider: 'opencode' } });
+  await page.locator('#apiKey').fill('go-fixture-key');
+  await page.locator('#testTranslate').click();
+  await page.getByText('Chào buổi sáng.').waitFor();
+  const state = await app();
+  assert.deepEqual(state.requested, ['https://opencode.ai/*']);
+  assert.equal(state.sent.at(-1).type, 'api-test');
+  assert.equal(state.sent.at(-1).config.opencodeGoApiKey, 'go-fixture-key');
+  assert.equal(await page.locator('#cliRow').isHidden(), true);
+  assert.equal(await page.locator('#baseUrlRow').isHidden(), true);
+});

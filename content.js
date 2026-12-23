@@ -1125,6 +1125,8 @@
       'cliClaudeModel',
       'cliCodexModel',
       'cliOpencodeModel',
+      'opencodeGoApiKey',
+      'opencodeGoModel',
       'geminiApiKey',
       'geminiModel',
       'openaiApiKey',

@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
 function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi') {
   let listener, onInstalled;
   const asked = [];
   const context = vm.createContext({
-    URL, AbortController, fetch: fetchImpl, setTimeout, clearTimeout,
+    URL, AbortController, crypto: webcrypto, fetch: fetchImpl, setTimeout, clearTimeout,
     chrome: {
       i18n: { getUILanguage: () => browserLang },
       storage: { sync: { get: async defaults => ({ ...defaults, ...config }), set: async patch => Object.assign(config, patch) } },
@@ -708,4 +709,41 @@ test('the connection test and suggested replies do not reuse the reading languag
   const { context } = loadBackground();
   assert.equal(vm.runInContext("testSample('ja')", context), 'Good morning.');
   assert.equal(vm.runInContext("testSample('vi')", context), 'おはようございます。');
+});
+
+test('OpenCode Go sends independent Chat Completions requests using its own key', async () => {
+  const sessions = new Set();
+  const config = { engine: 'opencode-go', opencodeGoApiKey: 'go-test-key', compatApiKey: 'another-key' };
+  const app = loadBackground(config, async (url, options) => {
+    assert.equal(url, 'https://opencode.ai/inference/go/openai/v1/chat/completions');
+    assert.equal(options.headers.Authorization, 'Bearer go-test-key');
+    assert.equal(options.redirect, 'error');
+    const id = options.headers['x-opencode-session'];
+    assert.match(id, /^ses_[0-9a-f-]{36}$/);
+    assert.equal(sessions.has(id), false);
+    sessions.add(id);
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'glm-5.3-flash');
+    assert.equal(body.tools, undefined);
+    assert.deepEqual(body.messages.map(message => message.role), ['system', 'user']);
+    return success(translation);
+  });
+  for (const text of ['Hello', 'Good morning']) {
+    assert.equal((await app.send({ type: 'translate', text, target: 'vi' })).translated, 'Chào buổi sáng.');
+  }
+  assert.equal(sessions.size, 2);
+});
+
+test('OpenCode Go uses the Go catalog and redacts its key from errors', async () => {
+  const config = { engine: 'opencode-go', opencodeGoApiKey: 'go-test-key' };
+  const app = loadBackground(config, async (url, options) => {
+    assert.equal(url, 'https://opencode.ai/inference/go/v1/models');
+    assert.equal(options.headers.Authorization, 'Bearer go-test-key');
+    return new Response(JSON.stringify({ error: { message: 'Invalid go-test-key' } }), { status: 401 });
+  });
+  const result = await app.send({ type: 'api-models', config });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /401/);
+  assert.doesNotMatch(JSON.stringify(result), /go-test-key/);
+  assert.deepEqual(app.asked, ['https://opencode.ai/*']);
 });

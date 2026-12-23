@@ -184,12 +184,13 @@ async function fetchApiJson(url, options, provider, timeoutMs = 20000) {
 }
 
 // OpenAI và các API tương thích dùng chung format Chat Completions (choices[0].message.content)
-async function translateWithChatCompletions(prompt, { apiKey, model, baseUrl, provider }, extraBody, timeoutMs) {
+async function translateWithChatCompletions(prompt, { apiKey, model, baseUrl, provider, sessionId }, extraBody, timeoutMs) {
   const data = await fetchApiJson(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
+      ...(sessionId && { 'x-opencode-session': sessionId }),
     },
     body: JSON.stringify({
       model,
@@ -280,6 +281,7 @@ async function translateWithEndpoint(prompt, endpoint, maxRetries) {
     (isAnthropic ? translateWithAnthropic : translateWithChatCompletions)(prompt, endpoint, body, ENDPOINT_TIMEOUT_MS), maxRetries
   );
   await requireHostAccess(endpoint.baseUrl);
+  if (endpoint.id === 'opencode-go') endpoint = { ...endpoint, sessionId: `ses_${crypto.randomUUID()}` };
   if (!isGlm(endpoint)) return send({});
   try {
     return await send({ thinking: { type: 'disabled' } });
@@ -346,14 +348,14 @@ async function callCli(settings, op, prompt) {
 async function listModels(settings) {
   if (settings.engine === 'cli') return (await callCli(settings, 'models')).models;
   // Chưa chọn model vẫn lấy được danh sách.
-  const { modelField } = ENDPOINTS[getEndpointId(settings)];
+  const { modelField, modelsUrl } = ENDPOINTS[getEndpointId(settings)];
   const endpoint = getEndpoint({ ...settings, [modelField]: settings[modelField] || '-' });
   const { protocol, baseUrl, apiKey, provider } = endpoint;
   await requireHostAccess(baseUrl);
   const isAnthropic = protocol === 'anthropic';
   // API của Anthropic chia trang, mặc định 20 model.
   const query = isAnthropicHost(baseUrl) ? '?limit=1000' : '';
-  const data = await fetchApiJson(`${isAnthropic ? anthropicApiBaseUrl(baseUrl) : baseUrl}/models${query}`, {
+  const data = await fetchApiJson(modelsUrl || `${isAnthropic ? anthropicApiBaseUrl(baseUrl) : baseUrl}/models${query}`, {
     headers: isAnthropic ? anthropicHeaders(endpoint) : { Authorization: `Bearer ${apiKey}` },
   }, provider);
   if (!Array.isArray(data.data)) throw new UiError('errModelList');

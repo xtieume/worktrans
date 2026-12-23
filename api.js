@@ -29,6 +29,11 @@ const ENDPOINTS = {
     keyField: 'customApiKey', modelField: 'customModel', urlField: 'customBaseUrl',
     protocol: 'anthropic', urlExample: 'https://example.com/anthropic',
   },
+  'opencode-go': {
+    name: 'OpenCode Go', keyField: 'opencodeGoApiKey', modelField: 'opencodeGoModel', defaultModel: 'glm-5.3-flash',
+    protocol: 'openai', baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    modelsUrl: 'https://opencode.ai/inference/go/v1/models', keyUrl: 'https://opencode.ai/console',
+  },
   compat: {
     keyField: 'compatApiKey', modelField: 'compatModel', urlField: 'compatBaseUrl',
     protocol: 'openai', urlExample: 'https://example.com/v1',
@@ -40,7 +45,7 @@ const CLI_PROVIDERS = ['claude', 'codex', 'opencode'];
 Object.assign(ENDPOINTS, {
   'cli-claude': { name: 'Claude Code', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
   'cli-codex': { name: 'Codex', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
-  'cli-opencode': { name: 'opencode', modelField: 'cliOpencodeModel', defaultModel: 'opencode/deepseek-v4.1-flash-free', cli: 'opencode' },
+  'cli-opencode': { name: 'OpenCode Free', modelField: 'cliOpencodeModel', defaultModel: 'opencode/deepseek-v4.1-flash-free', cli: 'opencode' },
 });
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 

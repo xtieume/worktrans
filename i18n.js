@@ -210,7 +210,8 @@ const UI_STRINGS = {
   engineCli: ['CLI on this computer', 'CLI trên máy', 'このパソコンの CLI'],
   cliClaude: ['Claude Code', 'Claude Code', 'Claude Code'],
   cliCodex: ['Codex', 'Codex', 'Codex'],
-  cliOpencode: ['opencode', 'opencode', 'opencode'],
+  cliOpencode: ['OpenCode Free', 'OpenCode Free', 'OpenCode Free'],
+  engineOpencodeGo: ['OpenCode Go', 'OpenCode Go', 'OpenCode Go'],
   cliProvider: ['CLI', 'CLI', 'CLI'],
   cliHint: [
     'Uses the sign-in already on this computer, no API key. Messages are sent to that CLI’s provider and count toward your plan.',
