@@ -60,17 +60,6 @@ function receiverName(endpoint) {
     { key: endpoint.id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
 }
 
-// Điều còn thiếu để dịch được, hoặc null.
-async function missingSetup(endpoint) {
-  if (!endpoint.protocol) return settings[endpoint.keyField] ? null : ['noKeyFallback'];
-  try {
-    const { origin, host } = new URL(getEndpoint(settings).baseUrl);
-    return await chrome.permissions.contains({ origins: [origin + '/*'] }) ? null : ['needPermission', { host }];
-  } catch {
-    return ['noKeyBlocked'];
-  }
-}
-
 function showCapability(el, on, name) {
   el.toggleAttribute('data-off', !on);
   setUi(el, { text: [name + (on ? 'Yes' : 'No')] });
@@ -83,8 +72,11 @@ async function render() {
 
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   for (const id of ['targetLang', 'replyLang', 'engine', 'zaiProvider']) $(id).value = settings[id];
-  $('autoTranslate').checked = settings.autoTranslate;
-  const sent = settings.autoTranslate
+  for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
+  const missing = await missingSetup(settings);
+  if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
+  setUi($('suggestHint'), { text: [missing ? 'suggestNeedsAi' : 'suggestSent', { engine }] });
+  const sent = settings.autoTranslate || (settings.suggestReplies && !missing)
     ? settings.replyLang ? 'sentAutoDraft' : 'sentAuto'
     : settings.replyLang ? 'sentDraft' : 'sentManual';
   setUi($('sentTo'), { text: [sent, { engine }] });
@@ -119,8 +111,6 @@ async function render() {
   $('modelHint').hidden = !oldModelHint;
   if (oldModelHint) setUi($('modelHint'), { text: [oldModelHint, { model: endpoint.defaultModel }] });
 
-  const missing = await missingSetup(endpoint);
-  if (currentEndpoint()?.id !== endpoint.id) return; // đã đổi công cụ trong lúc chờ
   $('notice').hidden = !missing;
   if (missing) setUi($('notice'), { text: missing });
 }
@@ -149,7 +139,7 @@ $('uiLang').addEventListener('change', () => {
   save({ uiLang: $('uiLang').value });
 });
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
-$('autoTranslate').addEventListener('change', () => save({ autoTranslate: $('autoTranslate').checked }));
+for (const id of ['autoTranslate', 'suggestReplies']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
 for (const id of ['engine', 'zaiProvider']) {
   $(id).addEventListener('change', () => {
     resetApiPanel();

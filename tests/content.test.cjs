@@ -23,7 +23,7 @@ const file = id => `<div class="chatInfo">${image(id)}<div data-cwopen="[downloa
 const quote = body => `<div class="dev_quote chatQuote" data-cwopen="[qt]"><div class="chatQuote__title">Old sender</div><div class="quoteText">${body}</div></div>`;
 const message = (id, html) => `<div class="_message" data-mid="${id}"><pre>${html}</pre></div>`;
 
-async function fixture(t, html, autoTranslate = false) {
+async function fixture(t, html, autoTranslate = false, extra = {}) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -33,16 +33,18 @@ async function fixture(t, html, autoTranslate = false) {
   });
   page.setDefaultTimeout(3000);
   await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
-  await page.evaluate(autoTranslate => {
+  await page.evaluate(([autoTranslate, extra]) => {
     window.requests = [];
     window.chrome = window.chrome || {};
-    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate, uiLang: 'vi' }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
+    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate, uiLang: 'vi', ...extra }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
     chrome.i18n = { getUILanguage: () => 'vi' };
     chrome.runtime = { sendMessage(msg, cb) {
       window.requests.push(msg);
+      if (msg.type === 'suggest') return window.answerSuggest(msg, cb);
       cb({ ok: true, translated: msg.type === 'summarize' ? '- summary' : 'translated' });
     } };
-  }, autoTranslate);
+    window.answerSuggest = (msg, cb) => cb({ ok: true, suggestions: [{ reply: '承知しました。', meaning: 'Tôi đã hiểu.' }, { reply: '<b>＿＿</b>に送ります。', meaning: 'Tôi sẽ gửi vào ＿＿.' }] });
+  }, [autoTranslate, extra]);
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
@@ -265,6 +267,16 @@ test('reordered and duplicated markers keep each original link clickable exactly
   });
   await page.getByRole('link', { name: 'PDF' }).click();
   assert.equal(await page.evaluate(() => window.clickedURL), longURL);
+});
+
+test('email links stay clickable and the address never reaches the engine', async t => {
+  const href = 'mailto:support@example.test?subject=Q%26A';
+  const page = await fixture(t, message(1, `参照 <a href="${href}">support@example.test</a> <a href="javascript:void(0)">x</a>`));
+  await mockTranslation(page, 'Gửi tới ⟦CWT_1⟧ <a href="mailto:evil@example.test">y</a>');
+  await translateButton(page).click();
+  assert.doesNotMatch((await requests(page))[0].text, /@|mailto/);
+  assert.deepEqual(await links(page), [[href, 'support@example.test']]);
+  assert.match(await page.locator('.cwt-translated-text').textContent(), /<a href="mailto:evil@example\.test">y<\/a>/);
 });
 
 const replyHeader = '<div data-cwtag="[rp aid=1 to=7-91]"><div class="_replyMessage chatTimeLineReply" data-mid="91"><p>Replied</p></div></div>';
@@ -544,4 +556,129 @@ test('changing the interface language relabels everything on screen without any 
   await page.evaluate(html => document.body.insertAdjacentHTML('beforeend', html), message(9, 'Later'));
   await page.locator('[data-mid="9"] .cwt-summary-btn').waitFor();
   assert.equal(await page.locator('[data-mid="9"] .cwt-summary-btn').innerText(), '要約');
+});
+
+// ===== Gợi ý trả lời =====
+const ON = { suggestReplies: true };
+const me = '<script>var MYID = "100";</script>';
+const sendForm = '<form onsubmit="window.sent = true; return false"><textarea id="_chatText"></textarea><button data-testid="timeline_send-message-button">Send</button></form>';
+// aid rỗng: tin liền sau của cùng một người, Chatwork không lặp lại avatar.
+const from = (aid, id, html) => `<div class="_message" data-mid="${id}" data-testid="timeline_message"><div>${
+  aid ? `<div class="_speaker"><div data-aid="${aid}"></div></div>` : ''}<pre>${html}</pre></div></div>`;
+const room = messages => `${me}<div id="room" style="height:400px;overflow-y:auto">${messages}</div>${sendForm}`;
+const suggestCalls = async page => (await requests(page)).filter(r => r.type === 'suggest');
+const rowIds = page => page.locator('.cwt-replies').evaluateAll(rows => rows.map(r => r.closest('._message').dataset.mid));
+const longRoom = count => room(Array.from({ length: count }, (_, i) => from(200, i + 1, `メッセージ ${i + 1}<br>確認お願いします。`)).join(''));
+const settle = page => page.waitForTimeout(1100); // lâu hơn thời gian dừng trước khi gọi
+
+test('replies are suggested only for messages other people wrote', async t => {
+  const page = await fixture(t, room(from('', 1, '誰かの発言') + from(200, 2, quote('昔の質問') + '進めてください。') + from('', 3, '続きです。') +
+    from(100, 4, '自分の発言') + from('', 5, '自分の続き') + from(200, 6, '<span data-cwtag="[dtext:chatroom_member_is]">T</span>') +
+    from(200, 7, file(1)) + '<div class="_message" data-mid="8"><pre><span data-cwtag="[dtext:chatroom_mychat_created]">T</span></pre></div>'), false, ON);
+  await page.locator('.cwt-reply').first().waitFor();
+  assert.deepEqual(await rowIds(page), ['2', '3']);
+  assert.deepEqual((await suggestCalls(page)).map(r => [r.text, r.context]).sort(), [['続きです。', undefined], ['進めてください。', '昔の質問']].sort());
+});
+
+test('nothing is suggested or sent while the switch is off, the engine is not ready or the own account is unknown', async t => {
+  for (const [html, extra, ready] of [[longRoom(3), {}, true], [longRoom(3), ON, false], [longRoom(3).replace(me, ''), ON, true]]) {
+    const page = await fixture(t, `<script>window.notReady = ${!ready}</script>` + html, false, extra);
+    if (!ready) {
+      await page.evaluate(() => {
+        const send = chrome.runtime.sendMessage;
+        chrome.runtime.sendMessage = (msg, cb) => msg.type === 'can-suggest' ? cb({ ok: false }) : send(msg, cb);
+        changeSettings({ suggestReplies: { newValue: true } });
+      });
+    }
+    await settle(page);
+    assert.deepEqual(await rowIds(page), []);
+    assert.deepEqual(await suggestCalls(page), []);
+  }
+});
+
+test('clicking a suggestion adds it after the draft and never sends', async t => {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。')), false, ON);
+  await page.locator('.cwt-reply').first().waitFor();
+  await page.locator('#_chatText').fill('下書き');
+  await page.locator('.cwt-reply').nth(1).click();
+  await page.locator('.cwt-reply').nth(0).click();
+  assert.equal(await page.inputValue('#_chatText'), '下書き\n<b>＿＿</b>に送ります。\n承知しました。');
+  assert.equal(await page.locator('.cwt-reply b').count(), 0);
+  assert.deepEqual(await page.locator('.cwt-reply').first().locator('span').allTextContents(), ['承知しました。', 'Tôi đã hiểu.']);
+  await settle(page);
+  assert.equal(await page.evaluate(() => window.sent), undefined);
+  assert.deepEqual((await requests(page)).filter(r => r.type === 'translate'), []);
+});
+
+test('scrolling past messages sends nothing, and at most two requests run at once', async t => {
+  const page = await fixture(t, longRoom(60), false, ON);
+  await page.evaluate(() => {
+    window.held = [];
+    window.answerSuggest = (msg, cb) => { window.held.push(() => cb({ ok: true, suggestions: [{ reply: msg.text, meaning: 'x' }] })); };
+  });
+  const heights = () => page.evaluate(() => [room.scrollHeight, room.scrollTop]);
+  const before = await heights();
+  await page.evaluate(async () => {
+    for (let y = 0; y < room.scrollHeight; y += 200) { room.scrollTop = y; await new Promise(r => setTimeout(r, 25)); }
+    room.scrollTop = 0;
+  });
+  assert.deepEqual(await suggestCalls(page), []);
+  await settle(page);
+  assert.equal((await suggestCalls(page)).length, 2);
+  const visible = await page.evaluate(async () => {
+    const box = room.getBoundingClientRect();
+    const count = [...document.querySelectorAll('.cwt-replies')].filter(r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 <= box.bottom && b.bottom > box.top; }).length;
+    while (window.held.length) { window.held.shift()(); await new Promise(r => setTimeout(r, 20)); }
+    return count;
+  });
+  assert.equal((await suggestCalls(page)).length, visible);
+  assert.deepEqual(await heights(), before, 'suggestions must not move the list');
+  // Cuộn đi rồi quay lại: dùng kết quả đã nhớ.
+  await page.evaluate(async () => { room.scrollTop = 200; await new Promise(r => setTimeout(r, 100)); room.scrollTop = 0; });
+  await settle(page);
+  assert.equal((await suggestCalls(page)).length, visible);
+});
+
+test('an edited message drops its old suggestions and asks again', async t => {
+  const page = await fixture(t, room(from(200, 1, '明日お願いします。')), false, ON);
+  await page.locator('.cwt-reply').first().waitFor();
+  await page.evaluate(() => { document.querySelector('pre').firstChild.data = '来週お願いします。'; });
+  await page.locator('.cwt-reply').first().waitFor({ state: 'detached' });
+  await page.locator('.cwt-reply').first().waitFor();
+  assert.deepEqual((await suggestCalls(page)).map(r => r.text), ['明日お願いします。', '来週お願いします。']);
+});
+
+test('a rate limit pauses every request, and turning the switch off removes the row', async t => {
+  const page = await fixture(t, longRoom(30), false, ON);
+  await page.evaluate(() => { window.answerSuggest = (_msg, cb) => cb({ ok: false, stop: true, errorKey: 'errRateLimit', errorParams: { provider: 'Z.AI' } }); });
+  await page.getByText('Tạm dừng gợi ý 5 phút').first().waitFor();
+  const { length } = await suggestCalls(page);
+  assert.ok(length <= 2, `${length} requests`);
+  await page.evaluate(() => { room.scrollTop = 1200; });
+  await settle(page);
+  assert.equal((await suggestCalls(page)).length, length);
+  await page.evaluate(() => changeSettings({ suggestReplies: { newValue: false } }));
+  assert.deepEqual(await rowIds(page), []);
+});
+
+test('a failed suggestion leaves translation and summary working', async t => {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。')), false, ON);
+  await page.evaluate(() => { window.answerSuggest = (_msg, cb) => cb({ ok: false, errorKey: 'errSuggestFormat' }); });
+  await page.getByText('Chưa gợi ý được').waitFor();
+  await summarize(page);
+  assert.equal(await page.locator('.cwt-summary-text').textContent(), '- summary');
+  await translateButton(page).click();
+  assert.equal(await page.locator('.cwt-translated-text').textContent(), 'translated');
+  assert.equal((await suggestCalls(page)).length, 1);
+});
+
+test('the list stays at the bottom when suggestion rows are added', async t => {
+  const page = await fixture(t, longRoom(20));
+  await page.evaluate(() => { room.scrollTop = room.scrollHeight; changeSettings({ suggestReplies: { newValue: true } }); });
+  await page.locator('.cwt-replies').first().waitFor({ state: 'attached' });
+  const gap = () => page.evaluate(() => Math.round(room.scrollHeight - room.scrollTop - room.clientHeight));
+  assert.equal(await gap(), 0);
+  await page.evaluate(html => { room.insertAdjacentHTML('beforeend', html); room.scrollTop = room.scrollHeight; }, from(200, 99, '新しいメッセージ'));
+  await page.locator('[data-mid="99"] .cwt-replies').waitFor();
+  assert.equal(await gap(), 0);
 });

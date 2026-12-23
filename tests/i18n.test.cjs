@@ -47,7 +47,7 @@ test('nested errors are shown in the chosen language', () => {
 
 test('no interface text is written outside the string table', () => {
   // Câu nhắc cho model, câu mẫu và phép dò dấu tiếng Việt không phải chữ giao diện.
-  const allowed = [/target === 'vi' && \/\[đ\]/, /prefer “kiểm tra”/, /^const SAMPLE = /, /buildPrompt\('おはようございます。'/, /^\s*\['(vi|ja|zh-CN|ko|fr|th)', '/];
+  const allowed = [/target === 'vi' && \/\[đ\]/, /prefer “kiểm tra”/, /' Write さん after a personal name/, /'In "meaning", say "tôi"/, /^const SAMPLE = /, /buildPrompt\('おはようございます。'/, /^\s*\['(vi|ja|zh-CN|ko|fr|th)', '/];
   for (const name of SCRIPTS) {
     const found = read(name).split('\n').filter(line => {
       const code = line.replace(/(^|\s)\/\/.*$/, '');

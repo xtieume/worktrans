@@ -12,7 +12,7 @@
   const TRANSLATE_ICON_SVG =
     '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
-  const DEFAULTS = { uiLang: 'auto', targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja' };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja', suggestReplies: false };
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
 
@@ -321,8 +321,12 @@
     const pre = messageEl.querySelector(TEXT_SELECTOR);
     if (!pre && !messageEl.querySelector(IMAGE_SELECTOR)) return;
     messageEl.setAttribute(BTN_ATTR, '1');
+    // Bọc các nút để gợi ý trả lời nằm cùng hàng. Khi không có gợi ý, lớp bọc không ảnh hưởng bố cục.
+    const actions = document.createElement('div');
+    actions.className = 'cwt-actions';
+    messageEl.appendChild(actions);
     if (!pre) {
-      messageEl.appendChild(createSummaryButton(messageEl));
+      actions.appendChild(createSummaryButton(messageEl));
       return;
     }
 
@@ -352,8 +356,7 @@
     });
 
     // gắn cố định ở cuối message, không phụ thuộc hover
-    messageEl.appendChild(btn);
-    messageEl.appendChild(createSummaryButton(messageEl));
+    actions.append(btn, createSummaryButton(messageEl));
   }
 
   const QUOTE_SELECTOR = '.chatQuote, .dev_quote, blockquote, [data-cwopen^="[qt"], [data-cwtag^="[qt"]';
@@ -439,7 +442,7 @@
           }
           continue;
         }
-        if (saveLink && !quoted && child.matches('a[href]') && ['https:', 'http:'].includes(child.protocol)) {
+        if (saveLink && !quoted && child.matches('a[href]') && ['https:', 'http:', 'mailto:'].includes(child.protocol)) {
           if (!child.querySelector(FILE_SELECTOR)) {
             text += saveLink({ href: child.getAttribute('href'), label: child.textContent || child.href });
           }
@@ -553,7 +556,7 @@
       for (const image of images) appendSummaryImage(node, image);
       // đặt sau khối bản dịch (nếu có) để thứ tự: gốc/bản dịch rồi tới tóm tắt
       const after = messageEl.querySelector(TEXT_SELECTOR) || messageEl.querySelector('.cwt-translated-text');
-      (after || btn).insertAdjacentElement(after ? 'afterend' : 'beforebegin', node);
+      (after || btn.parentElement).insertAdjacentElement(after ? 'afterend' : 'beforebegin', node);
     });
     return btn;
   }
@@ -587,6 +590,7 @@
 
   function processMessage(messageEl) {
     attachButton(messageEl);
+    if (canSuggest) addSuggestRow(messageEl);
     if (settings.autoTranslate) autoTranslateMessage(messageEl);
   }
 
@@ -594,6 +598,218 @@
     root.querySelectorAll(MESSAGE_SELECTOR).forEach(processMessage);
   }
 
+  // ===== Gợi ý trả lời: tự hiện cạnh nút Tóm tắt, chỉ cho tin của người khác đang nằm trong màn hình =====
+  const SUGGEST_DWELL_MS = 800; // cuộn lướt qua nhanh hơn mức này thì không gọi
+  const SUGGEST_PARALLEL = 2;
+  const SUGGEST_PAUSE_MINUTES = 5; // sau khi hết hạn mức hoặc bị giới hạn tốc độ
+  const SUGGEST_CACHE_MAX = 500;
+  const SYSTEM_NOTICE_SELECTOR = '[data-cwtag^="[dtext:"]';
+  let canSuggest = false; // công tắc bật và engine đang chọn dùng được
+  let suggestVersion = 0;
+  let suggestPause = null; // { until, error }
+  const suggestCache = new Map(); // nội dung tin -> { suggestions } hoặc { error, until }
+  const suggestVisible = new Map(); // khung đang hiện trên màn hình -> hẹn giờ
+  const suggestShown = new WeakMap(); // khung -> { key, result } đang vẽ
+  const suggestRunning = new Set();
+  let suggestQueue = [];
+
+  // Trang ghi id của người đang đăng nhập trong một script. Không đọc được thì coi như chưa biết và không gợi ý.
+  let ownId;
+  function getOwnId() {
+    for (const script of ownId ? [] : document.scripts) {
+      ownId = script.textContent.match(/\bMYID\s*=\s*['"]?(\d+)/)?.[1];
+      if (ownId) break;
+    }
+    return ownId;
+  }
+
+  // Các tin liền nhau của cùng một người chỉ có avatar ở tin đầu.
+  function isFromOthers(messageEl) {
+    let el = messageEl;
+    while (el && !el.querySelector('._speaker [data-aid]')) el = el.previousElementSibling;
+    const author = el?.querySelector('._speaker [data-aid]').dataset.aid;
+    return !!author && !!getOwnId() && author !== ownId;
+  }
+
+  function isSystemMessage(messageEl) {
+    if (messageEl.dataset.testid !== 'timeline_message') return true;
+    const notices = [...messageEl.querySelectorAll(`${TEXT_SELECTOR} ${SYSTEM_NOTICE_SELECTOR}`)].filter(el => !el.closest(QUOTE_SELECTOR));
+    return notices.some(el => el.dataset.cwtag.startsWith('[dtext:chatroom_'));
+  }
+
+  function readSuggestSource(messageEl) {
+    const { text, context } = readMessage(messageEl);
+    // Tin chỉ có tệp thì phần chữ còn lại là nhãn do Chatwork thêm.
+    const labels = [...messageEl.querySelectorAll(`${TEXT_SELECTOR} ${SYSTEM_NOTICE_SELECTOR}`)].map(el => el.textContent);
+    const own = labels.reduce((rest, label) => rest.replace(label, ''), text);
+    return /[\p{L}\p{N}]/u.test(own) ? { text, context, key: JSON.stringify([text, context]) } : null;
+  }
+
+  // Khung có chiều cao cố định ngay từ đầu, nên gợi ý hiện ra sau không đẩy các tin khác.
+  function addSuggestRow(messageEl) {
+    const actions = messageEl.querySelector('.cwt-actions');
+    if (!actions || actions.querySelector('.cwt-replies')) return;
+    if (isSystemMessage(messageEl) || !isFromOthers(messageEl) || !readSuggestSource(messageEl)) return;
+    const row = document.createElement('div');
+    row.className = 'cwt-replies';
+    row.setAttribute('role', 'group');
+    setUi(row, { label: ['suggestLabel'] });
+    actions.append(row);
+    suggestObserver.observe(row);
+  }
+
+  const suggestObserver = new IntersectionObserver(entries => {
+    for (const { target: row, intersectionRatio } of entries) {
+      clearTimeout(suggestVisible.get(row));
+      suggestVisible.delete(row);
+      if (intersectionRatio >= 0.5) suggestVisible.set(row, setTimeout(requestSuggestions, SUGGEST_DWELL_MS, row));
+      else suggestQueue = suggestQueue.filter(item => item !== row);
+    }
+  }, { threshold: 0.5 });
+
+  function requestSuggestions(row) {
+    const source = row.isConnected && readSuggestSource(row.closest(MESSAGE_SELECTOR));
+    if (!source) return;
+    const cached = suggestCache.get(source.key);
+    if (cached && !(cached.until <= Date.now())) return showSuggestions(row, source.key, cached);
+    if (suggestPause?.until > Date.now()) return showSuggestions(row, source.key, suggestPause);
+    showSuggestions(row, source.key, null);
+    suggestQueue = [...suggestQueue.filter(item => item !== row), row];
+    runSuggestions();
+  }
+
+  async function runSuggestions() {
+    while (suggestQueue.length && suggestRunning.size < SUGGEST_PARALLEL && !document.hidden) {
+      const row = suggestQueue.pop(); // tin mới nhất ở dưới cùng được làm trước
+      const source = row.isConnected && readSuggestSource(row.closest(MESSAGE_SELECTOR));
+      if (source && !suggestRunning.has(source.key)) fetchSuggestions(source, suggestVersion);
+    }
+  }
+
+  async function fetchSuggestions({ key, text, context }, version) {
+    suggestRunning.add(key);
+    const res = await new Promise(resolve =>
+      chrome.runtime.sendMessage({ type: 'suggest', text, context: context || undefined }, resolve));
+    if (version !== suggestVersion) return;
+    suggestRunning.delete(key);
+    const until = Date.now() + SUGGEST_PAUSE_MINUTES * 60000;
+    if (res?.ok) {
+      suggestCache.set(key, { suggestions: res.suggestions });
+      if (suggestCache.size > SUGGEST_CACHE_MAX) suggestCache.delete(suggestCache.keys().next().value);
+    } else if (res?.stop) {
+      if (!(suggestPause?.until > Date.now())) {
+        suggestPause = { until, error: ['suggestPaused', { minutes: SUGGEST_PAUSE_MINUTES, error: uiErrorParam(res) }] };
+        setTimeout(retryVisible, until - Date.now(), version);
+      }
+      suggestQueue = [];
+    } else {
+      suggestCache.set(key, { until, error: ['suggestFailed', { error: uiErrorParam(res) }] });
+    }
+    retryVisible(version, res?.stop ? null : key);
+    runSuggestions();
+  }
+
+  // Vẽ lại các khung đang hiện: những tin trùng nội dung vừa có kết quả, hoặc tất cả khi tạm dừng hay chạy lại.
+  function retryVisible(version, key = null) {
+    if (version !== suggestVersion) return;
+    if (suggestPause && suggestPause.until <= Date.now()) suggestPause = null;
+    for (const row of suggestVisible.keys()) {
+      if (key === null ? suggestShown.has(row) : suggestShown.get(row)?.key === key) requestSuggestions(row);
+    }
+  }
+
+  // result: { suggestions }, { error } hoặc null khi đang chờ
+  function showSuggestions(row, key, result) {
+    const shown = suggestShown.get(row);
+    if (shown?.key === key && shown.result === result) return; // vẽ lại sẽ làm mất focus và vị trí cuộn ngang
+    suggestShown.set(row, { key, result });
+    const nodes = (result?.suggestions || []).map(({ reply, meaning }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cwt-reply';
+      setUi(btn, { title: ['suggestInsertTitle'] });
+      for (const [name, text, lang] of [['text', reply, settings.replyLang || 'ja'], ['meaning', meaning, settings.targetLang]]) {
+        if (!text) continue;
+        const line = document.createElement('span');
+        line.className = 'cwt-reply-' + name;
+        line.lang = lang;
+        line.textContent = text;
+        btn.append(line);
+      }
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        insertReply(reply);
+      });
+      return btn;
+    });
+    if (!nodes.length) {
+      const note = document.createElement('span');
+      note.className = 'cwt-replies-note';
+      setUi(note, { text: result?.error || ['suggestPending'] });
+      if (result?.error) setUi(note, { title: result.error });
+      nodes.push(note);
+    }
+    row.replaceChildren(...nodes);
+    row.scrollLeft = 0;
+  }
+
+  // Chỉ thêm vào cuối ô soạn, không bấm gửi và không đụng chữ đang có.
+  function insertReply(text) {
+    const ta = document.getElementById(COMPOSER_ID);
+    if (!ta || ta.disabled || ta.readOnly) {
+      alert(uiText('composerMissing'));
+      return;
+    }
+    clearTimeout(composeTimer);
+    hideCompose();
+    setComposerValue(ta, ta.value + (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + text);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  // Nội dung tin đã đổi thì bỏ gợi ý cũ ngay, rồi chờ như tin mới.
+  function recheckSuggestions(messageEl) {
+    const row = messageEl.querySelector('.cwt-replies');
+    if (!row) return;
+    const shown = suggestShown.get(row);
+    if (!shown || readSuggestSource(messageEl)?.key === shown.key) return;
+    suggestShown.delete(row);
+    row.replaceChildren();
+    suggestObserver.unobserve(row);
+    suggestObserver.observe(row);
+  }
+
+  // Đang ở cuối phòng thì vẫn ở cuối sau khi thêm khung gợi ý.
+  function keepAtBottom(change) {
+    let scroller = document.querySelector(MESSAGE_SELECTOR)?.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) {
+      scroller = scroller.parentElement;
+    }
+    const atBottom = scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 4;
+    change();
+    if (atBottom) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  // Gọi lúc mở trang và mỗi khi cấu hình đổi: bỏ hết việc đang chờ rồi dựng lại nếu công tắc bật.
+  async function resetSuggestions() {
+    const version = ++suggestVersion;
+    canSuggest = false;
+    suggestObserver.disconnect();
+    suggestVisible.forEach(clearTimeout);
+    suggestVisible.clear();
+    suggestRunning.clear();
+    suggestCache.clear();
+    suggestQueue = [];
+    suggestPause = null;
+    document.querySelectorAll('.cwt-replies').forEach(row => row.remove());
+    if (!settings.suggestReplies) return;
+    const res = await new Promise(resolve => chrome.runtime.sendMessage({ type: 'can-suggest' }, resolve));
+    if (version !== suggestVersion || !res?.ok) return;
+    canSuggest = true;
+    keepAtBottom(() => document.querySelectorAll(MESSAGE_SELECTOR).forEach(addSuggestRow));
+  }
+  document.addEventListener('visibilitychange', runSuggestions);
 
   // ===== Dịch ô soạn tin: gõ tới đâu dịch tới đó vào panel phía trên ô chat để copy =====
   const COMPOSER_ID = '_chatText';
@@ -839,11 +1055,7 @@
       alert(uiText('staleTranslation'));
       return;
     }
-    // textarea do React quản lý: phải set qua native setter + bắn input thì state React mới đổi
-    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-    setValue.call(ta, lastComposed.tags + lastComposed.translated);
-    skipNextInput = true;
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    setComposerValue(ta, lastComposed.tags + lastComposed.translated);
     lastComposed = null;
     // đợi React bật lại nút Gửi theo value mới rồi mới bấm
     setTimeout(() => {
@@ -854,6 +1066,13 @@
   }
 
   let skipNextInput = false;
+
+  // textarea do React quản lý: phải set qua native setter + bắn input thì state React mới đổi
+  function setComposerValue(ta, value) {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, value);
+    skipNextInput = true; // không dịch lại phần vừa chèn
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
 
   // delegate trên document vì React có thể thay thế textarea khi đổi phòng
   document.addEventListener('input', e => {
@@ -890,6 +1109,9 @@
     if (changes.replyLang) {
       settings.replyLang = changes.replyLang.newValue;
     }
+    if (changes.suggestReplies) {
+      settings.suggestReplies = changes.suggestReplies.newValue;
+    }
     const engineRelatedKeys = [
       'engine',
       'geminiApiKey',
@@ -915,13 +1137,20 @@
       invalidateAllCache();
       refreshAllTranslations();
     }
+    if (['suggestReplies', 'targetLang', 'replyLang', ...engineRelatedKeys].some(key => changes[key])) resetSuggestions();
   });
 
   loadSettings().then(() => {
     scan(document);
     ensureSendTranslatedButton();
+    resetSuggestions();
     const observer = new MutationObserver(mutations => {
       ensureSendTranslatedButton();
+      if (canSuggest) keepAtBottom(() => handleMutations(mutations));
+      else handleMutations(mutations);
+    });
+    function handleMutations(mutations) {
+      const edited = new Set();
       for (const m of mutations) {
         m.addedNodes.forEach(node => {
           if (node.nodeType !== 1) return;
@@ -934,8 +1163,11 @@
           }
           scan(node);
         });
+        const target = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        if (canSuggest && target?.closest(TEXT_SELECTOR)) edited.add(target.closest(MESSAGE_SELECTOR));
       }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+      edited.forEach(messageEl => messageEl && recheckSuggestions(messageEl));
+    }
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
   });
 })();
