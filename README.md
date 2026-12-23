@@ -13,9 +13,9 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 **English** · [Tiếng Việt](README.vi.md)
 
-<img src="docs/demo-en.png" width="640" alt="The extension running on a sample page with fictional messages and canned responses.">
+<img src="docs/demo-en.png" width="640" alt="The extension running on a sample page with fictional messages and canned results.">
 
-<sub>The extension running on a sample page with fictional messages and canned responses.</sub>
+<sub>The extension running on a sample page with fictional messages and canned results.</sub>
 
 </div>
 
@@ -26,7 +26,7 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 - **Message translation.** Translate one message with a button, or every message automatically. Links, images and attachments stay in place.
 - **Summaries.** Get a short summary below a message, together with its images.
-- **Suggested replies (off by default, needs an AI engine).** Short replies in the language set in **Translate my draft into**, with their meaning in yours, appear next to messages from other people.
+- **Suggested replies (off by default, needs an AI engine).** Short replies in the language set in **Translate my draft into**, with their meaning in yours, appear below messages from other people.
 - **Compose in your language.** See a translation while you type, plus a back translation to check the meaning.
 - **Quick translation.** Translate any text in a separate panel without touching the chat box.
 - **Your choice of engine.** Google Translate, Gemini, OpenAI, or a service that supports the Anthropic or OpenAI API format.
