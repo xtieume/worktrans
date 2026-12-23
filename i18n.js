@@ -27,6 +27,20 @@ const UI_STRINGS = {
   translateFailed: ['Translation failed', 'Dịch thất bại', '翻訳できませんでした'],
   translateFailedWith: ['Translation failed: {error}', 'Dịch thất bại: {error}', '翻訳できませんでした：{error}'],
   summaryFailedWith: ['Summary failed: {error}', 'Tóm tắt thất bại: {error}', '要約できませんでした：{error}'],
+  suggestLabel: ['Suggested replies', 'Gợi ý trả lời', '返信の候補'],
+  suggestPending: ['Suggesting replies…', 'Đang gợi ý trả lời…', '返信の候補を作成中…'],
+  suggestInsertTitle: ['Add to the message box without sending', 'Chèn vào ô soạn tin, không gửi', '送信せずに入力欄へ追加'],
+  suggestFailed: ['No suggestions: {error}', 'Chưa gợi ý được: {error}', '候補を作成できませんでした：{error}'],
+  suggestPaused: [
+    'Suggestions paused for {minutes} minutes: {error}',
+    'Tạm dừng gợi ý {minutes} phút: {error}',
+    '候補の作成を {minutes} 分間停止しています：{error}',
+  ],
+  composerMissing: [
+    'The message box is not available in this room.',
+    'Phòng này chưa có ô soạn tin để chèn.',
+    'このチャットでは入力欄を利用できません。',
+  ],
   staleTranslation: [
     'The translation does not match your latest text yet. Wait for it to update, then try again.',
     'Bản dịch chưa cập nhật theo nội dung mới. Đợi bản dịch hiện xong rồi bấm lại.',
@@ -106,6 +120,11 @@ const UI_STRINGS = {
     'Model trả sai ngôn ngữ (cần {lang}). Hãy thử lại hoặc đổi model.',
     'モデルが別の言語で回答しました（指定：{lang}）。もう一度試すか、別のモデルを選んでください。',
   ],
+  errSuggestFormat: [
+    'The model did not return usable replies.',
+    'Model không trả về câu trả lời dùng được.',
+    'モデルから使える返信が返されませんでした。',
+  ],
   errNoResponse: [
     'The extension did not respond. Reload it and try again.',
     'Không nhận được phản hồi. Hãy tải lại extension rồi thử lại.',
@@ -138,6 +157,16 @@ const UI_STRINGS = {
     'Sent to {engine}: only messages you translate or summarize.',
     'Gửi tới {engine}: chỉ tin nhắn bạn bấm dịch hoặc tóm tắt.',
     '{engine} への送信：翻訳・要約を押したメッセージだけ。',
+  ],
+  suggestSent: [
+    'While on, other people’s messages on screen are sent to {engine}.',
+    'Khi bật, tin của người khác trên màn hình tự được gửi tới {engine}.',
+    'オンの間、画面に出た他の人のメッセージを {engine} に自動送信します。',
+  ],
+  suggestNeedsAi: [
+    'Needs an AI engine that is ready to use. Nothing is sent for it now.',
+    'Cần một công cụ AI đã dùng được. Chưa gửi tin nào để gợi ý.',
+    '設定済みの AI エンジンが必要です。この機能ではまだ何も送信しません。',
   ],
   engine: ['Engine', 'Công cụ', 'エンジン'],
   engineGoogle: ['Google Translate (free)', 'Google Translate (miễn phí)', 'Google 翻訳（無料）'],

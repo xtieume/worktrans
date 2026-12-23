@@ -26,6 +26,7 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 - **Message translation.** Translate one message with a button, or every message automatically. Links, images and attachments stay in place.
 - **Summaries.** Get a short summary below a message, together with its images.
+- **Suggested replies (off by default, needs an AI engine).** Short replies in the language set in **Translate my draft into**, with their meaning in yours, appear next to messages from other people.
 - **Compose in your language.** See a translation while you type, plus a back translation to check the meaning.
 - **Quick translation.** Translate any text in a separate panel without touching the chat box.
 - **Your choice of engine.** Google Translate, Gemini, OpenAI, or a service that supports the Anthropic or OpenAI API format.
@@ -67,6 +68,7 @@ Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 | --- | --- |
 | **Translate** | Replaces the text with its translation. Click **Show original** to switch back. |
 | **Summarize** | Shows or hides a summary below the message. |
+| **A suggested reply** | Adds it after your draft in the chat box. It never sends. Fill in any ＿＿ yourself. |
 | **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
 | **Quick translate** | Opens a separate translation panel. |
 
@@ -78,10 +80,11 @@ worktrans has no server of its own. Your browser sends text directly to the engi
 
 - **Automatic translation is on by default.** It sends the text of every message loaded in the rooms you open, without a click.
 - **Drafts are sent while you type,** even if you never send them. This applies to the chat box and the quick translation panel.
+- **Suggested replies send messages from other people without a click** while they stay on screen, once you turn them on.
 - **AI engines also receive context:** quoted text and the message being replied to. A draft without either uses up to three recent messages in the room.
 - **Images and files are not sent.**
 - **API keys and settings are stored in `chrome.storage.sync`,** which Chrome may sync through your Google account. Each key is sent only to the provider it was entered for.
-- **To stop automatic sending,** turn off **Auto-translate** and set **Translate my draft into** to **Off**.
+- **To stop automatic sending,** turn off **Auto-translate** and **Suggested replies**, and set **Translate my draft into** to **Off**.
 
 ## Development
 

@@ -558,3 +558,55 @@ test('Gemini uses the current default unless the user stored a model, and joins 
     assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).translated, 'Xin chào');
   }
 });
+
+test('suggested replies are off by default and never call an engine that is not ready', async () => {
+  const suggest = async (config, fetch) => {
+    const app = loadBackground(config, fetch);
+    return [await app.send({ type: 'can-suggest' }), await app.send({ type: 'suggest', text: '確認お願いします。' })];
+  };
+  const noCall = async () => assert.fail('no request expected');
+  assert.equal(vm.runInContext('DEFAULT_SETTINGS.suggestReplies', loadBackground().context), false);
+  assert.equal((await suggest(cfg, noCall))[1].ok, false);
+  for (const config of [{ engine: 'google' }, { ...cfg, compatApiKey: '' }, { engine: 'gemini' }]) {
+    for (const res of await suggest({ ...config, suggestReplies: true }, noCall)) assert.equal(res.ok, false);
+  }
+});
+
+test('suggested replies keep the quoted text apart and drop unusable answers', async () => {
+  const answers = [
+    'not JSON', '```json\n' + JSON.stringify([
+      { reply: '承知しました。', meaning: 'Tôi đã hiểu.' },
+      { reply: '承知しました。', meaning: 'Câu trùng.' },
+      { reply: '確認いたします。', meaning: 'I will check it for you.' },
+      { reply: 'Tôi sẽ kiểm tra ngay.', meaning: 'Sai ngôn ngữ trả lời.' },
+      { reply: '明日までに送ります。', meaning: 'Tôi sẽ gửi trước ngày mai.' },
+      { reply: '３件あります。', meaning: 'Có 3 việc.' },
+      { reply: 'いつまでに必要ですか。' }, null, { reply: 1, meaning: 2 },
+      { reply: '<b>＿＿</b>に送ります。', meaning: 'Tôi sẽ gửi vào ＿＿.' },
+    ]) + '\n```'];
+  const bodies = [];
+  const app = loadBackground({ ...cfg, suggestReplies: true }, async (_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return success({ choices: [{ message: { content: answers[bodies.length - 1] } }] });
+  });
+  const res = await app.send({ type: 'suggest', text: '進めてください。', context: 'A案ですか？' });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.suggestions)), [
+    { reply: '承知しました。', meaning: 'Tôi đã hiểu.' },
+    { reply: '<b>＿＿</b>に送ります。', meaning: 'Tôi sẽ gửi vào ＿＿.' },
+  ]);
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(userData(bodies[0].messages[1].content), { message: '進めてください。', context: 'A案ですか？' });
+  assert.match(bodies[0].messages[0].content, /Never answer "context"/);
+});
+
+test('suggested replies stop at the first rate limit instead of retrying', async () => {
+  let calls = 0;
+  const app = loadBackground({ ...cfg, suggestReplies: true }, async () => {
+    calls++;
+    return new Response(JSON.stringify({ error: { code: '1302', message: 'busy' } }), { status: 429 });
+  });
+  const res = await app.send({ type: 'suggest', text: '確認お願いします。' });
+  assert.equal(res.ok, false);
+  assert.equal(res.stop, true);
+  assert.equal(calls, 1);
+});

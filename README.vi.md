@@ -26,6 +26,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 
 - **Dịch tin nhắn.** Dịch từng tin bằng một nút, hoặc tự động dịch mọi tin. Link, ảnh và tệp đính kèm giữ nguyên.
 - **Tóm tắt.** Hiện tóm tắt ngắn ngay dưới tin, kèm ảnh trong tin.
+- **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn, hiện cạnh tin của người khác.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch trong lúc gõ, kèm bản dịch ngược để kiểm tra ý.
 - **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, không đụng tới ô chat.
 - **Tự chọn công cụ dịch.** Google Translate, Gemini, OpenAI, hoặc dịch vụ hỗ trợ định dạng API của Anthropic hay OpenAI.
@@ -67,6 +68,7 @@ Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi đư�
 | --- | --- |
 | **Dịch** | Thay nội dung bằng bản dịch. Bấm **Xem bản gốc** để quay lại. |
 | **Tóm tắt** | Hiện hoặc ẩn tóm tắt dưới tin nhắn. |
+| **Một câu gợi ý** | Thêm câu đó vào sau bản nháp trong ô chat, không bao giờ tự gửi. Bạn tự điền chỗ ＿＿. |
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
 | **Dịch nhanh** | Mở khung dịch riêng. |
 
@@ -78,10 +80,11 @@ worktrans không có máy chủ riêng. Trình duyệt gửi thẳng nội dung 
 
 - **Tự động dịch bật sẵn.** Mọi tin đã tải trong phòng bạn mở đều được gửi đi mà không cần bấm nút.
 - **Bản nháp được gửi trong lúc bạn gõ,** kể cả khi bạn không gửi tin. Điều này áp dụng cho ô chat và khung dịch nhanh.
+- **Gợi ý trả lời tự gửi tin của người khác** khi tin dừng trên màn hình, sau khi bạn bật tính năng này.
 - **Công cụ AI nhận thêm bối cảnh:** phần trích dẫn và tin được trả lời. Bản nháp không có hai phần này thì dùng tối đa ba tin gần nhất trong phòng.
 - **Ảnh và tệp không được gửi đi.**
 - **API key và cài đặt nằm trong `chrome.storage.sync`,** Chrome có thể đồng bộ qua tài khoản Google của bạn. Mỗi key chỉ được gửi tới nhà cung cấp mà bạn đã nhập key đó.
-- **Để ngừng gửi tự động,** tắt **Tự động dịch** và đặt **Dịch bản nháp sang** thành **Tắt**.
+- **Để ngừng gửi tự động,** tắt **Tự động dịch** và **Gợi ý trả lời**, rồi đặt **Dịch bản nháp sang** thành **Tắt**.
 
 ## Phát triển
 

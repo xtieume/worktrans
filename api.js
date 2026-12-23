@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS = {
   targetLang: 'vi',
   autoTranslate: true,
   replyLang: 'ja',
+  suggestReplies: false,
   engine: 'google',
   zaiProvider: 'zai',
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
@@ -125,6 +126,19 @@ function getEndpoint(settings) {
   const model = (settings[modelField] || defaultModel || '').trim();
   if (!model) throw new UiError('errMissingModel', { provider });
   return { id, provider, protocol, baseUrl, apiKey, model };
+}
+
+// Điều còn thiếu để engine AI đang chọn chạy được, hoặc null. Google Translate không phải engine AI.
+async function missingSetup(settings) {
+  const id = getEndpointId(settings);
+  if (!id) return ['suggestNeedsAi'];
+  if (!ENDPOINTS[id].protocol) return settings[ENDPOINTS[id].keyField] ? null : ['noKeyFallback'];
+  try {
+    const { origin, host } = new URL(getEndpoint(settings).baseUrl);
+    return await chrome.permissions.contains({ origins: [origin + '/*'] }) ? null : ['needPermission', { host }];
+  } catch {
+    return ['noKeyBlocked'];
+  }
 }
 
 function anthropicApiBaseUrl(baseUrl) {
