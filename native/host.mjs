@@ -241,7 +241,7 @@ async function runCodex({ model, system, user }, signal) {
       // isolatedDynamicTools: thread không có công cụ, MCP hay chỉ dẫn nào của người dùng.
       // Các cài đặt còn lại là lớp chặn thứ hai cho bản codex cũ không biết tham số này.
       const { thread } = await server.call('thread/start', {
-        model, cwd: DIRS.codex, ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
+        model, modelProvider: 'openai', cwd: DIRS.codex, ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
         sandbox: 'read-only', approvalPolicy: 'never', baseInstructions: system,
         developerInstructions: 'You have no tools. Output only the requested text.',
       });
@@ -300,17 +300,27 @@ function output(cli, args) {
   });
 }
 
+let claudeLogin;
 async function status({ cli }) {
   findCli(cli);
-  let loggedIn = true; // opencode miễn phí không cần đăng nhập
-  if (cli === 'claude') loggedIn = /"loggedIn":\s*true/.test(await output(cli, ['auth', 'status']));
+  if (cli === 'claude') {
+    claudeLogin ??= output(cli, ['auth', 'status']).then(text => {
+      try {
+        const { loggedIn, authMethod, apiProvider } = JSON.parse(text);
+        return loggedIn && authMethod === 'claude.ai' && apiProvider === 'firstParty';
+      } catch { return false; }
+    });
+    if (!await claudeLogin) {
+      claudeLogin = null;
+      throw new HostError('no-login');
+    }
+  }
   if (cli === 'codex') {
     const server = codexServer();
     await server.ready;
-    const { account, requiresOpenaiAuth } = await server.call('account/read', {});
-    loggedIn = !!account || !requiresOpenaiAuth;
+    const { account } = await server.call('account/read', {});
+    if (account?.type !== 'chatgpt') throw new HostError('no-login');
   }
-  if (!loggedIn) throw new HostError('no-login');
   return {};
 }
 
@@ -344,6 +354,8 @@ async function run({ cli, model, system, user }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUN_TIMEOUT_MS);
   try {
+    if (cli !== 'opencode') await status({ cli });
+    if (controller.signal.aborted) throw new HostError('timeout');
     const text = String(await CLIS[cli]({ model, system, user }, controller.signal) || '').trim();
     if (!text) throw new HostError('empty');
     return { text };

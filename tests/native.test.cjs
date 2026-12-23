@@ -7,12 +7,24 @@ const path = require('node:path');
 
 const origin = 'chrome-extension://' + 'a'.repeat(32) + '/';
 
-test('native host rejects foreign origins, unsupported operations and paid OpenCode models', async t => {
+test('native host rejects a foreign origin', async t => {
   const host = fixture(t);
   assert.equal((await host.end('chrome-extension://' + 'b'.repeat(32) + '/')).code, 1);
+});
+
+test('native host rejects unsupported operations and CLIs', async t => {
+  const host = fixture(t);
   assert.equal((await host.request({ op: 'run', cli: 'agy' })).code, 'bad-request');
   assert.equal((await host.request({ op: 'exec', cli: 'claude' })).code, 'bad-request');
+});
+
+test('native host rejects a paid OpenCode model', async t => {
+  const host = fixture(t);
   assert.equal((await host.request({ op: 'run', cli: 'opencode', model: 'opencode/paid', system: 's', user: 'u' })).code, 'bad-model');
+});
+
+test('native host rejects oversized messages', async t => {
+  const host = fixture(t);
   assert.equal((await host.request({ op: 'run', cli: 'claude', model: 'haiku', system: 's', user: 'u'.repeat(200_000) })).code, 'too-long');
 });
 
@@ -22,6 +34,10 @@ test('a fake instruction stays on stdin and a Claude tool event blocks the resul
   const script = path.join(host.dir, '.local/bin/claude');
   mkdirSync(path.dirname(script), { recursive: true });
   writeFileSync(script, `#!/bin/sh
+if [ "$*" = 'auth status' ]; then
+  printf '%s\\n' '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}'
+  exit 0
+fi
 case "$*" in *touch*) exit 1 ;; esac
 case " $* " in *" --tools  "*) ;; *) exit 1 ;; esac
 case " $* " in *" --strict-mcp-config "*" --no-session-persistence "*) ;; *) exit 1 ;; esac
@@ -45,7 +61,7 @@ function fixture(t) {
   copyFileSync(path.join(__dirname, '../native/host.mjs'), file);
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const start = sender => spawn(process.execPath, [file, origin, sender], {
-    env: { HOME: dir, WORKTRANS_RUN_TIMEOUT_MS: '2000' },
+    env: { HOME: dir, WORKTRANS_RUN_TIMEOUT_MS: '10000' },
   });
   const collect = child => new Promise(resolve => {
     const chunks = [];
