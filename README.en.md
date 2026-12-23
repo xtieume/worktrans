@@ -80,11 +80,24 @@ Until you choose manually, the two languages follow the interface language: Engl
 
 Use accounts already signed in on your computer (**Claude Code**, **Codex**, **OpenCode Free**) without an API key. You can also enable **Switch on usage limit** and explicitly choose which local accounts are allowed as fallbacks.
 
-To connect Chrome with your local accounts, install [Node.js](https://nodejs.org) 22 or later, then run once inside the extension folder:
+1. Install [Node.js](https://nodejs.org) 22 or later.
+2. Install at least one tool, then sign in from a terminal:
 
-```sh
-node native/install.mjs
-```
+   | Tool | Install | Sign in |
+   |---|---|---|
+   | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+   | Codex | `npm install -g @openai/codex` | `codex login` |
+   | OpenCode Free | `curl -fsSL https://opencode.ai/v2/install \| bash` | – |
+
+3. Open a terminal in the extension folder you loaded into Chrome and run once:
+
+   ```sh
+   node native/install.mjs
+   ```
+
+4. Open the Worktrans popup, click the current engine, pick an account under **Local accounts**, then click **Test translation**.
+
+If you move the extension folder, run step 3 again.
 
 > [!NOTE]
 > **Local accounts** has currently been tested only on **macOS**; **Windows** and **Linux** have not been tested directly yet.

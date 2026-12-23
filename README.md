@@ -80,11 +80,24 @@ Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao 
 
 Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**, **OpenCode Free**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ các tài khoản được phép nhận nội dung thay thế.
 
-Để kết nối Chrome với tài khoản trên máy, cài [Node.js](https://nodejs.org) 22 trở lên, rồi chạy một lần tại thư mục extension:
+1. Cài [Node.js](https://nodejs.org) 22 trở lên.
+2. Cài ít nhất một công cụ rồi đăng nhập trong Terminal:
 
-```sh
-node native/install.mjs
-```
+   | Công cụ | Cài | Đăng nhập |
+   |---|---|---|
+   | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+   | Codex | `npm install -g @openai/codex` | `codex login` |
+   | OpenCode Free | `curl -fsSL https://opencode.ai/v2/install \| bash` | – |
+
+3. Mở Terminal tại thư mục extension đã nạp vào Chrome, chạy một lần:
+
+   ```sh
+   node native/install.mjs
+   ```
+
+4. Mở popup Worktrans, bấm vào công cụ đang dùng, chọn tài khoản ở mục **Tài khoản trên máy** rồi bấm **Dịch thử**.
+
+Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 3.
 
 > [!NOTE]
 > Tính năng **Tài khoản trên máy** hiện mới được kiểm thử trên **macOS**; **Windows** và **Linux** chưa được kiểm thử trực tiếp.

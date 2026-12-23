@@ -80,11 +80,24 @@ Chrome ツールバーの Worktrans アイコン（またはサイドパネル�
 
 このパソコンでログイン済みのアカウント（**Claude Code**、**Codex**、**OpenCode Free**）を API キーなしで利用できます。**利用上限で自動切替**を有効にすると、許可したアカウントへ自動で切り替えられます。
 
-Chrome とローカルアカウントを接続するには、[Node.js](https://nodejs.org) 22 以降をインストールし、拡張機能フォルダーで一度だけ次を実行してください。
+1. [Node.js](https://nodejs.org) 22 以降をインストールします。
+2. ツールを 1 つ以上インストールし、ターミナルでログインします。
 
-```sh
-node native/install.mjs
-```
+   | ツール | インストール | ログイン |
+   |---|---|---|
+   | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+   | Codex | `npm install -g @openai/codex` | `codex login` |
+   | OpenCode Free | `curl -fsSL https://opencode.ai/v2/install \| bash` | – |
+
+3. Chrome に読み込んだ拡張機能フォルダーをターミナルで開き、一度だけ実行します。
+
+   ```sh
+   node native/install.mjs
+   ```
+
+4. Worktrans のポップアップで使用中のエンジンをクリックし、**ローカルアカウント**から選んで**翻訳をテスト**を押します。
+
+拡張機能フォルダーを移動した場合は、手順 3 をもう一度実行してください。
 
 > [!NOTE]
 > **ローカルアカウント**機能は現在 **macOS** のみで動作確認済みです。**Windows** と **Linux** では未検証です。
