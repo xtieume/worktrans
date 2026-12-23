@@ -7,15 +7,15 @@
 Translate and summarize Chatwork messages, and chat with AI right in the Chrome Side Panel.
 
 [![Release](https://img.shields.io/github/v/release/xtieume/worktrans)](https://github.com/xtieume/worktrans/releases/latest)
-[![Test and release](https://img.shields.io/github/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
+[![Test and release](https://github.com/xtieume/worktrans/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<a href="docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 9 engines and Side Panel AI chat"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 9 engines and Side Panel AI chat"></a>
 
-[Watch the video with sound (24 seconds)](docs/worktrans-demo-en.mp4)
+[Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4)
 
 </div>
 

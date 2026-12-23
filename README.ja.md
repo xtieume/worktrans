@@ -7,15 +7,15 @@
 Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome サイドパネルで AI チャットも使える拡張機能です。
 
 [![Release](https://img.shields.io/github/v/release/xtieume/worktrans)](https://github.com/xtieume/worktrans/releases/latest)
-[![Test and release](https://img.shields.io/github/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
+[![Test and release](https://github.com/xtieume/worktrans/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<a href="docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
 
-[音声付きの動画を見る（24 秒）](docs/worktrans-demo-ja.mp4)
+[音声付きの動画を見る（24 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-ja.mp4)
 
 </div>
 
