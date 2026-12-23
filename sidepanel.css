@@ -129,4 +129,5 @@ body { line-height: 20px; }
   .sp-chat-view .sp-header { gap: 0; padding-inline: 4px; }
   .sp-chat-view .icon-btn { width: 28px; }
   #spUiLang { padding-left: 2px; }
+  #spUiLang:open { outline-offset: 2px; }
 }
