@@ -40,12 +40,11 @@ const ENDPOINTS = {
   },
 };
 // CLI chính chủ trên máy, dùng đăng nhập sẵn có của nó qua native/host.mjs. Không có key, không có địa chỉ.
-// Model mặc định là loại nhanh, rẻ. Với opencode là model miễn phí mà tài liệu ghi không lưu, không dùng để huấn luyện.
-const CLI_PROVIDERS = ['claude', 'codex', 'opencode'];
+// Model mặc định là loại nhanh, rẻ.
+const CLI_PROVIDERS = ['claude', 'codex'];
 Object.assign(ENDPOINTS, {
   'cli-claude': { name: 'Claude Code', effortField: 'cliClaudeEffort', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
   'cli-codex': { name: 'Codex', effortField: 'cliCodexEffort', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
-  'cli-opencode': { name: 'OpenCode Free', modelField: 'cliOpencodeModel', defaultModel: 'opencode/deepseek-v4.1-flash-free', cli: 'opencode' },
 });
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
@@ -130,10 +129,20 @@ function getLangDefaultsMigration(config, fromOldVersion) {
 // Câu mẫu của nút "Dịch thử" không được cùng ngôn ngữ với đích.
 const testSample = target => target === 'ja' ? 'Good morning.' : 'おはようございます。';
 
+// Nếu người dùng cũ từng lưu CLI đã gỡ (vd. opencode), tự lùi về provider hợp lệ.
+function getCliCleanup(config) {
+  const patch = {};
+  if (!CLI_PROVIDERS.includes(config.cliProvider)) patch.cliProvider = 'claude';
+  if (Array.isArray(config.cliFallbacks) && config.cliFallbacks.some(cli => !CLI_PROVIDERS.includes(cli))) {
+    patch.cliFallbacks = config.cliFallbacks.filter(cli => CLI_PROVIDERS.includes(cli));
+  }
+  return patch;
+}
+
 // targetLang và replyLang trả về còn có thể là 'auto', dùng resolveLangs để lấy ngôn ngữ thật.
 async function loadSettings(fromOldVersion = false) {
   const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
-  const migration = { ...getLangDefaultsMigration(settings, fromOldVersion), ...getZaiDefaultsMigration(settings) };
+  const migration = { ...getLangDefaultsMigration(settings, fromOldVersion), ...getZaiDefaultsMigration(settings), ...getCliCleanup(settings) };
   if (Object.keys(migration).length) {
     await chrome.storage.sync.set(migration).catch(() => {}); // không ghi được thì lần đọc sau chuyển lại
     Object.assign(settings, migration);

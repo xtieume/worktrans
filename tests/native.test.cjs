@@ -1,9 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
-const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync, existsSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync, existsSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const origin = 'chrome-extension://' + 'a'.repeat(32) + '/';
 const isWin = process.platform === 'win32';
@@ -97,9 +99,211 @@ test('native host rejects unsupported operations and CLIs', async t => {
   assert.equal((await host.request({ op: 'exec', cli: 'claude' })).code, 'bad-request');
 });
 
-test('native host rejects a paid OpenCode model', async t => {
+test('native host rejects removed OpenCode CLI as bad-request', async t => {
   const host = fixture(t);
-  assert.equal((await host.request({ op: 'run', cli: 'opencode', model: 'opencode/paid', system: 's', user: 'u' })).code, 'bad-model');
+  assert.equal((await host.request({ op: 'run', cli: 'opencode', model: 'opencode/deepseek-v4.1-flash-free', system: 's', user: 'u' })).code, 'bad-request');
+});
+
+test('Windows extension ID uses Chromium UTF-16LE path normalization and host.cmd escapes %', async () => {
+  const install = await import(pathToFileURL(path.join(repoRoot, 'native/install.mjs')).href);
+  const expectedChromiumWinOrigin = winPath => {
+    const hex = createHash('sha256').update(Buffer.from(winPath, 'utf16le')).digest('hex').slice(0, 32);
+    const id = [...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('');
+    return `chrome-extension://${id}/`;
+  };
+  // Vector chuẩn Chromium crx_file::id_util::GenerateIdForPath trên Windows (UTF-16LE, drive HOA, bỏ \ cuối)
+  const canonical = expectedChromiumWinOrigin('C:\\Users\\Alice\\worktrans');
+  const utf8Wrong = (() => {
+    const hex = createHash('sha256').update(Buffer.from('C:\\Users\\Alice\\worktrans', 'utf8')).digest('hex').slice(0, 32);
+    return `chrome-extension://${[...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('')}/`;
+  })();
+  assert.notEqual(canonical, utf8Wrong);
+  assert.equal(install.originForPath('C:\\Users\\Alice\\worktrans', true), canonical);
+  assert.equal(install.originForPath('c:\\Users\\Alice\\worktrans\\', true), canonical);
+  assert.equal(install.originForPath('c:/Users/Alice/worktrans/', true), canonical);
+  assert.equal(install.normalizeExtensionPath('c:\\', true), 'C:\\');
+  assert.equal(install.normalizeExtensionPath('c:\\\\', true), 'C:\\');
+  assert.equal(install.originForPath('c:\\', true), expectedChromiumWinOrigin('C:\\'));
+
+  // host.cmd escape mọi dấu % thành %% trong đường dẫn, giữ nguyên %* ở cuối
+  const cmd = install.formatWinLauncher('C:\\100%node\\node.exe', 'C:\\Users\\a%TEMP%b\\host.mjs', [canonical]);
+  assert.equal(cmd, `@echo off\r\n"C:\\100%%node\\node.exe" "C:\\Users\\a%%TEMP%%b\\host.mjs" "${canonical}" %*\r\n`);
+});
+
+test('Windows killChildProcess terminates the entire process tree with taskkill /T /F', async () => {
+  const hostMod = await import(pathToFileURL(path.join(repoRoot, 'native/host.mjs')).href);
+  const calls = [];
+  let killedDirect = false;
+  hostMod.killChildProcess(
+    { pid: 4242, exitCode: null, signalCode: null, kill() { killedDirect = true; } },
+    {
+      isWin: true,
+      spawnImpl(cmd, args, opts) {
+        calls.push({ cmd, args, opts });
+        return { on() {}, unref() {} };
+      },
+    },
+  );
+  assert.equal(killedDirect, false);
+  assert.deepEqual(calls, [{
+    cmd: 'taskkill',
+    args: ['/pid', '4242', '/T', '/F'],
+    opts: { windowsHide: true, stdio: 'ignore' },
+  }]);
+
+  // Chế độ sync (shutdown) dùng spawnSyncImpl
+  const syncCalls = [];
+  hostMod.killChildProcess(
+    { pid: 7777, exitCode: null, signalCode: null, kill() {} },
+    {
+      isWin: true,
+      sync: true,
+      spawnSyncImpl(cmd, args, opts) { syncCalls.push({ cmd, args, opts }); },
+    },
+  );
+  assert.equal(syncCalls.length, 1);
+  assert.deepEqual(syncCalls[0].args, ['/pid', '7777', '/T', '/F']);
+
+  // Không có pid thì fallback sang child.kill()
+  let fallback = false;
+  hostMod.killChildProcess({ pid: undefined, kill() { fallback = true; } }, { isWin: true });
+  assert.equal(fallback, true);
+
+  // Tiến trình đã thoát thì không gọi taskkill thừa
+  let extra = 0;
+  hostMod.killChildProcess({ pid: 9999, exitCode: 0, signalCode: null, kill() {} }, {
+    isWin: true,
+    spawnImpl() { extra++; },
+  });
+  assert.equal(extra, 0);
+});
+
+test('Windows spawnCli bypasses cmd.exe for npm .cmd shims and safely quotes fallback .bat commands', async () => {
+  const hostMod = await import(pathToFileURL(path.join(repoRoot, 'native/host.mjs')).href);
+
+  // 1. Phân tích shim .cmd chuẩn của npm -> chạy thẳng node với shell: false
+  const npmShimContent = [
+    '@ECHO off',
+    'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
+  ].join('\r\n');
+  const resolved = hostMod.resolveWindowsCmdShim('C:\\Users\\a%TEMP% b\\AppData\\Roaming\\npm\\codex.cmd', {
+    readFile: () => npmShimContent,
+    exists: file => file.endsWith('codex.js'),
+    nodePath: 'C:\\Program Files\\nodejs\\node.exe',
+  });
+  assert.deepEqual(resolved, {
+    command: 'C:\\Program Files\\nodejs\\node.exe',
+    args: ['C:\\Users\\a%TEMP% b\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js'],
+  });
+
+  const directCalls = [];
+  hostMod.spawnCli('C:\\Users\\a%TEMP% b\\codex.cmd', ['app-server', '-c', 'web_search="disabled"', '--tools', ''], { cwd: 'C:\\empty' }, {
+    isWin: true,
+    resolveShim: () => resolved,
+    spawnImpl(cmd, args, opts) { directCalls.push({ cmd, args, opts }); return {}; },
+  });
+  assert.equal(directCalls.length, 1);
+  assert.equal(directCalls[0].cmd, 'C:\\Program Files\\nodejs\\node.exe');
+  assert.equal(directCalls[0].opts.shell, false);
+  assert.deepEqual(directCalls[0].args, [
+    resolved.args[0], 'app-server', '-c', 'web_search="disabled"', '--tools', '',
+  ]);
+
+  // 2. Fallback .bat không phải Node shim: quote chuẩn cmd.exe ("" giữ chẵn ngoặc, ^% chặn mở rộng %VAR%)
+  assert.equal(hostMod.quoteWinCmdArg('web_search="disabled"'), '"web_search=""disabled"""');
+  assert.equal(hostMod.quoteWinCmdArg('C:\\Users\\100%TEMP%\\tool.bat'), '"C:\\Users\\100"^%"TEMP"^%"\\tool.bat"');
+  assert.equal(hostMod.quoteWinCmdArg(''), '""');
+  assert.throws(() => hostMod.quoteWinCmdArg('bad\narg'));
+
+  const fallbackCalls = [];
+  hostMod.spawnCli('C:\\dir with space\\100%dev\\codex.bat', ['-c', 'web_search="disabled"', '--tools', ''], { cwd: 'C:\\empty' }, {
+    isWin: true,
+    resolveShim: () => null,
+    comSpec: 'C:\\Windows\\System32\\cmd.exe',
+    spawnImpl(cmd, args, opts) { fallbackCalls.push({ cmd, args, opts }); return {}; },
+  });
+  assert.equal(fallbackCalls.length, 1);
+  assert.equal(fallbackCalls[0].cmd, 'C:\\Windows\\System32\\cmd.exe');
+  assert.equal(fallbackCalls[0].opts.windowsVerbatimArguments, true);
+  assert.equal(fallbackCalls[0].opts.shell, false);
+  assert.deepEqual(fallbackCalls[0].args.slice(0, 3), ['/d', '/s', '/c']);
+  assert.equal(
+    fallbackCalls[0].args[3],
+    '""C:\\dir with space\\100"^%"dev\\codex.bat" "-c" "web_search=""disabled""" "--tools" """',
+  );
+});
+
+test('claudeLogin recovers from transient auth errors and resets after run returns no-login', async t => {
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  const stateFile = path.join(host.dir, 'claude-state.json');
+  const writeState = s => writeFileSync(stateFile, JSON.stringify(s));
+  const jsFile = path.join(binDir, 'claude-stateful.cjs');
+  writeFileSync(jsFile, `
+const fs = require('node:fs');
+const stateFile = ${JSON.stringify(stateFile)};
+const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+const args = process.argv.slice(2).join(' ');
+if (args === 'auth status') {
+  state.authCalls = (state.authCalls || 0) + 1;
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  if (state.authFail) {
+    console.log('not-json');
+    process.exit(1);
+  }
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }));
+  process.exit(0);
+}
+let buf = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => {
+  buf += chunk;
+  const lines = buf.split(/\\r?\\n/).filter(Boolean);
+  if (lines.length >= 2) {
+    if (state.runNoLogin) {
+      console.log(JSON.stringify({ type: 'result', subtype: 'error', is_error: true, result: '401 Unauthorized: please log in' }));
+    } else {
+      console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'ok' }));
+    }
+    process.exit(0);
+  }
+});
+`);
+  if (isWin) {
+    writeFileSync(path.join(binDir, 'claude.cmd'), `@echo off\r\n"${process.execPath}" "${jsFile}" %*\r\n`);
+  } else {
+    writeFileSync(path.join(binDir, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${jsFile}" "$@"\n`, { mode: 0o700 });
+  }
+
+  // Mở một tiến trình host sống xuyên suốt để kiểm tra cache claudeLogin trong RAM
+  const child = host.spawnHost();
+  try {
+    // 1. Lỗi auth tạm thời -> không kẹt cache Promise lỗi
+    writeState({ authCalls: 0, authFail: true, runNoLogin: false });
+    const r1 = await sendNativeFrame(child, { id: 1, op: 'status', cli: 'claude' });
+    assert.deepEqual(r1, { id: 1, ok: false, code: 'no-login', detail: '' });
+
+    // 2. Đăng nhập xong -> status thành công và cache lại
+    writeState({ authCalls: 1, authFail: false, runNoLogin: false });
+    const r2 = await sendNativeFrame(child, { id: 2, op: 'status', cli: 'claude' });
+    assert.deepEqual(r2, { id: 2, ok: true });
+
+    // 3. Lượt run trả về no-login (phiên hết hạn giữa chừng) -> phải reset claudeLogin = null
+    writeState({ authCalls: 2, authFail: true, runNoLogin: true });
+    const r3 = await sendNativeFrame(child, { id: 3, op: 'run', cli: 'claude', model: 'haiku', system: 's', user: 'u' });
+    assert.equal(r3.ok, false);
+    assert.equal(r3.code, 'no-login');
+
+    // 4. status tiếp theo buộc phải gọi lại auth status (authCalls tăng từ 2 lên 3) và báo no-login
+    const r4 = await sendNativeFrame(child, { id: 4, op: 'status', cli: 'claude' });
+    assert.equal(r4.ok, false);
+    assert.equal(r4.code, 'no-login');
+    assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).authCalls, 3);
+  } finally {
+    child.stdin.end();
+    await new Promise(resolve => child.once('close', resolve));
+  }
 });
 
 test('native host rejects oversized messages', async t => {
@@ -170,6 +374,18 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
   assert.equal(manifest.path, launcherPath);
   assert.equal(manifest.allowed_origins.length, 2);
 
+  // Đối chiếu trực tiếp với thuật toán UTF-16LE chuẩn Chromium trên Windows
+  const expectedWinOrigin = folderPath => {
+    let p = realpathSync(folderPath).replace(/\//g, '\\');
+    if (/^[a-z]:/.test(p)) p = p[0].toUpperCase() + p.slice(1);
+    p = p.replace(/\\+$/, '');
+    if (/^[A-Z]:$/.test(p)) p += '\\';
+    const hex = createHash('sha256').update(Buffer.from(p, 'utf16le')).digest('hex').slice(0, 32);
+    return `chrome-extension://${[...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('')}/`;
+  };
+  assert.equal(manifest.allowed_origins[0], expectedWinOrigin(repoRoot));
+  assert.equal(manifest.allowed_origins[1], expectedWinOrigin(extra));
+
   // 2. Verify Windows HKCU Registry registration points to manifest JSON
   const regOut = execFileSync('reg', ['query', regKey, '/ve'], { encoding: 'utf8' });
   assert.ok(regOut.includes(manifestPath), `Registry value points to manifest:\n${regOut}`);
@@ -209,7 +425,27 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
   });
   assert.equal(foreignExit, 1);
 
-  // 5. Uninstall removes Registry key and files
+  // 5. Verify Windows .bat fallback quoting (-c web_search="disabled", "", %TEMP%) & npm shim end-to-end
+  const hostMod = await import(pathToFileURL(path.join(repoRoot, 'native/host.mjs')).href);
+  const batDir = path.join(temp, 'dir 100%safe');
+  mkdirSync(batDir, { recursive: true });
+  const echoJs = path.join(batDir, 'echo-args.cjs');
+  writeFileSync(echoJs, 'console.log(JSON.stringify(process.argv.slice(2)));\n');
+  const rawBat = path.join(batDir, 'raw-tool.bat');
+  const escBat = s => s.replaceAll('%', '%%');
+  writeFileSync(rawBat, `@echo off\r\nsetlocal\r\n"${escBat(process.execPath)}" "${escBat(echoJs)}" %*\r\n`);
+  const batArgs = ['app-server', '-c', 'web_search="disabled"', '-c', 'history.persistence="none"', '--tools', '', '%TEMP%'];
+  const batOut = await new Promise((resolve, reject) => {
+    const c = hostMod.spawnCli(rawBat, batArgs, { cwd: temp, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    c.stdout.setEncoding('utf8').on('data', d => { out += d; });
+    c.stderr.setEncoding('utf8').on('data', d => { err += d; });
+    c.on('error', reject);
+    c.on('close', code => code === 0 ? resolve(out.trim()) : reject(new Error(`bat exited ${code}: ${err}`)));
+  });
+  assert.deepEqual(JSON.parse(batOut), batArgs);
+
+  // 6. Uninstall removes Registry key and files
   execFileSync(process.execPath, [
     path.join(repoRoot, 'native/install.mjs'),
     '--uninstall', '--base', base, '--hosts', hosts, '--reg-key', regKey,
@@ -234,6 +470,9 @@ function fixture(t, origins = [origin]) {
   });
   return {
     dir,
+    spawnHost(sender = origin) {
+      return start(sender);
+    },
     end(sender) {
       const child = start(sender);
       child.stdin.end();

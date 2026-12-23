@@ -841,3 +841,65 @@ test('turning summaries off hides every summary button at once and turning them 
   await page.evaluate(() => changeSettings({ showSummary: { newValue: false } }));
   assert.equal(await button.isVisible(), false);
 });
+
+test('remounting composer keeps a single beforetoggle listener on freePopover and invalidation disconnects composerResizeObserver', async t => {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  await page.setContent('<!doctype html><base href="https://chat.example.test/">' + composer + message(1, '確認お願いします。'));
+  await page.evaluate(() => {
+    window.beforeToggleAdds = 0;
+    window.resizeDisconnects = 0;
+    const origAdd = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, ...rest) {
+      if (type === 'beforetoggle' && this instanceof HTMLElement && this.classList?.contains('cwt-free-popover')) {
+        window.beforeToggleAdds++;
+      }
+      return origAdd.call(this, type, ...rest);
+    };
+    const origDisconnect = ResizeObserver.prototype.disconnect;
+    ResizeObserver.prototype.disconnect = function (...args) {
+      window.resizeDisconnects++;
+      return origDisconnect.apply(this, args);
+    };
+    window.chrome = {
+      storage: { sync: { get: (d, cb) => cb({ ...d, engine: 'openai', autoTranslate: false, uiLang: 'vi' }) }, onChanged: { addListener() {} } },
+      i18n: { getUILanguage: () => 'vi' },
+      runtime: { sendMessage(_msg, cb) { cb({ ok: true, translated: 'ok' }); } },
+    };
+  });
+  await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
+
+  await page.locator('.cwt-free-btn').waitFor();
+  // Giả lập Chatwork remount thanh soạn tin 3 lần khi đổi phòng
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(html => {
+      document.getElementById('_chatSendArea').remove();
+      document.body.insertAdjacentHTML('beforeend', html);
+    }, composer);
+    await page.locator('.cwt-free-btn').waitFor();
+  }
+  assert.equal(await page.evaluate(() => window.beforeToggleAdds), 1);
+
+  // Mở popover sau khi remount phải định vị theo nút mới
+  await page.locator('.cwt-free-btn').click();
+  await page.waitForFunction(() => document.querySelector('.cwt-free-popover').matches(':popover-open'));
+  const hasPosition = await page.evaluate(() => {
+    const pop = document.querySelector('.cwt-free-popover');
+    return Boolean(pop.style.bottom && pop.style.right);
+  });
+  assert.equal(hasPosition, true);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.cwt-free-popover').matches(':popover-open'));
+
+  // Context invalidated phải ngắt composerResizeObserver
+  const beforeDisconnects = await page.evaluate(() => window.resizeDisconnects);
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = () => { throw new Error('Extension context invalidated.'); };
+  });
+  await translateButton(page).click();
+  await page.waitForFunction(n => window.resizeDisconnects > n, beforeDisconnects);
+});

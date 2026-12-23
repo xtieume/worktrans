@@ -269,7 +269,7 @@ test('every control has a name and nothing overflows in any language or theme', 
     for (const lang of ['auto', 'vi', 'en', 'ja']) {
       await go(page, 'home');
       await page.selectOption('#uiLang', lang);
-      for (const engine of ['home', 'google', 'gemini', 'openai', 'zai', 'compat', 'claude', 'opencode']) {
+      for (const engine of ['home', 'google', 'gemini', 'openai', 'zai', 'compat', 'claude', 'codex', 'opencode-go']) {
         if (engine === 'home') await go(page, 'home');
         else await chooseEngine(page, engine);
         const problems = await page.evaluate(() => {
@@ -397,7 +397,7 @@ test('language defaults follow the interface until the user picks one', async t 
 });
 
 test('OpenCode Go requests access to its origin and sends the entered Go key', async t => {
-  const { page, app } = await open(t, { stored: { engine: 'opencode-go', cliProvider: 'opencode' } });
+  const { page, app } = await open(t, { stored: { engine: 'opencode-go', cliProvider: 'claude' } });
   await page.locator('#apiKey').fill('go-fixture-key');
   await page.locator('#testTranslate').click();
   await page.locator('#toolsView').getByText('Chào buổi sáng.').waitFor();
@@ -425,16 +425,16 @@ test('tool chooser supports keyboard, and fallbacks require separate opt-in', as
   await page.locator('#cliFailover').check();
   await page.locator('#failoverTargets').waitFor();
   assert.equal(await page.locator('[name="fallback"]:checked').count(), 0);
-  await page.locator('[name="fallback"][value="opencode"]').check();
-  assert.deepEqual((await app()).stored.cliFallbacks, ['opencode']);
+  await page.locator('[name="fallback"][value="claude"]').check();
+  assert.deepEqual((await app()).stored.cliFallbacks, ['claude']);
   assert.equal((await app()).stored.cliProvider, 'codex');
 });
 
 test('missing CLI displays a separate command and copies it without sending another request', async t => {
-  const command = 'curl -fsSL https://opencode.ai/v2/install | bash';
+  const command = 'npm install -g @anthropic-ai/claude-code';
   const { page, app } = await open(t, {
-    stored: {engine:'cli',cliProvider:'opencode'},
-    response: {ok:false,errorKey:'errCliMissing',errorParams:{provider:'OpenCode Free',install:command}},
+    stored: {engine:'cli',cliProvider:'claude'},
+    response: {ok:false,errorKey:'errCliMissing',errorParams:{provider:'Claude Code',install:command}},
   });
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
     value: {writeText: async value => {window.copiedCommand = value;}},
@@ -443,7 +443,7 @@ test('missing CLI displays a separate command and copies it without sending anot
   await page.getByRole('button',{name:'Copied'}).waitFor();
   assert.equal(await page.locator('#installCode').innerText(), command);
   assert.equal(await page.evaluate(() => window.copiedCommand), command);
-  assert.deepEqual((await app()).sent.map(item => item.type), ['cli-status']);
+  assert.deepEqual((await app()).sent.map(item => item.type), ['cli-status', 'cli-efforts']);
 });
 
 test('theme follows the system until click or keyboard chooses a persistent override', async t => {
@@ -508,8 +508,12 @@ test('every tool has a local color logo and a one-line name, local accounts firs
       const label = tile.querySelector('span');
       return { value: tile.querySelector('input').value, src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, height: tile.offsetHeight, fits: label.scrollWidth <= tile.clientWidth - 14 };
     }));
-    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'opencode', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
+    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
     for (const tile of tiles) assert.deepEqual(tile, { value: tile.value, src: `icons/tools/${tile.value}.svg`, loaded: true, height: 52, fits: true }, lang);
+    // Hai thẻ Tài khoản trên máy chia đôi đều chiều ngang
+    const localWidths = await page.locator('#engine .tiles-2 .tile').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
+    assert.equal(localWidths.length, 2);
+    assert.ok(Math.abs(localWidths[0] - localWidths[1]) <= 1 && localWidths[0] > 150, `${lang} local tile widths: ${localWidths}`);
     await chooseEngine(page, 'codex');
     await go(page, 'home');
     await page.locator('#selectedToolIcon[src="icons/tools/codex.svg"]').waitFor();
@@ -574,4 +578,34 @@ test('dropdown menus are themed cards that stay inside the popup and work with k
   await go(page, 'tools');
   await page.locator('#effort').click();
   assert.deepEqual(await outside('effort'), []);
+});
+
+test('renderEffort retries sleeping background and evicts failed cache so reasoning recovers', async t => {
+  const { page } = await open(t, { stored: { engine: 'cli', cliProvider: 'claude', uiLang: 'vi' }, response: { ok: false, errorKey: 'errCliNoHost' } });
+  // Lần đầu trả lỗi -> #effortRow vẫn ẩn và không cache chết null
+  assert.equal(await page.locator('#effortRow').isHidden(), true);
+  // Lần sau SW ngủ 1 nhịp rồi hồi phục (askBackground retry) -> #effort hiện lại bình thường
+  const calls = await page.evaluate(async () => {
+    let effortCalls = 0;
+    chrome.runtime.sendMessage = async msg => {
+      if (msg.type === 'cli-efforts') {
+        effortCalls++;
+        if (effortCalls === 1) throw new Error('Could not establish connection. Receiving end does not exist.');
+        return { ok: true, efforts: { haiku: ['low', 'medium', 'high'] } };
+      }
+      return { ok: true };
+    };
+    await render();
+    return effortCalls;
+  });
+  assert.equal(calls, 2);
+  await page.locator('#effort').waitFor();
+  assert.deepEqual(await page.locator('#effort option').evaluateAll(o => o.map(x => x.value)), ['', 'low', 'medium', 'high']);
+});
+
+test('popup gracefully migrates legacy opencode local account settings to Claude Code', async t => {
+  const { page, app } = await open(t, { stored: { engine: 'cli', cliProvider: 'opencode', cliFailover: true, cliFallbacks: ['opencode', 'codex'] }, view: 'home' });
+  assert.equal(await text(page, 'selectedTool'), 'Claude Code');
+  assert.equal((await app()).stored.cliProvider, 'claude');
+  assert.deepEqual((await app()).stored.cliFallbacks, ['codex']);
 });

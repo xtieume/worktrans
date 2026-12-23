@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 let settings = { ...DEFAULT_SETTINGS };
 let messages = [];
 let attachedContext = null;
+let attachSeq = 0;
 let busy = false;
 let failoverStatus = null;
 
@@ -71,7 +72,7 @@ function hostOf(url) {
 function activeProviderInfo() {
   const endpoint = currentEndpoint();
   if (!endpoint) return { name: 'Google Translate', model: '', icon: 'google' };
-  if (endpoint.cli && settings.cliFailover && settings.cliProvider === failoverStatus?.primary && failoverStatus?.fallback && failoverStatus.expiresAt > Date.now()) {
+  if (endpoint.cli && settings.cliFailover && endpoint.cli === failoverStatus?.primary && failoverStatus?.fallback && failoverStatus.expiresAt > Date.now()) {
     const fb = ENDPOINTS[`cli-${failoverStatus.fallback}`];
     if (fb) return { name: fb.name, model: (settings[fb.modelField] || fb.defaultModel || '').trim(), icon: fb.cli };
   }
@@ -416,19 +417,26 @@ async function runTabExtractor(tab, kind) {
         throw new UiError('chatRestrictedPage');
       }
       if (!granted) throw new UiError('errPermissionDenied', { host });
-      return execute();
+      try {
+        return await execute();
+      } catch {
+        throw new UiError('chatRestrictedPage');
+      }
     }
     throw new UiError('chatRestrictedPage');
   }
 }
 
 async function attachFromActiveTab(kind) {
+  if (busy) return null;
+  const seq = ++attachSeq;
   hideNotice();
   if (!chrome.tabs?.query || !chrome.scripting?.executeScript) {
     showNotice(['chatRestrictedPage']);
     return null;
   }
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  if (seq !== attachSeq || busy) return null;
   if (!tab?.id || isRestrictedUrl(tab.url)) {
     showNotice(['chatRestrictedPage']);
     return null;
@@ -437,9 +445,11 @@ async function attachFromActiveTab(kind) {
   try {
     result = await runTabExtractor(tab, kind);
   } catch (err) {
+    if (seq !== attachSeq || busy) return null;
     showNotice(['errPlain', { error: uiErrorParam(err) }]);
     return null;
   }
+  if (seq !== attachSeq || busy) return null;
   const text = String(result?.text || '').trim().slice(0, MAX_EXTRACTED_CHARS);
   if (!text) {
     showNotice([kind === 'page' ? 'chatEmptyPage' : 'chatNoSelection']);
@@ -479,6 +489,7 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
     autoResizeInput();
   }
   attachedContext = null;
+  attachSeq++;
   busy = true;
   renderContextChips();
   renderControls();
@@ -515,6 +526,7 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
 for (const [id, kind] of [['attachSelection', 'selection'], ['attachPage', 'page']]) {
   $(id).addEventListener('click', () => {
     if (attachedContext?.kind !== kind) return attachFromActiveTab(kind);
+    attachSeq++;
     attachedContext = null;
     renderContextChips();
   });
@@ -523,11 +535,11 @@ $('dismissNotice').addEventListener('click', hideNotice);
 
 $('shortcutSummarize').addEventListener('click', async () => {
   const ctx = await attachFromActiveTab('page');
-  if (ctx) await sendChat(uiText('chatPromptSummarize'), ctx);
+  if (ctx && !busy) await sendChat(uiText('chatPromptSummarize'), ctx);
 });
 $('shortcutExplain').addEventListener('click', async () => {
   const ctx = await attachFromActiveTab('selection');
-  if (ctx) await sendChat(uiText('chatPromptExplain'), ctx);
+  if (ctx && !busy) await sendChat(uiText('chatPromptExplain'), ctx);
 });
 
 $('spUiLang').addEventListener('change', async () => {
@@ -555,6 +567,7 @@ for (const button of document.querySelectorAll('.sp-theme-toggle')) button.addEv
 
 $('newChatBtn').addEventListener('click', async () => {
   if (busy) return;
+  attachSeq++;
   messages = [];
   attachedContext = null;
   hideNotice();

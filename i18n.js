@@ -219,9 +219,9 @@ const UI_STRINGS = {
   failoverLabel: ['Switch on usage limit', 'Tự chuyển khi hết hạn mức', '利用上限で自動切替'],
   failoverAllow: ['Allow these local accounts to receive messages', 'Cho phép các tài khoản sau nhận tin', '送信を許可するローカルアカウント'],
   failoverHint: [
-    'When the selected account hits a limit, try checked ones in order: Claude Code, Codex, OpenCode Free. Some Free models use messages to improve their models.',
-    'Khi hết hạn mức, thử các mục đã tích theo thứ tự: Claude Code, Codex, OpenCode Free. Một số model Free dùng nội dung để cải thiện model.',
-    '上限に達したら、選択済みの Claude Code、Codex、OpenCode Free の順で試します。一部の Free モデルは内容をモデル改善に使用します。',
+    'When the selected account hits a limit, switch to the other checked account (Claude Code or Codex).',
+    'Khi tài khoản đang dùng hết hạn mức, tự chuyển sang tài khoản còn lại nếu đã tích chọn (Claude Code hoặc Codex).',
+    '使用中のアカウントが上限に達したら、選択済みのもう一方のアカウント（Claude Code または Codex）へ切り替えます。',
   ],
   failoverSwitched: ['Usage limit reached. Sending via {provider}.', 'Đã hết hạn mức. Đang gửi qua {provider}.', '利用上限に達しました。{provider} で送信します。'],
   errCliFallbackExhausted: [
@@ -233,13 +233,7 @@ const UI_STRINGS = {
   engineCli: ['Local accounts', 'Tài khoản trên máy', 'ローカルアカウント'],
   cliClaude: ['Claude Code', 'Claude Code', 'Claude Code'],
   cliCodex: ['Codex', 'Codex', 'Codex'],
-  cliOpencode: ['OpenCode Free', 'OpenCode Free', 'OpenCode Free'],
   engineOpencodeGo: ['OpenCode Go', 'OpenCode Go', 'OpenCode Go'],
-  cliHintOpencode: [
-    'Free models may keep messages or train on them. The default DeepSeek model is documented as zero-retention with no training.',
-    'Một số model miễn phí lưu tin hoặc dùng tin để huấn luyện. Theo tài liệu, DeepSeek mặc định không lưu và không huấn luyện.',
-    '無料モデルによってはメッセージを保存・学習に使用します。既定の DeepSeek は保存・学習利用なしと記載されています。',
-  ],
   engineAnthropic: ['Anthropic API', 'Anthropic API', 'Anthropic 互換'],
   engineOpenaiCompat: ['OpenAI Custom', 'OpenAI tùy chỉnh', 'OpenAI 互換'],
   optSummary: ['Summaries', 'Có tóm tắt', '要約を使う'],

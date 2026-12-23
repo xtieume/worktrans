@@ -75,7 +75,7 @@ test('the package holds only the extension files, the local account bridge and t
     ...['400', '500', '600', '700'].flatMap(w => ['latin', 'vietnamese'].map(s => `fonts/be-vietnam-pro-${w}-${s}.woff2`)),
     'i18n.js',
     'icons/icon128.png', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png',
-    ...['claude', 'codex', 'compat', 'gemini', 'google', 'openai', 'opencode-go', 'opencode', 'zai'].map(name => `icons/tools/${name}.svg`),
+    ...['claude', 'codex', 'compat', 'gemini', 'google', 'openai', 'opencode-go', 'zai'].map(name => `icons/tools/${name}.svg`),
     'manifest.json', 'native/host.mjs', 'native/install.mjs', 'popup.css', 'popup.html', 'popup.js',
     'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'theme.css',
   ].sort());

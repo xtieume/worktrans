@@ -81,10 +81,9 @@
       <fieldset id="engine" aria-labelledby="toolLabel">
         <div class="tool-group">
           <div class="group-head"><h2 data-i18n="engineCli"></h2><span data-i18n="engineCliNote"></span></div>
-          <div class="tiles">
+          <div class="tiles tiles-2">
             <label class="tile"><input type="radio" name="tool" value="claude"><img src="icons/tools/claude.svg" width="18" height="18" alt=""><span data-i18n="cliClaude"></span></label>
             <label class="tile"><input type="radio" name="tool" value="codex"><img src="icons/tools/codex.svg" width="18" height="18" alt=""><span data-i18n="cliCodex"></span></label>
-            <label class="tile"><input type="radio" name="tool" value="opencode"><img src="icons/tools/opencode.svg" width="18" height="18" alt=""><span data-i18n="cliOpencode"></span></label>
           </div>
         </div>
         <div class="tool-group">
@@ -110,7 +109,6 @@
 
       <div id="endpoint" hidden>
         <p class="notice" id="notice" hidden></p>
-        <p class="notice" id="cliHint" data-i18n="cliHintOpencode" hidden></p>
         <div id="installCommand" class="install-command" hidden>
           <code id="installCode"></code>
           <button type="button" id="copyInstall" data-i18n="copy"></button>
@@ -159,7 +157,6 @@
           <div class="failover-targets">
             <label><input type="checkbox" name="fallback" value="claude"><span data-i18n="cliClaude"></span></label>
             <label><input type="checkbox" name="fallback" value="codex"><span data-i18n="cliCodex"></span></label>
-            <label><input type="checkbox" name="fallback" value="opencode"><span data-i18n="cliOpencode"></span></label>
           </div>
           <p class="hint" id="failoverHint" data-i18n="failoverHint"></p>
           <p class="hint" id="failoverStatus" role="status"></p>

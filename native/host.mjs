@@ -2,15 +2,23 @@
 // Chỉ khởi chạy CLI và đọc kết quả. Không đọc file đăng nhập, không giữ token, không gọi API,
 // không ghi nội dung tin ra đĩa hay log. Nội dung tin là dữ liệu không tin cậy: chỉ đi qua stdin,
 // CLI chạy không công cụ, và hễ CLI định dùng công cụ thì lượt đó bị dừng và báo lỗi.
-import { spawn } from 'node:child_process';
-import { accessSync, constants, mkdirSync, readdirSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { accessSync, constants, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const [configuredOrigins = '', origin] = process.argv.slice(2);
-const allowedOrigins = configuredOrigins.split(',');
-if (allowedOrigins.some(value => !/^chrome-extension:\/\/[a-p]{32}\/$/.test(value)) ||
-    !allowedOrigins.includes(origin)) process.exit(1);
+const isMain = Boolean(process.argv[1]) && (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); }
+  catch { return false; }
+})();
+
+if (isMain) {
+  const [configuredOrigins = '', origin] = process.argv.slice(2);
+  const allowedOrigins = configuredOrigins.split(',');
+  if (allowedOrigins.some(value => !/^chrome-extension:\/\/[a-p]{32}\/$/.test(value)) ||
+      !allowedOrigins.includes(origin)) process.exit(1);
+}
 
 const ms = (name, fallback) => Number(process.env[name]) || fallback; // test rút ngắn thời gian bằng biến môi trường
 const MAX_TEXT = 200_000; // ký tự, cộng cả câu nhắc và tin
@@ -25,10 +33,8 @@ const WARM = 2; // số tiến trình mở sẵn, chờ tin
 const IS_WIN = process.platform === 'win32';
 const HOME = homedir();
 const WORK = path.join(import.meta.dirname, 'work'); // thư mục trống để CLI chạy trong đó
-const DIRS = { claude: path.join(WORK, 'empty'), opencode: path.join(WORK, 'opencode') };
-DIRS.codex = DIRS.claude;
-// Nhà riêng để CLI không nạp hook, MCP, plugin, chỉ dẫn và lịch sử của người dùng khi nó không có cờ tắt.
-const HOMES = { opencode: path.join(WORK, 'opencode') };
+const EMPTY_DIR = path.join(WORK, 'empty');
+const DIRS = { claude: EMPTY_DIR, codex: EMPTY_DIR };
 
 class HostError extends Error {
   constructor(code, detail = '') { super(code); this.code = code; this.detail = String(detail).slice(0, 300); }
@@ -39,7 +45,6 @@ function searchDirs() {
   if (IS_WIN) {
     const dirs = [
       path.join(HOME, '.local', 'bin'),
-      path.join(HOME, '.opencode', 'bin'),
       path.dirname(process.execPath),
       process.env.APPDATA && path.join(process.env.APPDATA, 'npm'),
       process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'claude'),
@@ -51,7 +56,7 @@ function searchDirs() {
   let versions = [];
   try { versions = readdirSync(nvm).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })); } catch { /* không dùng nvm */ }
   return [
-    path.join(HOME, '.local/bin'), path.join(HOME, '.opencode/bin'), path.dirname(process.execPath),
+    path.join(HOME, '.local/bin'), path.dirname(process.execPath),
     ...versions.map(v => path.join(nvm, v, 'bin')), '/opt/homebrew/bin', '/usr/local/bin',
   ];
 }
@@ -72,8 +77,8 @@ function findCli(name) {
 function childEnv(cli, extra) {
   const pathList = IS_WIN ? searchDirs() : [...searchDirs(), '/usr/bin', '/bin'];
   const env = {
-    HOME: HOMES[cli] || HOME,
-    ...(IS_WIN && { USERPROFILE: HOMES[cli] || HOME }),
+    HOME,
+    ...(IS_WIN && { USERPROFILE: HOME }),
     PATH: pathList.join(path.delimiter),
     ...extra,
   };
@@ -86,28 +91,101 @@ function childEnv(cli, extra) {
 
 // --- Tiến trình con. Mỗi CLI là một nhóm tiến trình riêng để dọn được cả tiến trình cháu.
 const children = new Set();
-function kill(child) {
-  if (!children.delete(child)) return;
-  if (IS_WIN) {
+export function killChildProcess(child, { isWin = IS_WIN, sync = false, spawnImpl = spawn, spawnSyncImpl = spawnSync } = {}) {
+  if (isWin) {
+    if (child.exitCode != null || child.signalCode != null) return;
+    if (child.pid) {
+      const args = ['/pid', String(child.pid), '/T', '/F'];
+      try {
+        if (sync) {
+          spawnSyncImpl('taskkill', args, { windowsHide: true, stdio: 'ignore', timeout: 3000 });
+        } else {
+          const killer = spawnImpl('taskkill', args, { windowsHide: true, stdio: 'ignore' });
+          killer?.on?.('error', () => {});
+          killer?.unref?.();
+        }
+        return;
+      } catch { /* dự phòng bên dưới */ }
+    }
     try { child.kill(); } catch { /* đã thoát */ }
     return;
   }
   try { process.kill(-child.pid, 'SIGKILL'); } catch { /* đã thoát */ }
 }
+function kill(child, opts) {
+  if (!children.delete(child)) return;
+  killChildProcess(child, opts);
+}
 function shutdown() {
-  for (const child of [...children]) kill(child);
+  for (const child of [...children]) kill(child, { sync: true });
   process.exit(0);
 }
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-if (!IS_WIN) process.on('SIGHUP', shutdown);
 
-// File .cmd phải chạy qua cmd.exe, và Node không tự đặt ngoặc khi dùng shell.
-// Thiếu ngoặc thì đối số rỗng của --tools biến mất và đường dẫn có dấu cách bị cắt.
-function spawnCli(bin, args, options) {
-  if (!IS_WIN || !/\.(cmd|bat)$/i.test(bin)) return spawn(bin, args, options);
-  const quote = text => `"${text.replaceAll('"', '\\"')}"`;
-  return spawn([bin, ...args].map(quote).join(' '), { ...options, shell: true });
+// Phân tích shim .cmd của npm/Node để chạy trực tiếp target .js bằng node (shell: false),
+// tránh qua cmd.exe (không bị vỡ với -c web_search="disabled" và không mở rộng %VAR%).
+export function resolveWindowsCmdShim(bin, {
+  readFile = readFileSync,
+  exists = file => { accessSync(file, constants.F_OK); return true; },
+  nodePath = process.execPath,
+} = {}) {
+  if (!/\.cmd$/i.test(bin)) return null;
+  let content;
+  try { content = readFile(bin, 'utf8'); } catch { return null; }
+  if (content.length > 8192) return null;
+  const dir = path.win32.dirname(bin);
+  const npmMatch = content.match(/"%_prog%"\s+((?:--[\w.-]+(?:=[^\s"]+)?\s+)*)"(?:%dp0%|%~dp0)\\([^"\r\n]+\.(?:[cm]?js))"\s+%\*/i);
+  if (npmMatch) {
+    const nodeFlags = npmMatch[1].trim() ? npmMatch[1].trim().split(/\s+/) : [];
+    const script = path.win32.resolve(dir, npmMatch[2]);
+    const localNode = path.win32.join(dir, 'node.exe');
+    try {
+      if (exists(script)) {
+        let exec = nodePath;
+        try { if (exists(localNode)) exec = localNode; } catch { /* dùng process.execPath */ }
+        return { command: exec, args: [...nodeFlags, script] };
+      }
+    } catch { /* rơi xuống cmd.exe */ }
+  }
+  const simpleMatch = content.match(/^\s*@echo\s+off\s*\r?\n"([^"\r\n]+node(?:\.exe)?)"\s+"([^"\r\n]+\.(?:[cm]?js))"\s+%\*\s*$/i);
+  if (simpleMatch) {
+    const exec = simpleMatch[1].replaceAll('%%', '%');
+    const script = simpleMatch[2].replaceAll('%%', '%');
+    try {
+      if (exists(script)) return { command: exec, args: [script] };
+    } catch { /* rơi xuống cmd.exe */ }
+  }
+  return null;
+}
+
+// Quoting chuẩn cho cmd.exe /d /s /c: giữ chẵn cặp ngoặc kép (""), gấp đôi \ trước ",
+// và tách % ra ngoài ngoặc với ^% để chặn mở rộng %VAR%.
+export function quoteWinCmdArg(text) {
+  const value = String(text);
+  if (/[\r\n\0]/.test(value)) throw new HostError('failed');
+  const escaped = value
+    .replace(/(\\*)"/g, '$1$1""')
+    .replace(/(\\+)$/, '$1$1')
+    .replaceAll('%', '"^%"');
+  return `"${escaped}"`;
+}
+
+// Chạy CLI: trên Windows ưu tiên chạy trực tiếp target .js từ shim .cmd với shell: false;
+// nếu là .cmd/.bat khác thì gọi cmd.exe /d /s /c với windowsVerbatimArguments và quote chuẩn.
+export function spawnCli(bin, args, options, {
+  isWin = IS_WIN,
+  spawnImpl = spawn,
+  resolveShim = resolveWindowsCmdShim,
+  comSpec = process.env.ComSpec || 'cmd.exe',
+} = {}) {
+  if (!isWin || !/\.(cmd|bat)$/i.test(bin)) return spawnImpl(bin, args, options);
+  const shim = resolveShim(bin);
+  if (shim) return spawnImpl(shim.command, [...shim.args, ...args], { ...options, shell: false });
+  const commandLine = `"${[bin, ...args].map(quoteWinCmdArg).join(' ')}"`;
+  return spawnImpl(comSpec, ['/d', '/s', '/c', commandLine], {
+    ...options,
+    windowsVerbatimArguments: true,
+    shell: false,
+  });
 }
 
 // Mở CLI, gọi onJson cho từng dòng JSON nó in ra. onEnd nhận lý do khi tiến trình dừng.
@@ -271,9 +349,9 @@ function openCodex() {
       if (method === 'item/completed' && params.item.type === 'agentMessage' && turn) turn.text = params.item.text;
       if (method === 'turn/completed' && turn) {
         server.child.resetSize();
-        if (params.turn.status === 'completed') return turn.resolve(turn.text);
-        const { message, codexErrorInfo } = params.turn.error || {};
-        turn.reject(failure(`${typeof codexErrorInfo === 'string' ? codexErrorInfo.replace(/([A-Z])/g, ' $1') : ''} ${message || params.turn.status}`.trim()));
+        if (params.turn?.status === 'completed') return turn.resolve(turn.text);
+        const { message, codexErrorInfo } = params.turn?.error || {};
+        turn.reject(failure(`${typeof codexErrorInfo === 'string' ? codexErrorInfo.replace(/([A-Z])/g, ' $1') : ''} ${message || params.turn?.status || 'failed'}`.trim()));
       }
     },
   });
@@ -317,31 +395,9 @@ async function runCodex({ model, system, user, effort: requested }, signal) {
   }
 }
 
-// --- opencode v2: mỗi tin một tiến trình, nhà riêng trống, cơ sở dữ liệu trong bộ nhớ.
-function runOpencode({ model, system, user }, signal) {
-  const deny = [{ action: '*', resource: '*', effect: 'deny' }];
-  const config = { share: 'disabled', update: 'disable', agents: { worktrans: { mode: 'primary', system, permissions: deny } }, permissions: deny, policies: [{ action: 'tool.use', resource: '*', effect: 'deny' }] };
-  return new Promise((resolve, reject) => {
-    let text = '';
-    const finish = (settle, value) => { settle(value); kill(child); };
-    const child = start('opencode', ['run', '--standalone', '--format', 'json', '--agent', 'worktrans', '--archived', '--title', 'worktrans', '--model', model], {
-      env: { OPENCODE_CONFIG_DIR: path.join(DIRS.opencode, 'config'), OPENCODE_CONFIG_CONTENT: JSON.stringify(config), OPENCODE_DB: ':memory:', OPENCODE_DISABLE_AUTOUPDATE: '1' },
-      onJson(data) {
-        if (data.type === 'tool_use') finish(reject, new HostError('tool'));
-        else if (data.type === 'error') finish(reject, failure(data.error?.message));
-        else if (data.type === 'text') text += data.part?.text || '';
-      },
-      onEnd: detail => finish(...(text ? [resolve, text] : [reject, failure(detail)])),
-    });
-    signal.addEventListener('abort', () => finish(reject, new HostError('timeout')));
-    child.stdin.end(user);
-  });
-}
-
 const CLIS = {
   claude: (request, signal) => runOneShot('claude', request, signal),
   codex: runCodex,
-  opencode: runOpencode,
 };
 
 // --- Trạng thái và danh sách model, không tốn lượt gọi model nào.
@@ -359,7 +415,7 @@ function output(cli, args) {
     const timeout = setTimeout(() => kill(child), 20_000);
     let text = '';
     child.stdout.setEncoding('utf8').on('data', chunk => { if (text.length < 500_000) text += chunk; });
-    child.on('error', err => reject(failure(err.message)));
+    child.on('error', err => { clearTimeout(timeout); children.delete(child); reject(failure(err.message)); });
     child.on('close', () => { clearTimeout(timeout); kill(child); resolve(text); });
   });
 }
@@ -373,6 +429,9 @@ async function status({ cli }) {
         const { loggedIn, authMethod, apiProvider } = JSON.parse(text);
         return loggedIn && authMethod === 'claude.ai' && apiProvider === 'firstParty';
       } catch { return false; }
+    }).catch(err => {
+      claudeLogin = null;
+      throw err;
     });
     if (!await claudeLogin) {
       claudeLogin = null;
@@ -388,8 +447,6 @@ async function status({ cli }) {
   return {};
 }
 
-const isFreeOpencodeModel = name => /^opencode\/([\w.-]+-free|big-pickle)$/.test(name);
-
 async function codexModels(server) {
   await server.ready;
   server.catalog ??= server.call('model/list', {}).then(result => result.data).catch(err => {
@@ -404,16 +461,11 @@ async function models({ cli }) {
     findCli(cli);
     return { models: CLAUDE_MODELS, efforts: Object.fromEntries([...CLAUDE_MODELS, 'claude-haiku-5-5'].map(model => [model, claudeEfforts(model)])) };
   }
-  if (cli === 'codex') {
-    const catalog = await codexModels(codexServer());
-    return {
-      models: catalog.map(model => model.id),
-      efforts: Object.fromEntries(catalog.map(model => [model.id, model.supportedReasoningEfforts?.map(option => option.reasoningEffort) || []])),
-    };
-  }
-  const names = (await output(cli, ['models'])).split('\n').map(line => line.trim());
-  // opencode: chỉ liệt kê model miễn phí, bản thử này không dùng tài khoản trả tiền.
-  return { models: names.filter(name => isFreeOpencodeModel(name)) };
+  const catalog = await codexModels(codexServer());
+  return {
+    models: catalog.map(model => model.id),
+    efforts: Object.fromEntries(catalog.map(model => [model.id, model.supportedReasoningEfforts?.map(option => option.reasoningEffort) || []])),
+  };
 }
 
 // --- Hàng đợi và thao tác hợp lệ.
@@ -423,7 +475,6 @@ async function run({ cli, model, system, user, effort }) {
   if (![model, system, user].every(value => typeof value === 'string' && value)) throw new HostError('bad-request');
   // Tên model là tham số dòng lệnh: không cho bắt đầu bằng "-" hay chứa ký tự lạ.
   if (!/^[A-Za-z0-9][\w.:/[\]-]{0,99}$/.test(model)) throw new HostError('bad-model');
-  if (cli === 'opencode' && !isFreeOpencodeModel(model)) throw new HostError('bad-model');
   if (system.length + user.length > MAX_TEXT) throw new HostError('too-long');
   if (running >= MAX_RUNNING) {
     if (waiting.length >= MAX_WAITING) throw new HostError('busy');
@@ -432,11 +483,14 @@ async function run({ cli, model, system, user, effort }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUN_TIMEOUT_MS);
   try {
-    if (cli !== 'opencode') await status({ cli });
+    await status({ cli });
     if (controller.signal.aborted) throw new HostError('timeout');
     const text = String(await CLIS[cli]({ model, system, user, effort }, controller.signal) || '').trim();
     if (!text) throw new HostError('empty');
     return { text };
+  } catch (err) {
+    if (cli === 'claude' && err?.code === 'no-login') claudeLogin = null;
+    throw err;
   } finally {
     clearTimeout(timer);
     if (waiting.length) waiting.shift()(); else running--;
@@ -480,24 +534,30 @@ function touch() {
 }
 
 
-for (const dir of [DIRS.claude, path.join(DIRS.opencode, 'config')]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+if (isMain) {
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  if (!IS_WIN) process.on('SIGHUP', shutdown);
 
-let input = Buffer.alloc(0);
-process.stdin.on('data', chunk => {
-  input = Buffer.concat([input, chunk]);
-  while (input.length >= 4) {
-    const length = input.readUInt32LE(0);
-    if (length > MAX_FRAME) return shutdown();
-    if (input.length < 4 + length) return;
-    const body = input.subarray(4, 4 + length);
-    input = input.subarray(4 + length);
-    touch();
-    let message;
-    try { message = JSON.parse(body.toString('utf8')); } catch { return shutdown(); }
-    handle(message);
-  }
-});
-process.stdin.on('end', shutdown); // extension ngắt kết nối
-process.stdin.on('error', shutdown);
-process.stdout.on('error', shutdown);
-touch();
+  mkdirSync(EMPTY_DIR, { recursive: true, mode: 0o700 });
+
+  let input = Buffer.alloc(0);
+  process.stdin.on('data', chunk => {
+    input = Buffer.concat([input, chunk]);
+    while (input.length >= 4) {
+      const length = input.readUInt32LE(0);
+      if (length > MAX_FRAME) return shutdown();
+      if (input.length < 4 + length) return;
+      const body = input.subarray(4, 4 + length);
+      input = input.subarray(4 + length);
+      touch();
+      let message;
+      try { message = JSON.parse(body.toString('utf8')); } catch { return shutdown(); }
+      handle(message);
+    }
+  });
+  process.stdin.on('end', shutdown); // extension ngắt kết nối
+  process.stdin.on('error', shutdown);
+  process.stdout.on('error', shutdown);
+  touch();
+}

@@ -13,7 +13,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 9 engines and Side Panel AI chat"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 8 engines and Side Panel AI chat"></a>
 
 [Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4)
 
@@ -30,7 +30,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 - **Compose in your language.** Preview the translation as you type, plus a back translation to verify meaning.
 - **Quick translation.** Translate any text in a separate popover without touching the chat box.
 - **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, with session-only chat history.
-- **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex, OpenCode Free) with optional **Switch on usage limit** and **Reasoning effort**.
+- **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex) with optional **Switch on usage limit** and **Reasoning effort**.
 - **Light/dark theme & 7 languages.** Translate across Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai. Interface available in English, Vietnamese and Japanese.
 
 <p align="center">
@@ -78,16 +78,15 @@ Until you choose manually, the two languages follow the interface language: Engl
 
 ### Local accounts
 
-Use accounts already signed in on your computer (**Claude Code**, **Codex**, **OpenCode Free**) without an API key. You can also enable **Switch on usage limit** and explicitly choose which local accounts are allowed as fallbacks.
+Use accounts already signed in on your computer (**Claude Code**, **Codex**) without an API key. You can also enable **Switch on usage limit** and explicitly choose whether the other local account is allowed as a fallback.
 
 1. Install [Node.js](https://nodejs.org) 22 or later.
-2. Install at least one tool, then sign in from a terminal:
+2. Install at least one tool, then sign in from Terminal (macOS) or PowerShell / Command Prompt (Windows):
 
-   | Tool | Install | Sign in |
+   | Tool | Install (macOS & Windows) | Sign in |
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
-   | OpenCode Free | `curl -fsSL https://opencode.ai/v2/install \| bash` | – |
 
 3. Open a terminal in the extension folder you loaded into Chrome and run once:
 
@@ -100,7 +99,7 @@ Use accounts already signed in on your computer (**Claude Code**, **Codex**, **O
 If you move the extension folder, run step 3 again.
 
 > [!NOTE]
-> **Local accounts** has currently been tested only on **macOS**; **Windows** and **Linux** have not been tested directly yet.
+> **Local accounts** currently supports **macOS** (tested directly) and **Windows** (verified in automated CI, not yet tested directly on a physical machine); **Linux** is not supported yet.
 
 ## Usage
 

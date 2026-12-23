@@ -145,7 +145,7 @@ async function render() {
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   const langs = currentLangs();
   for (const id of ['targetLang', 'replyLang']) $(id).value = langs[id];
-  const tool = settings.engine === 'cli' ? settings.cliProvider : settings.engine;
+  const tool = settings.engine === 'cli' ? endpoint.cli : settings.engine;
   for (const input of document.querySelectorAll('[name="tool"]')) {
     input.checked = input.value === tool;
     if (input.checked) {
@@ -190,7 +190,6 @@ async function render() {
   $('baseUrlRow').hidden = !endpoint.urlField;
   $('loadModels').hidden = !endpoint.protocol && !endpoint.cli;
   $('keyRow').hidden = !!endpoint.cli;
-  $('cliHint').hidden = endpoint.cli !== 'opencode'; // người dùng phải biết trước khi gửi tin
   if (endpoint.urlField) {
     $('baseUrl').value = settings[endpoint.urlField];
     $('baseUrl').placeholder = endpoint.urlExample;
@@ -226,8 +225,16 @@ async function renderEffort(endpoint) {
   let levels = effortOptions(endpoint.id, model);
   if (endpoint.cli) {
     if (!effortCatalogs.has(endpoint.cli)) {
-      const lookup = chrome.runtime.sendMessage({ type: 'cli-efforts', config: { cliProvider: endpoint.cli } })
-        .then(response => response?.ok ? response.efforts : null).catch(() => null);
+      const lookup = askBackground({ type: 'cli-efforts', config: { cliProvider: endpoint.cli } })
+        .then(response => {
+          if (response?.ok && response.efforts) return response.efforts;
+          if (effortCatalogs.get(endpoint.cli) === lookup) effortCatalogs.delete(endpoint.cli);
+          return null;
+        })
+        .catch(() => {
+          if (effortCatalogs.get(endpoint.cli) === lookup) effortCatalogs.delete(endpoint.cli);
+          return null;
+        });
       effortCatalogs.set(endpoint.cli, lookup);
     }
     const catalog = await effortCatalogs.get(endpoint.cli);
@@ -294,7 +301,8 @@ $('copyInstall').addEventListener('click', async () => {
 });
 
 function renderFailoverStatus() {
-  const relevant = settings.cliFailover && settings.cliProvider === failoverStatus?.primary && failoverStatus.expiresAt > Date.now();
+  const primary = currentEndpoint()?.cli;
+  const relevant = settings.cliFailover && primary && primary === failoverStatus?.primary && failoverStatus.expiresAt > Date.now();
   if (!relevant) return setPlainText($('failoverStatus'), '');
   const provider = ENDPOINTS[`cli-${failoverStatus.fallback}`]?.name;
   setUi($('failoverStatus'), { text: provider ? ['failoverSwitched', { provider }] : ['errCliFallbackExhausted'] });

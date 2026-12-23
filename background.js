@@ -334,9 +334,8 @@ const CLI_ERRORS = {
   tool: 'errCliTool', busy: 'errCliBusy', 'too-long': 'errCliTooLong', 'bad-model': 'errCliModel', empty: 'errEmpty',
 };
 const CLI_COMMANDS = {
-  claude: { install: 'curl -fsSL https://claude.ai/install.sh | bash', login: 'claude auth login' },
+  claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login' },
   codex: { install: 'npm install -g @openai/codex', login: 'codex login' },
-  opencode: { install: 'curl -fsSL https://opencode.ai/v2/install | bash', login: 'opencode' },
 };
 
 async function callCli(settings, op, prompt) {
@@ -348,6 +347,7 @@ async function callCli(settings, op, prompt) {
       cliPort ??= openCliPort();
       cliPort.postMessage(request);
     } catch {
+      cliPort = null;
       cliCalls.delete(request.id);
       resolve({ ok: false, code: 'host-stopped' });
     }
@@ -380,8 +380,10 @@ async function sendViaCliResult(cfg, prompt) {
   const primaryEndpoint = ENDPOINTS[primaryId];
   const primary = primaryEndpoint.cli;
   const modelOf = (config, ep) => (config[ep.modelField] || ep.defaultModel || '').trim();
+  const clearFailoverStatus = () => chrome.storage.session?.remove?.('cliFailoverStatus')?.catch?.(() => {});
   if (!cfg.cliFailover) {
     const text = (await callCli(cfg, 'run', prompt)).text;
+    await clearFailoverStatus();
     return { text, provider: primaryEndpoint.name, model: modelOf(cfg, primaryEndpoint), fallbackFrom: null };
   }
 
@@ -393,6 +395,7 @@ async function sendViaCliResult(cfg, prompt) {
   if (!quotaPaused(primary)) {
     try {
       const text = (await callCli(cfg, 'run', prompt)).text;
+      await clearFailoverStatus();
       return { text, provider: primaryEndpoint.name, model: modelOf(cfg, primaryEndpoint), fallbackFrom: null };
     } catch (err) {
       if (err.cliCode !== 'limit') throw err;
@@ -403,15 +406,15 @@ async function sendViaCliResult(cfg, prompt) {
   for (const cli of CLI_PROVIDERS) {
     if (cli === primary || quotaPaused(cli)) continue;
     const current = await loadSettings();
-    if (!current.cliFailover || current.engine !== 'cli' || current.cliProvider !== primary) break;
+    if (!current.cliFailover || current.engine !== 'cli' || getEndpointId(current) !== primaryId) break;
     if (!Array.isArray(current.cliFallbacks) || !current.cliFallbacks.includes(cli)) continue;
     const candidate = { ...current, cliProvider: cli };
     const candidateEndpoint = ENDPOINTS[`cli-${cli}`];
     try {
       await checkCliReady(candidate);
       if (quotaPaused(cli)) continue;
-      await report(cli);
       const text = (await callCli(candidate, 'run', prompt)).text;
+      await report(cli);
       return {
         text,
         provider: candidateEndpoint.name,
@@ -607,15 +610,19 @@ async function handleTranslate(text, target, context, mode) {
 const CHAT_MAX_CONTEXT_CHARS = 24000;
 const CHAT_HISTORY_LIMIT = 12;
 
+function sanitizeWebContext(value) {
+  return String(value || '').replace(/<(\/?\s*web_context\b)/gi, '&lt;$1');
+}
+
 function formatChatTurn(text, context) {
   const clean = String(text || '').trim();
   if (!context?.text) return clean;
   const kind = context.kind === 'page' ? 'page' : 'selection';
   const meta = [
-    context.title && `Title: ${String(context.title).slice(0, 200)}`,
-    context.url && `URL: ${String(context.url).slice(0, 500)}`,
+    context.title && `Title: ${sanitizeWebContext(String(context.title).slice(0, 200))}`,
+    context.url && `URL: ${sanitizeWebContext(String(context.url).slice(0, 500))}`,
   ].filter(Boolean).join('\n');
-  const excerpt = String(context.text).slice(0, CHAT_MAX_CONTEXT_CHARS);
+  const excerpt = sanitizeWebContext(String(context.text).slice(0, CHAT_MAX_CONTEXT_CHARS));
   return `${clean}\n\n<web_context type="${kind}">\n${meta ? `${meta}\n\n` : ''}${excerpt}\n</web_context>\n\n${PROPER_NOUN_RULE}`;
 }
 
@@ -628,7 +635,7 @@ function buildChatPrompt(message, history, context, lang) {
     PROPER_NOUN_RULE,
     'Be direct, accurate, and easy to scan.',
   ].join(' ');
-  const prior = (Array.isArray(history) ? history : [])
+  const rawPrior = (Array.isArray(history) ? history : [])
     .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string' && item.text.trim())
     .slice(-CHAT_HISTORY_LIMIT)
     .map(item => ({
@@ -637,6 +644,17 @@ function buildChatPrompt(message, history, context, lang) {
         ? formatChatTurn(item.text, item.context)
         : item.text.trim(),
     }));
+  // Anthropic và Gemini trả HTTP 400 nếu lịch sử mở đầu bằng assistant hoặc có hai lượt cùng role liên tiếp.
+  const prior = [];
+  for (const turn of rawPrior) {
+    if (turn.role === 'user') {
+      if (prior.length && prior.at(-1).role === 'user') prior[prior.length - 1] = turn;
+      else prior.push(turn);
+    } else if (prior.length && prior.at(-1).role === 'user') {
+      prior.push(turn);
+    }
+  }
+  if (prior.at(-1)?.role === 'user') prior.pop();
   const current = { role: 'user', content: formatChatTurn(message, context) };
   const messages = [...prior, current];
   const user = prior.length
@@ -678,7 +696,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   Promise.resolve().then(async () => {
     if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
-    if (msg.type === 'cli-efforts' && ['claude', 'codex'].includes(msg.config?.cliProvider)) {
+    if (msg.type === 'cli-efforts') {
+      if (!CLI_PROVIDERS.includes(msg.config?.cliProvider)) return { ok: true, efforts: {} };
       const result = await callCli({ engine: 'cli', cliProvider: msg.config.cliProvider }, 'models');
       return { ok: true, efforts: result.efforts };
     }

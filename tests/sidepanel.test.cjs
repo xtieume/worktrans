@@ -268,3 +268,87 @@ test('the chat header switches the theme in place, saves it, and stays on one ro
   assert.ok(await page.locator('#engineName').evaluate(el => el.scrollWidth <= el.clientWidth), 'the tool name must not be cut off');
   assert.ok((await page.locator('#chatView .sp-header').boundingBox()).height <= 48);
 });
+
+test('runTabExtractor handles host permission allow, deny, and second-execute failure cleanly', async t => {
+  // 1. Allow -> execute lần 2 thành công
+  const allowed = await openPanel(t);
+  await allowed.page.evaluate(() => {
+    let attempts = 0;
+    chrome.scripting.executeScript = async () => {
+      if (++attempts === 1) throw new Error('Cannot access contents of the page. Extension manifest must request permission');
+      return [{ result: { text: 'Allowed page text', title: 'Allowed', url: 'https://example.com/article' } }];
+    };
+    chrome.permissions.request = async () => true;
+  });
+  await allowed.page.locator('#attachPage').click();
+  await allowed.page.locator('#attachPage[aria-pressed="true"]').waitFor();
+  assert.match(await allowed.page.locator('#composerHint').innerText(), /Allowed/);
+
+  // 2. Deny -> báo errPermissionDenied
+  const denied = await openPanel(t);
+  await denied.page.evaluate(() => {
+    chrome.scripting.executeScript = async () => { throw new Error('Missing host permission for the tab'); };
+    chrome.permissions.request = async () => false;
+  });
+  await denied.page.locator('#attachPage').click();
+  await denied.page.locator('#noticeBanner').waitFor();
+  assert.match(await denied.page.locator('#noticeBannerText').innerText(), /example\.com/);
+
+  // 3. Allow nhưng lần execute thứ 2 lỗi (vd. tab chuyển trang hạn chế) -> báo chatRestrictedPage gọn, không lộ lỗi thô
+  const secondFail = await openPanel(t);
+  await secondFail.page.evaluate(() => {
+    let attempts = 0;
+    chrome.scripting.executeScript = async () => {
+      if (++attempts === 1) throw new Error('Missing host permission for the tab');
+      throw new Error('RAW_CHROME_INTERNAL_FRAME_GONE');
+    };
+    chrome.permissions.request = async () => true;
+  });
+  await secondFail.page.locator('#attachPage').click();
+  await secondFail.page.locator('#noticeBanner').waitFor();
+  const notice = await secondFail.page.locator('#noticeBannerText').innerText();
+  assert.match(notice, /Không đọc được trang này/);
+  assert.doesNotMatch(notice, /RAW_CHROME_INTERNAL/);
+});
+
+test('attachFromActiveTab ignores stale async attach results when superseded or chat is busy', async t => {
+  const { page } = await openPanel(t);
+  // Trường hợp 1: attachSelection chậm bị attachPage mới hơn ghi đè, sau đó attachSelection hoàn tất không được đè ngược
+  await page.evaluate(() => {
+    window.resolvers = {};
+    chrome.scripting.executeScript = ({ func }) => new Promise(resolve => {
+      window.resolvers[func.name] = resolve;
+    });
+  });
+  await page.locator('#attachSelection').click();
+  await page.locator('#attachPage').click();
+  await page.evaluate(() => {
+    window.resolvers.readPageContent([{ result: { text: 'Fresh page body', title: 'Fresh Page', url: 'https://example.com/p' } }]);
+  });
+  await page.locator('#attachPage[aria-pressed="true"]').waitFor();
+  await page.evaluate(() => {
+    window.resolvers.readPageSelection([{ result: { text: 'Stale selection', title: 'Old', url: 'https://example.com/s' } }]);
+  });
+  await page.waitForTimeout(50);
+  assert.equal(await page.locator('#attachPage').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#attachSelection').getAttribute('aria-pressed'), 'false');
+  assert.match(await page.locator('#composerHint').innerText(), /Fresh Page/);
+
+  // Trường hợp 2: attach chậm đang bay khi người dùng gửi tin (busy = true) không được bật lại chip sau đó
+  await page.locator('#attachPage').click(); // gỡ chip
+  await page.evaluate(() => {
+    window.holdChat = null;
+    window.sp.response = () => new Promise(resolve => { window.holdChat = resolve; });
+  });
+  await page.locator('#attachSelection').click();
+  await page.fill('#chatInput', 'Send now');
+  await page.locator('#sendBtn').click();
+  await page.evaluate(() => {
+    window.resolvers.readPageSelection([{ result: { text: 'Late selection', title: 'Late', url: 'https://example.com/l' } }]);
+  });
+  await page.waitForTimeout(50);
+  assert.equal(await page.locator('#attachSelection').getAttribute('aria-pressed'), 'false');
+  await page.evaluate(() => window.holdChat({ ok: true, reply: 'Done', provider: 'Claude Code', model: 'haiku', fallbackFrom: null }));
+  await page.getByText('Done').waitFor();
+  assert.equal(await page.locator('#attachSelection').getAttribute('aria-pressed'), 'false');
+});

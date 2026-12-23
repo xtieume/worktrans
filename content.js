@@ -47,6 +47,7 @@
         if (!contextInvalidated && (!chrome.runtime || /extension context invalidated/i.test(error?.message || ''))) {
           contextInvalidated = true;
           pageObserver?.disconnect();
+          composerResizeObserver?.disconnect();
           settingsVersion++;
           clearSuggestions();
           clearTimeout(composeTimer);
@@ -1064,6 +1065,7 @@
   // Nút "Dịch nhanh": popover nhỏ để gõ dịch tự do, không đụng tới ô chat.
   // Dùng popover native: tự đóng khi bấm ra ngoài / Esc, bấm lại nút thì toggle.
   let freePopover = null;
+  let freeBtn = null;
 
   function getFreePopover() {
     if (freePopover) return freePopover;
@@ -1111,6 +1113,13 @@
       setUi(copyBtn, { text: ['copied'] });
       setTimeout(() => setUi(copyBtn, { text: ['copy'] }), 1200);
     });
+    // mở ngay phía trên nút, căn mép phải theo nút
+    freePopover.addEventListener('beforetoggle', e => {
+      if (e.newState !== 'open' || !freeBtn?.isConnected) return;
+      const r = freeBtn.getBoundingClientRect();
+      freePopover.style.bottom = `${window.innerHeight - r.top + 8}px`;
+      freePopover.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    });
     freePopover.addEventListener('toggle', e => {
       if (e.newState === 'open') input.focus();
     });
@@ -1120,15 +1129,8 @@
 
   function createFreeTranslateButton() {
     const btn = buildComposerActionButton('cwt-send-translated cwt-free-btn', QUICK_ICON_SVG, 'quickTranslate', 'quickTranslateTitle');
-    const pop = getFreePopover();
-    btn.popoverTargetElement = pop;
-    // mở ngay phía trên nút, căn mép phải theo nút
-    pop.addEventListener('beforetoggle', e => {
-      if (e.newState !== 'open' || !btn.isConnected) return;
-      const r = btn.getBoundingClientRect();
-      pop.style.bottom = `${window.innerHeight - r.top + 8}px`;
-      pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
-    });
+    freeBtn = btn;
+    btn.popoverTargetElement = getFreePopover();
     return btn;
   }
 
@@ -1214,7 +1216,6 @@
       'claudeApiEffort',
       'cliClaudeModel',
       'cliCodexModel',
-      'cliOpencodeModel',
       'opencodeGoApiKey',
       'opencodeGoModel',
       'geminiApiKey',
