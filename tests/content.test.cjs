@@ -32,6 +32,7 @@ async function fixture(t, html, autoTranslate = false, extra = {}) {
     assert.deepEqual(errors, []);
   });
   page.setDefaultTimeout(3000);
+  page.setDefaultNavigationTimeout(30000); // lần mở đầu trên máy CI chậm vì Chrome vừa khởi động
   await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
   await page.evaluate(([autoTranslate, extra]) => {
     window.requests = [];

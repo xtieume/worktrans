@@ -19,6 +19,7 @@ async function open(t, { stored = {}, response = { ok: true, translated: 'Chào 
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   page.setDefaultTimeout(3000);
+  page.setDefaultNavigationTimeout(30000); // lần mở đầu trên máy CI chậm vì Chrome vừa khởi động
   await page.addInitScript(({ stored, response, granted, browserLang, failSave }) => {
     window.app = { stored, sent: [], requested: [], allowed: ['https://api.z.ai/*'] };
     window.chrome = {
