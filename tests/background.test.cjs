@@ -6,12 +6,13 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
-function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi', native) {
+function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi', native, nav) {
   let listener, onInstalled;
   const asked = [];
   const session = {};
   const context = vm.createContext({
     URL, AbortController, crypto: webcrypto, fetch: fetchImpl, setTimeout, clearTimeout,
+    ...(nav && { navigator: nav }),
     chrome: {
       i18n: { getUILanguage: () => browserLang },
       storage: {
@@ -1042,11 +1043,31 @@ test('Cursor CLI translates with auto default model and supports failover from C
   });
   assert.deepEqual(calls, [['claude', 'run', 'haiku'], ['cursor', 'status', undefined], ['cursor', 'run', 'auto']]);
 
-  const missingCursor = loadBackground({ engine: 'cli', cliProvider: 'cursor' }, undefined, true, 'vi', () => ({ ok: false, code: 'no-cli' }));
+  const missingCursor = loadBackground(
+    { engine: 'cli', cliProvider: 'cursor' },
+    undefined,
+    true,
+    'vi',
+    () => ({ ok: false, code: 'no-cli' }),
+    { userAgentData: { platform: 'macOS' }, platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+  );
   const err = await missingCursor.send({ type: 'cli-status', config: { engine: 'cli', cliProvider: 'cursor' } });
   assert.equal(err.ok, false);
   assert.equal(err.errorKey, 'errCliMissing');
   assert.equal(err.errorParams.install, 'curl https://cursor.com/install -fsS | bash');
+
+  const missingCursorWin = loadBackground(
+    { engine: 'cli', cliProvider: 'cursor' },
+    undefined,
+    true,
+    'vi',
+    () => ({ ok: false, code: 'no-cli' }),
+    { userAgentData: { platform: 'Windows' }, platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+  );
+  const winErr = await missingCursorWin.send({ type: 'cli-status', config: { engine: 'cli', cliProvider: 'cursor' } });
+  assert.equal(winErr.ok, false);
+  assert.equal(winErr.errorKey, 'errCliMissing');
+  assert.equal(winErr.errorParams.install, "irm 'https://cursor.com/install?win32=true' | iex");
 });
 
 test('all prompt paths enforce preserving proper names with parenthetical romaji for Latin targets and no literal or Sino-Vietnamese translation', async () => {

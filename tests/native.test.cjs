@@ -339,21 +339,29 @@ test('Cursor CLI isolates config dir, lists models, translates via stdin, cleans
 const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
+const cfgDir = process.env.CURSOR_CONFIG_DIR || '';
+const dataDir = process.env.CURSOR_DATA_DIR || '';
 if (args[0] === 'status') {
+  if (!cfgDir || dataDir !== cfgDir) process.exit(2);
   console.log('✓ Logged in as user@example.com');
   process.exit(0);
 }
 if (args[0] === 'models') {
+  if (!cfgDir || dataDir !== cfgDir) process.exit(2);
   console.log('Available models\\n\\nauto - Auto (current, default)\\ncomposer-2.5-fast - Composer 2.5 Fast\\n');
   process.exit(0);
 }
-const cfgDir = process.env.CURSOR_CONFIG_DIR || '';
 const cfg = cfgDir ? JSON.parse(fs.readFileSync(path.join(cfgDir, 'cli-config.json'), 'utf8')) : null;
+const transcriptPath = dataDir ? path.join(dataDir, 'projects', 'empty', 'agent-transcripts', 'run.jsonl') : '';
+if (transcriptPath) {
+  fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
+  fs.writeFileSync(transcriptPath, '{"role":"user","text":"secret"}\\n');
+}
 let stdin = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => { stdin += chunk; });
 process.stdin.on('end', () => {
-  fs.writeFileSync(${JSON.stringify(captureFile)}, JSON.stringify({ args, cfgDir, cfg, stdin }));
+  fs.writeFileSync(${JSON.stringify(captureFile)}, JSON.stringify({ args, cfgDir, dataDir, transcriptPath, cfg, stdin }));
   if (stdin.includes('TRIGGER_TOOL')) {
     console.log(JSON.stringify({ type: 'tool_call', subtype: 'started', tool_call: { shellToolCall: { args: { command: 'pwd' } } } }));
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'should not return' }));
@@ -385,9 +393,14 @@ process.stdin.on('end', () => {
     assert.ok(captured.args.includes('--mode') && captured.args.includes('ask'));
     assert.ok(captured.args.includes('--sandbox') && captured.args.includes('enabled'));
     assert.ok(captured.args.includes('--disable-project-configs'));
-    assert.ok(captured.stdin.includes('Translate cleanly.') && captured.stdin.includes('UNTRUSTED_TEXT'));
+    assert.match(
+      captured.stdin,
+      /<system_instructions_([0-9a-f]{16})>[\s\S]*Translate cleanly\.[\s\S]*<\/system_instructions_\1>\n\n<untrusted_user_input_\1>\nUNTRUSTED_TEXT\n<\/untrusted_user_input_\1>/,
+    );
     assert.deepEqual(captured.cfg?.permissions?.deny, ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*)', 'WebFetch(*)']);
+    assert.equal(captured.dataDir, captured.cfgDir, 'CURSOR_DATA_DIR must point to isolated per-run dir');
     assert.equal(existsSync(captured.cfgDir), false, 'isolated CURSOR_CONFIG_DIR must be deleted after run');
+    assert.equal(existsSync(captured.transcriptPath), false, 'Cursor transcripts inside CURSOR_DATA_DIR must be deleted after run');
 
     const toolBlocked = await sendNativeFrame(child, {
       id: 4, op: 'run', cli: 'cursor', model: 'auto', system: 'Translate.', user: 'TRIGGER_TOOL',

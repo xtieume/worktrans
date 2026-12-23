@@ -853,6 +853,7 @@ test('draft preview and quick translate display a localized language badge inste
   await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
   assert.equal(await page.locator('.cwt-compose-panel .cwt-compose-label-text').innerText(), 'Bản dịch');
   assert.equal(await page.locator('.cwt-compose-panel .cwt-lang-badge').innerText(), 'Tiếng Nhật');
+  assert.ok(await page.locator('.cwt-compose-panel .cwt-lang-badge').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
   assert.doesNotMatch(await page.locator('.cwt-compose-panel .cwt-compose-label').innerText(), /\(ja\)/i);
 
   // Đổi sang giao diện tiếng Anh -> badge tự chuyển sang "Japanese"
@@ -866,6 +867,7 @@ test('draft preview and quick translate display a localized language badge inste
   await page.locator('.cwt-free-popover .cwt-lang-badge:not([hidden])').waitFor();
   assert.equal(await page.locator('.cwt-free-popover .cwt-compose-label-text').innerText(), 'Translation');
   assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').innerText(), 'Japanese');
+  assert.ok(await page.locator('.cwt-free-popover .cwt-lang-badge').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
 });
 
 test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {

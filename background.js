@@ -366,8 +366,24 @@ const CLI_ERRORS = {
 const CLI_COMMANDS = {
   claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login' },
   codex: { install: 'npm install -g @openai/codex', login: 'codex login' },
-  cursor: { install: 'curl https://cursor.com/install -fsS | bash', login: 'agent login' },
+  cursor: {
+    install: 'curl https://cursor.com/install -fsS | bash',
+    installWindows: "irm 'https://cursor.com/install?win32=true' | iex",
+    login: 'agent login',
+  },
 };
+
+function isWindowsPlatform() {
+  const nav = globalThis.navigator;
+  const info = [nav?.userAgentData?.platform, nav?.platform, nav?.userAgent].filter(Boolean).join(' ');
+  return /\bWin(?:dows|32|64)\b/i.test(info);
+}
+
+function getCliCommands(cli) {
+  const cmd = CLI_COMMANDS[cli];
+  if (!cmd) return {};
+  return { install: isWindowsPlatform() && cmd.installWindows ? cmd.installWindows : cmd.install, login: cmd.login };
+}
 
 async function callCli(settings, op, prompt) {
   const { name: provider, cli, modelField, effortField, defaultModel } = ENDPOINTS[getEndpointId(settings)];
@@ -385,7 +401,7 @@ async function callCli(settings, op, prompt) {
   });
   if (reply.ok) return reply;
   if (reply.code === 'timeout') throw new UiError('errTimeout', { provider, seconds: 60 });
-  const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...CLI_COMMANDS[cli], detail: reply.detail || reply.code });
+  const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...getCliCommands(cli), detail: reply.detail || reply.code });
   // Tự gợi ý trả lời phải dừng khi gọi tiếp cũng vô ích.
   err.cliCode = reply.code;
   err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, tool: 403 }[reply.code];

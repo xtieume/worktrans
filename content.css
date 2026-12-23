@@ -99,9 +99,9 @@
   border-radius: 999px;
   background: rgba(31, 58, 95, 0.12);
   color: #1f3a5f;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.4;
   white-space: nowrap;
 }
 .cwt-lang-badge[hidden] { display: none; }
