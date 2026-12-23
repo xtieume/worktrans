@@ -518,7 +518,7 @@ test('recipient in the middle of a message keeps its badge and name through the 
 const composer = '<div id="_chatSendArea"><textarea id="_chatText"></textarea><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>';
 
 test('changing the interface language relabels everything on screen without any API request', async t => {
-  const page = await fixture(t, message(1, 'Hello') + message(2, 'World') + message(3, file(1)) + composer);
+  const page = await fixture(t, message(1, 'Hello') + message(2, 'World') + message(3, file(1)) + composer, false, { targetLang: 'vi', replyLang: 'ja' });
   await page.locator('[data-mid="1"] .cwt-translate-btn').first().click();
   await summarize(page, 1);
   await page.evaluate(() => {
@@ -722,4 +722,33 @@ test('the list stays at the bottom when suggestion rows are added', async t => {
   await page.evaluate(html => { room.insertAdjacentHTML('beforeend', html); room.scrollTop = room.scrollHeight; }, from(200, 99, '新しいメッセージ'));
   await page.locator('[data-mid="99"] .cwt-replies').waitFor();
   assert.equal(await gap(), 0);
+});
+
+test('languages nobody chose follow the interface language on an open page', async t => {
+  const page = await fixture(t, message(1, 'Hello') + composer, false, { zaiDefaultsVersion: 3, langDefaults: true });
+  await translateButton(page).click();
+  await page.evaluate(() => window.changeSettings({ uiLang: { newValue: 'ja' } }));
+  await page.fill('#_chatText', '下書き');
+  await page.waitForFunction(() => window.requests.length === 4);
+  // Tin đã dịch được dịch lại sang tiếng Nhật, nháp sang tiếng Việt, dịch ngược về tiếng Nhật.
+  assert.deepEqual((await requests(page)).map(m => m.target), ['vi', 'ja', 'vi', 'ja']);
+});
+
+test('an existing user keeps the old languages even before the settings are migrated', async t => {
+  const page = await fixture(t, message(1, 'Hello') + composer, false, { uiLang: 'ja', zaiDefaultsVersion: 3 });
+  await translateButton(page).click();
+  await page.evaluate(() => window.changeSettings({ langDefaults: { newValue: true }, targetLang: { newValue: 'vi' }, replyLang: { newValue: 'ja' } }));
+  assert.deepEqual((await requests(page)).map(m => m.target), ['vi']);
+});
+
+test('quick translation shows the language the background chose', async t => {
+  const page = await fixture(t, composer);
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => { window.requests.push(msg); cb({ ok: true, target: 'ja', translated: '明日送ります。' }); };
+  });
+  await page.locator('.cwt-free-btn').click();
+  await page.fill('.cwt-free-input', 'Mai tôi gửi');
+  await page.getByText('明日送ります。').waitFor();
+  assert.match(await page.locator('.cwt-free-label').innerText(), /ja/);
+  assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
 });

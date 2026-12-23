@@ -7,7 +7,6 @@ const LANGS = [
   ['fr', 'Français'],
   ['th', 'ไทย'],
 ];
-const SAMPLE = 'おはようございます。';
 
 const $ = id => document.getElementById(id);
 let settings = { ...DEFAULT_SETTINGS };
@@ -40,6 +39,8 @@ async function save(patch) {
   await render();
 }
 
+const currentLangs = () => resolveLangs(settings, chrome.i18n.getUILanguage());
+
 function currentEndpoint() {
   const id = getEndpointId(settings);
   return id && { id, ...ENDPOINTS[id] };
@@ -71,14 +72,16 @@ async function render() {
   const engine = receiverName(endpoint);
 
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
-  for (const id of ['targetLang', 'replyLang', 'engine', 'zaiProvider']) $(id).value = settings[id];
+  const langs = currentLangs();
+  for (const id of ['targetLang', 'replyLang']) $(id).value = langs[id];
+  for (const id of ['engine', 'zaiProvider']) $(id).value = settings[id];
   for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
   const missing = await missingSetup(settings);
   if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
   setUi($('suggestHint'), { text: [missing ? 'suggestNeedsAi' : 'suggestSent', { engine }] });
   const sent = settings.autoTranslate || (settings.suggestReplies && !missing)
-    ? settings.replyLang ? 'sentAutoDraft' : 'sentAuto'
-    : settings.replyLang ? 'sentDraft' : 'sentManual';
+    ? langs.replyLang ? 'sentAutoDraft' : 'sentAuto'
+    : langs.replyLang ? 'sentDraft' : 'sentManual';
   setUi($('sentTo'), { text: [sent, { engine }] });
 
   const usesAi = !!endpoint && engine !== 'Google Translate';
@@ -178,7 +181,7 @@ async function runApiAction(type) {
   try {
     const { keyField, modelField, urlField } = currentEndpoint();
     // Đọc thẳng từ ô nhập, phòng khi ô chưa kịp lưu.
-    const config = { ...settings, [keyField]: $('apiKey').value.trim(), [modelField]: $('model').value.trim() };
+    const config = { ...settings, ...currentLangs(), [keyField]: $('apiKey').value.trim(), [modelField]: $('model').value.trim() };
     if (urlField) config[urlField] = $('baseUrl').value.trim();
     const needsModel = type === 'api-test';
     const endpoint = getEndpoint(needsModel ? config : { ...config, [modelField]: config[modelField] || '-' });
@@ -197,7 +200,7 @@ async function runApiAction(type) {
     if (!res) throw new UiError('errNoResponse');
     if (!res.ok) throw res;
     if (needsModel) {
-      showApiStatus(['testOk', { model: endpoint.model, sample: SAMPLE, result: res.translated }], 'success');
+      showApiStatus(['testOk', { model: endpoint.model, sample: testSample(config.targetLang), result: res.translated }], 'success');
       return;
     }
     const placeholder = new Option('', '');
