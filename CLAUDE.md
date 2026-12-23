@@ -32,8 +32,11 @@ node --test tests/sidepanel.test.cjs
 node --test tests/native.test.cjs
 ```
 
+Run every Chrome test and screenshot script headless (`--headless=new`; in Playwright `headless: true`). Never open a browser window on the owner's desktop.
+
 ## Never
 
+- Open a visible Chrome window for tests or screenshots; always use `--headless=new`.
 - Push to `origin`, modify `main`/`origin/main`, or publish a release without explicit owner approval.
 - Drop either extension ID from the local native messaging allowlist (`iemgnccpgjdhpkbdjmkmbaalommbhokm`, `okdeeacflgbkklebnpnhgohkmdifhecf`).
 - Write hardcoded user-facing strings outside `UI_STRINGS` in `i18n.js`, or leave dev/test notes in UI copy or `README*.md`.

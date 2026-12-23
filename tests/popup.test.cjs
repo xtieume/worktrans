@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 
 const url = pathToFileURL(path.resolve(__dirname, '../popup.html')).href;
 let browser;
-before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
+before(async () => { browser = await chromium.launch({ channel: 'chrome', headless: true }); });
 after(() => browser?.close());
 
 const ZAI = { engine: 'zai', zaiApiKey: 'test-key', zaiModel: 'glm-4.5-flash', zaiDefaultsVersion: 3 };
@@ -265,8 +265,8 @@ test('every control has a name and nothing overflows in any language or theme', 
             if (!el.offsetParent) continue;
             const css = getComputedStyle(el);
             pen.font = css.font;
-            const arrow = el.tagName === 'SELECT' ? 16 : 0; // mũi tên của hệ thống
-            const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - arrow;
+            if (el.tagName === 'SELECT' && !(css.appearance === 'none' && css.backgroundImage.includes('svg') && css.backgroundPosition === 'calc(100% - 12px) 50%' && parseFloat(css.paddingRight) >= 32)) bad.push(`${el.id} chevron`);
+            const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
             const texts = el.id === 'uiLang' ? [el.selectedOptions[0].text] : el.tagName === 'SELECT' ? [...el.options].map(o => o.text) : [el.value];
             const width = Math.max(...texts.map(x => pen.measureText(x).width));
             if (width > room + 1) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);

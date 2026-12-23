@@ -23,5 +23,6 @@ Worktrans is a zero-build Chrome MV3 extension (`manifest.json`) supporting Chat
 
 - Plain JavaScript only; no bundler or runtime dependencies inside extension files.
 - Privacy first: Side Panel plain chat sends only user-typed text unless the user explicitly attaches `Selected text` or `Current page`. Side Panel history stays only in `chrome.storage.session`.
+- **Headless Chrome only:** Run every Chrome test and screenshot script headless (`--headless=new`; in Playwright `headless: true`). Never open a browser window on the owner's desktop.
 - Never commit secrets, personal tokens, or absolute machine paths into tracked product files.
 - Keep `main` and `origin/main` untouched during local development; work on feature/local branches and never push or publish unless explicitly requested by the owner.

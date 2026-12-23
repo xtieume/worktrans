@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 
 const url = pathToFileURL(path.resolve(__dirname, '../sidepanel.html')).href;
 let browser;
-before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
+before(async () => { browser = await chromium.launch({ channel: 'chrome', headless: true }); });
 after(() => browser?.close());
 
 async function openPanel(t, {
@@ -121,6 +121,7 @@ test('the engine button opens the tool screen, and Back returns one level at a t
   assert.equal(await page.locator('#settingsTitle').innerText(), 'Cài đặt');
   const frame = page.frames().find(item => item !== page.mainFrame());
   await frame.waitForFunction(() => typeof showView === 'function' && document.readyState === 'complete');
+  await frame.locator('#homeView').waitFor(); // khung chuyển màn không đồng bộ
   await frame.evaluate(() => showView('tools'));
   await page.locator('#settingsTitle', { hasText: 'Công cụ' }).waitFor();
   await page.locator('#closeSettingsBtn').click();

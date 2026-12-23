@@ -10,7 +10,7 @@ Do not report work as finished until every applicable gate below passes with evi
 ```
 - [ ] 1. Automated suite green: node --test tests/*.test.cjs (0 failures)
 - [ ] 2. Packaging check green: tests/release.test.cjs confirms only extension files + LICENSE ship in zip
-- [ ] 3. Real Chrome test (isolated profile loading unpacked extension):
+- [ ] 3. Real Chrome test (isolated profile loading unpacked extension, always `--headless=new`, never a visible window):
          - Toolbar popup captures (light, dark, tool groups expanded)
          - Side Panel flow (open from popup, language switcher sync, Settings drawer, attach/remove context chips, live AI reply + provider/failover label, New chat reset)
          - Chatwork flow (translate, summarize, suggest replies, narrow composer buttons without wrap/overlap, chrome://extensions Reload with 0 uncaught errors)

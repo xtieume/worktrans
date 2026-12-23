@@ -8,7 +8,7 @@ let browser, context;
 before(async () => {
   browser = process.env.CWT_CDP
     ? await chromium.connectOverCDP(process.env.CWT_CDP, { noDefaults: true })
-    : await chromium.launch({ channel: 'chrome' });
+    : await chromium.launch({ channel: 'chrome', headless: true });
   context = await browser.newContext({ offline: true });
 });
 after(async () => {
