@@ -321,7 +321,7 @@
     const pre = messageEl.querySelector(TEXT_SELECTOR);
     if (!pre && !messageEl.querySelector(IMAGE_SELECTOR)) return;
     messageEl.setAttribute(BTN_ATTR, '1');
-    // Bọc các nút để gợi ý trả lời nằm cùng hàng. Khi không có gợi ý, lớp bọc không ảnh hưởng bố cục.
+    // Bọc các nút để gợi ý trả lời nằm ngay dưới. Khi không có gợi ý, lớp bọc không ảnh hưởng bố cục.
     const actions = document.createElement('div');
     actions.className = 'cwt-actions';
     messageEl.appendChild(actions);
@@ -625,9 +625,14 @@
 
   // Các tin liền nhau của cùng một người chỉ có avatar ở tin đầu.
   function isFromOthers(messageEl) {
-    let el = messageEl;
-    while (el && !el.querySelector('._speaker [data-aid]')) el = el.previousElementSibling;
-    const author = el?.querySelector('._speaker [data-aid]').dataset.aid;
+    const getAuthor = el => el.querySelector('._speaker [data-aid]')?.dataset.aid;
+    let author = getAuthor(messageEl);
+    if (!author) {
+      const messages = [...document.querySelectorAll(MESSAGE_SELECTOR)];
+      let i = messages.indexOf(messageEl);
+      // Tin đã xóa không còn tên người gửi, nên không đoán xuyên qua nó.
+      while (--i >= 0 && !author && messages[i].dataset.deleted !== '1') author = getAuthor(messages[i]);
+    }
     return !!author && !!getOwnId() && author !== ownId;
   }
 
