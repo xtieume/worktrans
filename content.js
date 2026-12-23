@@ -31,10 +31,38 @@
     });
   }
 
-  function sendTranslateRequest(text, target, context) {
+  let contextInvalidated = false;
+  let pageObserver;
+
+  function sendRequest(message) {
+    if (contextInvalidated) return Promise.resolve(undefined);
     return new Promise(resolve => {
-      chrome.runtime.sendMessage({ type: 'translate', text, target, context }, resolve);
+      function fail(error) {
+        if (!contextInvalidated && (!chrome.runtime || /extension context invalidated/i.test(error?.message || ''))) {
+          contextInvalidated = true;
+          pageObserver?.disconnect();
+          settingsVersion++;
+          clearSuggestions();
+          clearTimeout(composeTimer);
+          lastComposed = null;
+          hideCompose();
+        }
+        resolve(undefined);
+      }
+      try {
+        chrome.runtime.sendMessage(message, response => {
+          const error = chrome.runtime?.lastError;
+          if (error || !chrome.runtime) fail(error);
+          else resolve(response);
+        });
+      } catch (error) {
+        fail(error);
+      }
     });
+  }
+
+  function sendTranslateRequest(text, target, context) {
+    return sendRequest({ type: 'translate', text, target, context });
   }
 
   // Auto-translate quét cả phòng cùng lúc dễ bắn hàng chục request song song
@@ -531,9 +559,7 @@
           summary = cached.summary;
         } else {
           setBtnLoading(btn, true);
-          const res = await new Promise(resolve =>
-            chrome.runtime.sendMessage({ type: 'summarize', text, target }, resolve)
-          ).finally(() => setBtnLoading(btn, false));
+          const res = await sendRequest({ type: 'summarize', text, target }).finally(() => setBtnLoading(btn, false));
           if (version !== settingsVersion || readMessage(messageEl, false).text !== text) return;
           if (res?.ok) {
             summary = restoreLineBreaks(res.translated, text, true);
@@ -608,6 +634,7 @@
   const SYSTEM_NOTICE_SELECTOR = '[data-cwtag^="[dtext:"]';
   let canSuggest = false; // công tắc bật và engine đang chọn dùng được
   let suggestVersion = 0;
+  let suggestRetryTimer;
   let suggestPause = null; // { until, error }
   const suggestCache = new Map(); // nội dung tin -> { suggestions } hoặc { error, until }
   const suggestVisible = new Map(); // khung đang hiện trên màn hình -> hẹn giờ
@@ -695,8 +722,7 @@
 
   async function fetchSuggestions({ key, text, context }, version) {
     suggestRunning.add(key);
-    const res = await new Promise(resolve =>
-      chrome.runtime.sendMessage({ type: 'suggest', text, context: context || undefined }, resolve));
+    const res = await sendRequest({ type: 'suggest', text, context: context || undefined });
     if (version !== suggestVersion) return;
     suggestRunning.delete(key);
     const until = Date.now() + SUGGEST_PAUSE_MINUTES * 60000;
@@ -706,7 +732,7 @@
     } else if (res?.stop) {
       if (!(suggestPause?.until > Date.now())) {
         suggestPause = { until, error: ['suggestPaused', { minutes: SUGGEST_PAUSE_MINUTES, error: uiErrorParam(res) }] };
-        setTimeout(retryVisible, until - Date.now(), version);
+        suggestRetryTimer = setTimeout(retryVisible, until - Date.now(), version);
       }
       suggestQueue = [];
     } else {
@@ -799,8 +825,9 @@
   }
 
   // Gọi lúc mở trang và mỗi khi cấu hình đổi: bỏ hết việc đang chờ rồi dựng lại nếu công tắc bật.
-  async function resetSuggestions() {
-    const version = ++suggestVersion;
+  function clearSuggestions() {
+    suggestVersion++;
+    clearTimeout(suggestRetryTimer);
     canSuggest = false;
     suggestObserver.disconnect();
     suggestVisible.forEach(clearTimeout);
@@ -810,8 +837,13 @@
     suggestQueue = [];
     suggestPause = null;
     document.querySelectorAll('.cwt-replies').forEach(row => row.remove());
-    if (!settings.suggestReplies) return;
-    const res = await new Promise(resolve => chrome.runtime.sendMessage({ type: 'can-suggest' }, resolve));
+  }
+
+  async function resetSuggestions() {
+    clearSuggestions();
+    if (contextInvalidated || !settings.suggestReplies) return;
+    const version = suggestVersion;
+    const res = await sendRequest({ type: 'can-suggest' });
     if (version !== suggestVersion || !res?.ok) return;
     canSuggest = true;
     keepAtBottom(() => document.querySelectorAll(MESSAGE_SELECTOR).forEach(addSuggestRow));
@@ -938,6 +970,7 @@
   }
 
   function onComposerInput(textarea) {
+    if (contextInvalidated) return;
     clearTimeout(composeTimer);
     const lang = settings.replyLang;
     const { text, tags, context } = parseComposer(textarea.value);
@@ -1017,7 +1050,7 @@
       timer = setTimeout(async () => {
         setUi(label, { text: ['translating'] });
         // Chiều dịch do background chọn, vì có khi phải hỏi công cụ dịch.
-        const res = await new Promise(resolve => chrome.runtime.sendMessage({ type: 'quick-translate', text }, resolve));
+        const res = await sendRequest({ type: 'quick-translate', text });
         if (mySeq !== seq) return;
         setUi(label, { text: res?.ok ? ['translationIn', { lang: res.target }] : ['translateFailed'] });
         showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
@@ -1054,6 +1087,7 @@
   }
 
   function sendTranslated() {
+    if (contextInvalidated) return;
     const ta = document.getElementById(COMPOSER_ID);
     // chỉ gửi khi bản dịch khớp đúng nội dung hiện tại, tránh gửi bản dịch cũ lúc vừa gõ thêm
     if (!ta || !lastComposed || lastComposed.source !== ta.value) {
@@ -1065,7 +1099,7 @@
     // đợi React bật lại nút Gửi theo value mới rồi mới bấm
     setTimeout(() => {
       const sendBtn = document.querySelector(SEND_BTN_SELECTOR);
-      if (sendBtn && !sendBtn.disabled) sendBtn.click();
+      if (!contextInvalidated && sendBtn && !sendBtn.disabled) sendBtn.click();
       hideCompose();
     }, 100);
   }
@@ -1157,7 +1191,7 @@
     scan(document);
     ensureSendTranslatedButton();
     resetSuggestions();
-    const observer = new MutationObserver(mutations => {
+    pageObserver = new MutationObserver(mutations => {
       ensureSendTranslatedButton();
       if (canSuggest) keepAtBottom(() => handleMutations(mutations));
       else handleMutations(mutations);
@@ -1181,6 +1215,6 @@
       }
       edited.forEach(messageEl => messageEl && recheckSuggestions(messageEl));
     }
-    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+    pageObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
   });
 })();

@@ -752,3 +752,25 @@ test('quick translation shows the language the background chose', async t => {
   assert.match(await page.locator('.cwt-free-label').innerText(), /ja/);
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
 });
+
+test('an invalidated runtime clears stale replies and prevents further sends', async t => {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。')), false, ON);
+  await page.locator('.cwt-reply').first().waitFor();
+  await page.evaluate(html => {
+    const send = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (message, callback) => {
+      if (message.type === 'suggest') {
+        window.invalidatedSends = (window.invalidatedSends || 0) + 1;
+        throw new Error('Extension context invalidated.');
+      }
+      send(message, callback);
+    };
+    document.getElementById('room').insertAdjacentHTML('beforeend', html);
+  }, from(200, 2, '次の配送を確認してください。'));
+  await page.locator('.cwt-replies').first().waitFor({ state: 'detached' });
+  await page.locator('#_chatText').fill('Separate draft');
+  await page.locator('[data-mid="1"] .cwt-summary-btn').click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => window.invalidatedSends), 1);
+  assert.deepEqual((await requests(page)).map(({ type }) => type), ['can-suggest', 'suggest']);
+});
