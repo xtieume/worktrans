@@ -391,7 +391,7 @@ test('names with さん keep "-san" only for Vietnamese, in translations and sum
   const { context } = loadBackground();
   for (const summarize of [false, true]) {
     const user = (text, target) => context.buildPrompt(text, target, null, summarize).user;
-    assert.match(user('岡田さん、確認お願いします。', 'vi'), /Okada-san\), never anh or chị\.$/);
+    assert.match(user('岡田さん、確認お願いします。', 'vi'), /岡田 \(Okada\)-san\), never anh or chị\.$/);
     assert.doesNotMatch(user('岡田さん、確認お願いします。', 'en'), /-san/);
     assert.doesNotMatch(user('中村様、確認お願いします。', 'vi'), /-san/);
   }
@@ -1019,7 +1019,7 @@ test('chat over CLI supports quota failover and reports the actual provider, mod
   assert.equal(app.session.cliFailoverStatus.fallback, 'claude');
 });
 
-test('all prompt paths enforce preserving proper names without literal or Sino-Vietnamese translation', async () => {
+test('all prompt paths enforce preserving proper names with parenthetical romaji for Latin targets and no literal or Sino-Vietnamese translation', async () => {
   const captured = [];
   const app = loadBackground({
     engine: 'openai',
@@ -1036,28 +1036,66 @@ test('all prompt paths enforce preserving proper names without literal or Sino-V
       return success({ choices: [{ message: { content: '[{"reply":"確認しました。","meaning":"Tôi đã xác nhận."}]' } }] });
     }
     if (/Summarize/.test(system)) {
-      return success({ choices: [{ message: { content: '- Yoneda-san và Jin-san xác nhận tiến độ.' } }] });
+      return success({ choices: [{ message: { content: '- 宇城 香 (Ushiro Kaori)-san và 神 (Jin)-san xác nhận tiến độ.' } }] });
     }
-    return success({ choices: [{ message: { content: 'Jin-san và Yoneda-san đã phản hồi.' } }] });
+    return success({ choices: [{ message: { content: '宇城 香 (Ushiro Kaori)-san và 神 (Jin)-san đã phản hồi.' } }] });
   });
 
-  await app.send({ type: 'translate', text: '神さんと米田さんが確認しました。', target: 'vi' });
-  await app.send({ type: 'summarize', text: '神さんと米田さんが確認しました。', target: 'vi' });
+  await app.send({ type: 'translate', text: '宇城 香さんと神さんが確認しました。', target: 'vi' });
+  await app.send({ type: 'summarize', text: '宇城 香さんと神さんが確認しました。', target: 'vi' });
   await app.send({ type: 'suggest', text: '神さんから連絡がありました。', context: '' });
   await app.send({
     type: 'chat',
-    message: 'Tóm tắt đoạn này',
+    message: 'Tóm tắt trang này',
     history: [],
-    context: { kind: 'page', text: '神さんと米田さんの打ち合わせメモ', title: 'Meeting', url: 'https://example.com' },
+    context: { kind: 'page', text: '宇城 香さんと神さんの打ち合わせメモ', title: 'Meeting', url: 'https://example.com' },
+  });
+  await app.send({
+    type: 'chat',
+    message: 'Giải thích đoạn văn bản đã chọn này.',
+    history: [],
+    context: { kind: 'selection', text: '宇城 香さんが確認済み', title: 'Doc', url: 'https://example.com' },
   });
 
-  assert.equal(captured.length, 4);
+  assert.equal(captured.length, 5);
   for (const [idx, messages] of captured.entries()) {
     const sys = messages[0].content;
     assert.match(sys, /Preserve personal names, company names, team names/i, `prompt ${idx} preserves proper nouns`);
     assert.match(sys, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i, `prompt ${idx} forbids Sino-Vietnamese name translation`);
+    assert.match(sys, /宇城 香 \(Ushiro Kaori\)/, `prompt ${idx} shows original name + romaji example`);
+    assert.match(sys, /Omit parentheses only if that name already has Latin script/i, `prompt ${idx} avoids duplicating existing Latin script`);
+    assert.match(sys, /If context gives a Latin reading/i, `prompt ${idx} reuses context reading`);
   }
-  assert.match(captured[3].at(-1).content, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i);
+  // Suggest with Japanese reply + Vietnamese meaning must keep romaji out of the Japanese reply.
+  assert.match(captured[2][0].content, /In "meaning" \(Vietnamese\).*In "reply" \(Japanese\), keep names as written without adding romaji/i);
+  assert.match(captured[2].at(-1).content, /岡田 \(Okada\)-san/);
+  // Side Panel page summary & selection explanation both reinforce the rule after </web_context>.
+  for (const idx of [3, 4]) {
+    const userMsg = captured[idx].at(-1).content;
+    assert.match(userMsg, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i);
+    assert.match(userMsg, /宇城 香 \(Ushiro Kaori\)/);
+    assert.match(userMsg, /When replying in Japanese, keep names as written without adding unnecessary romaji/i);
+  }
+});
+
+test('Japanese and non-Latin targets do not force parenthetical romaji while Latin targets do', () => {
+  const { context } = loadBackground();
+  for (const target of ['vi', 'en', 'fr']) {
+    for (const summarize of [false, true]) {
+      const { system } = context.buildPrompt('宇城 香さんと神さんが確認しました。', target, '', summarize);
+      assert.match(system, /宇城 香 \(Ushiro Kaori\)/, `${target} summarize=${summarize} adds romaji guidance`);
+      assert.match(system, /Sino-Vietnamese/, `${target} summarize=${summarize} forbids Sino-Vietnamese`);
+    }
+  }
+  for (const target of ['ja', 'zh-CN', 'ko', 'th']) {
+    for (const summarize of [false, true]) {
+      const { system } = context.buildPrompt('宇城 香さんと神さんが確認しました。', target, '', summarize);
+      assert.match(system, /Preserve personal names, company names, team names/i, `${target} preserves proper nouns`);
+      assert.doesNotMatch(system, /romaji|Ushiro Kaori|Latin reading/i, `${target} summarize=${summarize} does not force romaji`);
+    }
+  }
+  const jaOnlySuggest = context.buildSuggestPrompt('確認しました。', '', 'ja', 'ja');
+  assert.doesNotMatch(jaOnlySuggest.system, /romaji|Ushiro Kaori|Latin reading/i);
 });
 
 test('test translation works for Google Translate, Gemini and OpenAI too', async () => {
