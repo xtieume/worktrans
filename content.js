@@ -439,7 +439,7 @@
           }
           continue;
         }
-        if (saveLink && !quoted && child.matches('a[href]') && ['https:', 'http:'].includes(child.protocol)) {
+        if (saveLink && !quoted && child.matches('a[href]') && ['https:', 'http:', 'mailto:'].includes(child.protocol)) {
           if (!child.querySelector(FILE_SELECTOR)) {
             text += saveLink({ href: child.getAttribute('href'), label: child.textContent || child.href });
           }

@@ -371,6 +371,16 @@ test('Japanese inspection terminology stays neutral for Vietnamese and does not 
   assert.doesNotMatch(context.buildPrompt('おはよう', 'vi').system, /kiểm tra/);
 });
 
+test('names with さん keep "-san" only for Vietnamese, in translations and summaries', () => {
+  const { context } = loadBackground();
+  for (const summarize of [false, true]) {
+    const user = (text, target) => context.buildPrompt(text, target, null, summarize).user;
+    assert.match(user('岡田さん、確認お願いします。', 'vi'), /Okada-san\), never anh or chị\.$/);
+    assert.doesNotMatch(user('岡田さん、確認お願いします。', 'en'), /-san/);
+    assert.doesNotMatch(user('中村様、確認お願いします。', 'vi'), /-san/);
+  }
+});
+
 test('link marker rule is sent only when the message contains markers', () => {
   const { context } = loadBackground();
   assert.doesNotMatch(context.buildPrompt('資料 https://example.test/a', 'vi', null, true).system, /CWT_/);

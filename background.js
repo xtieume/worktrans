@@ -45,7 +45,9 @@ function buildPrompt(text, target, context, summarize = false) {
     // Không để model biến nội dung được trích dẫn thành kết luận của người trả lời.
     // Nhắc lại ngôn ngữ đích sau dữ liệu: có context tiếng Nhật thì model nhỏ hay trả lại nguyên tiếng Nhật.
     user: JSON.stringify({ message: text, context: summarize ? undefined : context || undefined }) +
-      `\n\n${summarize ? 'Summarize' : 'Translate'} "message" above in ${targetName}. Write the whole answer in ${targetName}.`,
+      `\n\n${summarize ? 'Summarize' : 'Translate'} "message" above in ${targetName}. Write the whole answer in ${targetName}.` +
+      // Tiếng Việt buộc chọn anh/chị nên model đoán bừa giới tính. Đặt sau tin vì để trong system thì model nhỏ hay bỏ qua.
+      (target === 'vi' && text.includes('さん') ? ' Write さん after a personal name as "-san" (岡田さん → Okada-san), never anh or chị.' : ''),
   };
 }
 

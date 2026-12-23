@@ -267,6 +267,16 @@ test('reordered and duplicated markers keep each original link clickable exactly
   assert.equal(await page.evaluate(() => window.clickedURL), longURL);
 });
 
+test('email links stay clickable and the address never reaches the engine', async t => {
+  const href = 'mailto:support@example.test?subject=Q%26A';
+  const page = await fixture(t, message(1, `参照 <a href="${href}">support@example.test</a> <a href="javascript:void(0)">x</a>`));
+  await mockTranslation(page, 'Gửi tới ⟦CWT_1⟧ <a href="mailto:evil@example.test">y</a>');
+  await translateButton(page).click();
+  assert.doesNotMatch((await requests(page))[0].text, /@|mailto/);
+  assert.deepEqual(await links(page), [[href, 'support@example.test']]);
+  assert.match(await page.locator('.cwt-translated-text').textContent(), /<a href="mailto:evil@example\.test">y<\/a>/);
+});
+
 const replyHeader = '<div data-cwtag="[rp aid=1 to=7-91]"><div class="_replyMessage chatTimeLineReply" data-mid="91"><p>Replied</p></div></div>';
 const discussion = replyHeader + '<span>Sampleさん\n確認しました。<br>次の点です。</span>' +
   quote('■1. 昔の予定' + quote('Older history')) + '<span>日付は変わりますか？</span>' +
