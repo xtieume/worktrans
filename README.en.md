@@ -15,6 +15,8 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 <img src="docs/demo-en.png" width="640" alt="Worktrans translating and summarizing messages in Chatwork">
 
+<img src="docs/walkthrough-en.gif" width="800" alt="Translating and summarizing a message, asking AI in the Side Panel, then switching to the dark theme">
+
 </div>
 
 > [!IMPORTANT]
@@ -43,9 +45,13 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 ## Configuration
 
-Click the Worktrans icon in the Chrome toolbar (or the gear **Settings** button inside the Side Panel). Changes save immediately.
+Click the Worktrans icon in the Chrome toolbar (or the **Settings** button inside the Side Panel). Changes save immediately.
 
-<img src="docs/popup-en.png" width="390" alt="Worktrans settings popup">
+<p align="center">
+  <img src="docs/popup-en.png" width="32%" alt="Popup in the light theme">
+  <img src="docs/popup-dark-en.png" width="32%" alt="Popup in the dark theme">
+  <img src="docs/tools-en.png" width="32%" alt="Engine page with local accounts and APIs">
+</p>
 
 Until you choose manually, the two languages follow the interface language: English translates into English and drafts into Japanese; Vietnamese into Vietnamese and Japanese; Japanese into Japanese and Vietnamese.
 
@@ -89,6 +95,11 @@ node native/install.mjs
 | **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
 | **Quick translate** | Opens a separate free-translation box. |
 | **Open chat** | Opens the Chrome Side Panel to ask questions, summarize the current page, or explain highlighted text. |
+
+<p align="center">
+  <img src="docs/sidepanel-en.png" width="40%" alt="Side Panel summarizing a page and answering a question">
+  <img src="docs/sidepanel-dark-en.png" width="40%" alt="Side Panel in the dark theme with the language menu open">
+</p>
 
 - In the popup, clear **Summaries** to hide the **Summarize** button, or clear **Use conversation context** to stop sending related messages with translations and suggestions.
 - Quoted text inside Chatwork messages is not translated or summarized.

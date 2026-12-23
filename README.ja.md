@@ -15,6 +15,8 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 <img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する Worktrans">
 
+<img src="docs/walkthrough-ja.gif" width="800" alt="メッセージを翻訳・要約し、サイドパネルで AI に質問して、ダークテーマに切り替える様子">
+
 </div>
 
 > [!IMPORTANT]
@@ -43,9 +45,13 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 ## 設定
 
-Chrome ツールバーの Worktrans アイコン（またはサイドパネル内の歯車**設定**ボタン）を開きます。変更は即時保存されます。
+Chrome ツールバーの Worktrans アイコン（またはサイドパネル内の**設定**ボタン）を開きます。変更は即時保存されます。
 
-<img src="docs/popup-ja.png" width="390" alt="Worktrans 設定ポップアップ">
+<p align="center">
+  <img src="docs/popup-ja.png" width="32%" alt="ライトテーマのポップアップ">
+  <img src="docs/popup-dark-ja.png" width="32%" alt="ダークテーマのポップアップ">
+  <img src="docs/tools-ja.png" width="32%" alt="ローカルアカウントと API を選べるエンジン画面">
+</p>
 
 手動で選ぶまでは表示言語に合わせて翻訳先が決まります（日本語は日→越、英語は英→日、ベトナム語は越→日）。
 
@@ -89,6 +95,11 @@ node native/install.mjs
 | **訳文を送信** | 下書きを訳文に置き換えて**すぐに送信**します。 |
 | **クイック翻訳** | 翻訳専用の入力パネルを開きます。 |
 | **チャット** | Chrome サイドパネルを開き、質問・ページ要約・選択箇所の解説を行えます。 |
+
+<p align="center">
+  <img src="docs/sidepanel-ja.png" width="40%" alt="ページを要約して質問に答えるサイドパネル">
+  <img src="docs/sidepanel-dark-ja.png" width="40%" alt="言語メニューを開いたダークテーマのサイドパネル">
+</p>
 
 - ポップアップで**要約を使う**を外すと**要約**ボタンを隠し、**会話の文脈を利用**を外すと翻訳や返信候補に関連メッセージを添付しません。
 - Chatwork メッセージ内の引用部分は翻訳・要約されません。

@@ -15,6 +15,8 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 <img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
 
+<img src="docs/walkthrough-vi.gif" width="800" alt="Dịch và tóm tắt tin nhắn, mở Side Panel để hỏi AI rồi đổi giao diện sáng tối">
+
 </div>
 
 > [!IMPORTANT]
@@ -43,9 +45,13 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 ## Cấu hình
 
-Bấm biểu tượng Worktrans trên thanh công cụ Chrome (hoặc nút bánh răng **Cài đặt** ngay trong Side Panel). Mọi thay đổi được lưu ngay.
+Bấm biểu tượng Worktrans trên thanh công cụ Chrome (hoặc nút **Cài đặt** ngay trong Side Panel). Mọi thay đổi được lưu ngay.
 
-<img src="docs/popup-vi.png" width="390" alt="Popup cài đặt Worktrans">
+<p align="center">
+  <img src="docs/popup-vi.png" width="32%" alt="Popup nền sáng">
+  <img src="docs/popup-dark-vi.png" width="32%" alt="Popup nền tối">
+  <img src="docs/tools-vi.png" width="32%" alt="Trang Công cụ với tài khoản trên máy và các API">
+</p>
 
 Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao diện: Tiếng Việt dịch sang Việt và nháp sang Nhật; English dịch sang Anh và nháp sang Nhật; 日本語 dịch sang Nhật và nháp sang Việt.
 
@@ -89,6 +95,11 @@ node native/install.mjs
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
 | **Dịch nhanh** | Mở khung dịch tự do. |
 | **Mở chat** | Mở Chrome Side Panel để hỏi đáp, tóm tắt trang hoặc giải thích đoạn đang bôi đen. |
+
+<p align="center">
+  <img src="docs/sidepanel-vi.png" width="40%" alt="Side Panel tóm tắt trang và trả lời câu hỏi">
+  <img src="docs/sidepanel-dark-vi.png" width="40%" alt="Side Panel nền tối với menu chọn ngôn ngữ">
+</p>
 
 - Trong popup, bỏ tích **Có tóm tắt** để ẩn nút **Tóm tắt**, bỏ tích **Dùng bối cảnh hội thoại** để không gửi kèm tin liên quan khi dịch và gợi ý.
 - Phần trích dẫn trong tin Chatwork không bị dịch hay tóm tắt lại.
