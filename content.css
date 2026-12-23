@@ -168,54 +168,444 @@
   line-height: 1;
 }
 .cwt-send-translated.cwt-compact {
-  width: 30px;
+  width: 28px;
+  margin-right: 0;
   padding: 0;
   gap: 0;
 }
 .cwt-send-translated.cwt-compact .cwt-btn-label {
   display: none;
 }
+/* Ở khung hẹp cạnh Side Panel, nút Gửi bản dịch giữ nguyên chữ rõ ràng và thu gọn khoảng đệm để không tràn khung. */
+.cwt-send-btn.cwt-tight {
+  margin-right: 0;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 12px;
+}
+.cwt-send-btn.cwt-tight .cwt-btn-icon {
+  width: 12px;
+  height: 12px;
+}
 
-/* popover dịch tự do: popover native nằm ở top layer, tự đặt vị trí bằng bottom/right.
-   Trái: ô gõ, phải: bản dịch. */
+/* Hệ màu Worktrans v1.2.0 dùng chung cho Toast và khung Dịch tự do (đồng bộ sáng/tối, không ảnh hưởng trang Chatwork). */
+:is(.cwt-toast-stack, .cwt-free-popover) {
+  --cwt-bg: #ffffff;
+  --cwt-surface: #f3f6fb;
+  --cwt-raised: #e8edf5;
+  --cwt-line: #cdd6e4;
+  --cwt-text: #151c29;
+  --cwt-muted: #525e73;
+  --cwt-accent: #2c4c8c;
+  --cwt-on-accent: #ffffff;
+  --cwt-bubble: #cbdaf6;
+  --cwt-on-bubble: #233862;
+  --cwt-notice-bg: #fff8e6;
+  --cwt-notice-line: #e0c16c;
+  --cwt-notice-ink: #7a5200;
+  --cwt-error: #b3202f;
+  --cwt-error-bg: #fdecee;
+  --cwt-error-line: #e5a3ab;
+  --cwt-shadow: 0 14px 36px rgba(21, 28, 41, 0.16), 0 2px 8px rgba(21, 28, 41, 0.08);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  color: var(--cwt-text);
+  box-sizing: border-box;
+}
+:is(.cwt-toast-stack, .cwt-free-popover)[data-cwt-theme="dark"] {
+  --cwt-bg: #121721;
+  --cwt-surface: #1a212e;
+  --cwt-raised: #262f3f;
+  --cwt-line: #343f53;
+  --cwt-text: #eef2f9;
+  --cwt-muted: #a6b1c5;
+  --cwt-accent: #b1c5ec;
+  --cwt-on-accent: #121a29;
+  --cwt-bubble: #2f4470;
+  --cwt-on-bubble: #dce6fa;
+  --cwt-notice-bg: #2a2414;
+  --cwt-notice-line: #7a6326;
+  --cwt-notice-ink: #f5d37a;
+  --cwt-error: #ff9ea8;
+  --cwt-error-bg: #321920;
+  --cwt-error-line: #8a3a45;
+  --cwt-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.32);
+}
+
+/* Toast thông báo nổi chuẩn Worktrans: góc trên phải, không đè thanh soạn tin, không chặn thao tác, không cướp focus. */
+.cwt-toast-stack {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  max-width: min(380px, calc(100vw - 32px));
+}
+.cwt-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--cwt-line);
+  border-radius: 12px;
+  background: var(--cwt-bg);
+  color: var(--cwt-text);
+  box-shadow: var(--cwt-shadow);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  animation: cwt-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cwt-toast[data-tone="notice"] {
+  border-color: var(--cwt-notice-line);
+  background: var(--cwt-bg);
+}
+.cwt-toast[data-tone="error"] {
+  border-color: var(--cwt-error-line);
+  background: var(--cwt-bg);
+}
+.cwt-toast.cwt-toast-leaving {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.cwt-toast-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cwt-notice-bg);
+  color: var(--cwt-notice-ink);
+  margin-top: -1px;
+}
+.cwt-toast[data-tone="error"] .cwt-toast-icon {
+  background: var(--cwt-error-bg);
+  color: var(--cwt-error);
+}
+.cwt-toast-icon svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+.cwt-toast-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cwt-toast-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cwt-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-top: -1px;
+}
+.cwt-toast-close:hover {
+  background: var(--cwt-raised);
+  color: var(--cwt-text);
+}
+.cwt-toast-close svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+@keyframes cwt-toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Popover Dịch tự do: thiết kế lại theo hệ thống màu sáng/tối và bố cục gọn đẹp của Worktrans v1.2.0. */
 .cwt-free-popover {
   position: fixed;
   inset: auto;
   margin: 0;
-  width: 760px;
-  max-width: calc(100vw - 16px);
-  padding: 10px;
-  border: 1px solid rgba(31, 58, 95, 0.5);
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  padding: 0;
+  width: min(680px, calc(100vw - 24px));
+  border: 1px solid var(--cwt-line);
+  border-radius: 14px;
+  background: var(--cwt-bg);
+  box-shadow: var(--cwt-shadow);
   font-size: 13px;
-  color: #222;
+  line-height: 1.5;
+  overflow: hidden;
 }
 .cwt-free-popover:popover-open {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  animation: cwt-toast-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-/* JS set height theo nội dung, chặn trần 40% màn hình */
+.cwt-free-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  background: var(--cwt-surface);
+  border-bottom: 1px solid var(--cwt-line);
+}
+.cwt-free-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.cwt-free-logo {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-flex;
+  color: var(--cwt-accent);
+}
+.cwt-free-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cwt-free-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--cwt-text);
+  white-space: nowrap;
+}
+.cwt-free-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--cwt-bubble);
+  color: var(--cwt-on-bubble);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cwt-free-dir[hidden] { display: none; }
+.cwt-free-dir .cwt-lang-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 16px;
+}
+.cwt-free-close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cwt-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cwt-free-close:hover {
+  background: var(--cwt-raised);
+  color: var(--cwt-text);
+}
+.cwt-free-close svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+.cwt-free-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.cwt-free-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+.cwt-free-right {
+  border-left: 1px solid var(--cwt-line);
+  background: var(--cwt-bg);
+}
+.cwt-free-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.cwt-free-source-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--cwt-muted);
+}
+.cwt-free-popover .cwt-free-label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--cwt-muted);
+  gap: 5px;
+}
+.cwt-free-popover .cwt-lang-arrow {
+  color: var(--cwt-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cwt-free-popover .cwt-lang-arrow[hidden] { display: none; }
+.cwt-free-popover .cwt-lang-badge {
+  padding: 1px 8px;
+  border: 0;
+  background: var(--cwt-bubble);
+  color: var(--cwt-on-bubble);
+  font-size: 12px;
+  line-height: 18px;
+}
+/* Ô nhập: viền focus 1 lớp mềm mại chuẩn Worktrans, bỏ hoàn toàn viền kép. */
 .cwt-free-input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 64px;
+  min-height: 112px;
   max-height: 40vh;
-  padding: 6px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--cwt-line);
+  border-radius: 10px;
+  background: var(--cwt-surface);
+  color: var(--cwt-text);
   font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
   resize: none;
   overflow-y: auto;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
+.cwt-free-input::placeholder {
+  color: var(--cwt-muted);
+  opacity: 1;
+}
+.cwt-free-input:focus,
+.cwt-free-input:focus-visible {
+  outline: none;
+  border-color: var(--cwt-accent);
+  background: var(--cwt-bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cwt-accent) 18%, transparent);
+}
+.cwt-free-result-box {
+  flex: 1 1 auto;
+  min-height: 112px;
+  max-height: 40vh;
+  padding: 10px 12px;
+  border: 1px solid var(--cwt-line);
+  border-radius: 10px;
+  background: var(--cwt-surface);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.cwt-free-result-box[data-state="done"] {
+  background: var(--cwt-bg);
+}
+.cwt-free-result-box[data-state="error"] {
+  background: var(--cwt-error-bg);
+  border-color: var(--cwt-error-line);
+}
+.cwt-free-empty {
+  color: var(--cwt-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  user-select: none;
+}
+.cwt-free-empty[hidden] { display: none; }
 .cwt-free-output {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   user-select: text;
-  max-height: 40vh;
-  overflow-y: auto;
+  color: var(--cwt-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cwt-free-output[hidden] { display: none; }
+.cwt-free-result-box[data-state="loading"] .cwt-free-output {
+  color: var(--cwt-muted);
+}
+.cwt-free-result-box[data-state="error"] .cwt-free-output {
+  color: var(--cwt-error);
+}
+.cwt-free-popover .cwt-compose-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--cwt-line);
+  border-radius: 8px;
+  background: var(--cwt-bg);
+  color: var(--cwt-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.cwt-free-popover .cwt-compose-copy:hover:not(:disabled) {
+  background: var(--cwt-raised);
+  border-color: var(--cwt-accent);
+}
+.cwt-free-popover .cwt-compose-copy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cwt-free-popover .cwt-compose-copy[data-copied="true"] {
+  border-color: var(--cwt-accent);
+  background: var(--cwt-bubble);
+  color: var(--cwt-on-bubble);
+}
+.cwt-copy-icon {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  flex: none;
+}
+.cwt-copy-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cwt-free-popover :is(.cwt-free-close, .cwt-compose-copy):focus-visible {
+  outline: 2px solid var(--cwt-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .cwt-free-body {
+    grid-template-columns: 1fr;
+  }
+  .cwt-free-right {
+    border-left: 0;
+    border-top: 1px solid var(--cwt-line);
+  }
+  .cwt-free-input,
+  .cwt-free-result-box {
+    min-height: 84px;
+  }
 }
 
 .cwt-summary-btn {
@@ -226,12 +616,14 @@
 }
 .cwt-summary-btn:hover { background: rgba(255, 190, 46, 0.24); }
 
-:is(.cwt-translate-btn, .cwt-send-translated, .cwt-compose-copy, .cwt-free-input):focus-visible {
+:is(.cwt-translate-btn, .cwt-send-translated, .cwt-compose-copy):focus-visible {
   outline: 2px solid #1f3a5f;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cwt-translate-btn.cwt-loading .cwt-translate-icon svg { animation: none; }
+  .cwt-translate-btn.cwt-loading .cwt-translate-icon svg,
+  .cwt-toast,
+  .cwt-free-popover:popover-open { animation: none; transition: none; }
 }
 
 /* Hàng nút dưới tin. Gợi ý trả lời nằm cùng hàng, cao cố định để không đẩy tin khác khi hiện ra.

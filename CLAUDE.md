@@ -40,5 +40,6 @@ Run every Chrome test and screenshot script headless (`--headless=new`; in Playw
 - Push to `origin`, modify `main`/`origin/main`, or publish a release without explicit owner approval.
 - Drop either extension ID from the local native messaging allowlist (`iemgnccpgjdhpkbdjmkmbaalommbhokm`, `okdeeacflgbkklebnpnhgohkmdifhecf`).
 - Write hardcoded user-facing strings outside `UI_STRINGS` in `i18n.js`, or leave dev/test notes in UI copy or `README*.md`.
+- Call native browser dialogs (`window.alert`, `alert()`, `confirm()`, `prompt()`) in extension UI/runtime code (`content.js`, `popup.js`, `sidepanel.js`); always use a Worktrans-styled Toast or inline design-system UI instead.
 - Translate personal, company, or team names literally or into Sino-Vietnamese readings in translation, summary, reply, or chat prompts.
 - Claim UI work is done without inspecting real Chrome screenshots (light, dark, expanded controls, narrow composer).
