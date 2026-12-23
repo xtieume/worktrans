@@ -14,7 +14,7 @@ const CUSTOM = { engine: 'zai', zaiProvider: 'custom', customApiKey: 'test-key',
 
 // Mở popup thật trong trình duyệt, chỉ giả lập API của chrome.
 async function open(t, { stored = {}, response = { ok: true, translated: 'Chào buổi sáng.' }, granted = true, browserLang = 'en-US', failSave = false, colorScheme, view = 'tools' } = {}) {
-  const page = await browser.newPage({ viewport: { width: 480, height: 600 }, colorScheme });
+  const page = await browser.newPage({ viewport: { width: 390, height: 460 }, colorScheme });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
@@ -177,7 +177,7 @@ test('the popup always says what is sent automatically and to which engine', asy
   const { page, app } = await open(t, { view: 'home' });
   const sent = expected => page.waitForFunction(value => document.getElementById('sentTo').innerText.trim() === value, expected);
   await sent('Sent automatically to Google Translate: every message on screen, your draft as you type.');
-  assert.equal(await text(page, 'toolLine'), 'Online machine translation');
+  assert.equal(await text(page, 'toolLine'), 'Machine translation');
   for (const id of ['showSummary', 'useContext']) {
     assert.deepEqual([await page.isDisabled('#' + id), await page.isChecked('#' + id)], [true, false], id);
   }
@@ -265,12 +265,12 @@ test('every control has a name and nothing overflows in any language or theme', 
             if (!el.offsetParent) continue;
             const css = getComputedStyle(el);
             pen.font = css.font;
-            if (el.tagName === 'SELECT' && !(css.appearance === 'none' && css.backgroundImage.includes('svg') && css.backgroundPosition === 'calc(100% - 12px) 50%' && parseFloat(css.paddingRight) >= 32)) bad.push(`${el.id} chevron`);
+            if (el.tagName === 'SELECT' && !(css.appearance === 'base-select' && css.backgroundImage.includes('svg') && css.backgroundPosition === 'calc(100% - 12px) 50%' && parseFloat(css.paddingRight) >= 32)) bad.push(`${el.id} chevron`);
             const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
             const texts = el.id === 'uiLang' ? [el.selectedOptions[0].text] : el.tagName === 'SELECT' ? [...el.options].map(o => o.text) : [el.value];
             const width = Math.max(...texts.map(x => pen.measureText(x).width));
             if (width > room + 1) bad.push(`${el.id} cut ${Math.round(width)}/${room}`);
-            if (el.offsetHeight < 42) bad.push(`${el.id} height ${el.offsetHeight}`);
+            if (el.offsetHeight < 34) bad.push(`${el.id} height ${el.offsetHeight}`);
           }
           for (const el of document.querySelectorAll('body *')) {
             if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) bad.push('small ' + el.tagName);
@@ -294,7 +294,7 @@ test('every control has a name and nothing overflows in any language or theme', 
   }
 });
 
-// Popup luôn 480×600. Màn chính không bao giờ phải cuộn; màn công cụ không cuộn với cấu hình đã đủ.
+// Popup luôn 390×460. Màn chính không bao giờ phải cuộn; màn công cụ không cuộn với cấu hình đã đủ.
 const LAYOUTS = {
   google: { zaiDefaultsVersion: 3 },
   gemini: { engine: 'gemini', geminiApiKey: 'k', zaiDefaultsVersion: 3 },
@@ -312,10 +312,10 @@ for (const [name, stored] of Object.entries(LAYOUTS)) {
           const main = document.querySelector(`#${id} > main`);
           return [document.body.offsetWidth, document.body.offsetHeight, Math.max(0, main.scrollHeight - main.clientHeight)];
         }, view);
-        assert.deepEqual(await extra('homeView'), [480, 600, 0], `home ${lang} ${colorScheme}`);
+        assert.deepEqual(await extra('homeView'), [390, 460, 0], `home ${lang} ${colorScheme}`);
         if (stored.engine === 'zai') continue; // thêm hàng nhà cung cấp nên được phép cuộn
         await go(page, 'tools');
-        assert.deepEqual(await extra('toolsView'), [480, 600, 0], `tools ${lang} ${colorScheme}`);
+        assert.deepEqual(await extra('toolsView'), [390, 460, 0], `tools ${lang} ${colorScheme}`);
       }
     }
   });
@@ -489,10 +489,10 @@ test('every tool has a local color logo and a one-line name, local accounts firs
     const tiles = await page.evaluate(() => [...document.querySelectorAll('#engine .tile')].map(tile => {
       const img = tile.querySelector('img');
       const label = tile.querySelector('span');
-      return { value: tile.querySelector('input').value, src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, height: tile.offsetHeight, fits: label.scrollWidth <= tile.clientWidth - 22 };
+      return { value: tile.querySelector('input').value, src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, height: tile.offsetHeight, fits: label.scrollWidth <= tile.clientWidth - 14 };
     }));
     assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'opencode', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
-    for (const tile of tiles) assert.deepEqual(tile, { value: tile.value, src: `icons/tools/${tile.value}.svg`, loaded: true, height: 64, fits: true }, lang);
+    for (const tile of tiles) assert.deepEqual(tile, { value: tile.value, src: `icons/tools/${tile.value}.svg`, loaded: true, height: 52, fits: true }, lang);
     await chooseEngine(page, 'codex');
     await go(page, 'home');
     await page.locator('#selectedToolIcon[src="icons/tools/codex.svg"]').waitFor();
@@ -523,4 +523,38 @@ test('embedded settings keep both screens usable at side panel width and tell th
   assert.deepEqual(await wide(), []);
   assert.equal(await page.locator('#toolLine').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'the tool line must not be cut off');
   assert.deepEqual(await page.evaluate(() => window.views), ['home', 'tools', 'home']);
+});
+
+test('dropdown menus are themed cards that stay inside the popup and work with keyboard, Esc and outside clicks', async t => {
+  const { page, app } = await open(t, { stored: { uiLang: 'vi', targetLang: 'vi', engine: 'cli', cliProvider: 'claude' }, response: { ok: true, efforts: { haiku: ['low', 'medium', 'high', 'xhigh', 'max'] } }, view: 'home' });
+  const isOpen = id => page.locator(`#${id}`).evaluate(el => el.matches(':open'));
+  const outside = id => page.locator(`#${id}`).evaluate(el => [...el.options].filter(o => {
+    const box = o.getBoundingClientRect();
+    return box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight || !box.height;
+  }).map(o => o.text));
+  for (const id of ['uiLang', 'targetLang', 'replyLang']) {
+    await page.locator(`#${id}`).click();
+    assert.equal(await isOpen(id), true, id);
+    assert.deepEqual(await outside(id), [], id);
+    await page.keyboard.press('Escape');
+    assert.equal(await isOpen(id), false, id);
+  }
+  await page.locator('#targetLang').click();
+  await page.mouse.click(5, 455);
+  assert.equal(await isOpen('targetLang'), false);
+
+  await page.locator('#targetLang').focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await isOpen('targetLang'), true);
+  const before = await page.inputValue('#targetLang');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await isOpen('targetLang'), false);
+  const after = await page.inputValue('#targetLang');
+  assert.notEqual(after, before);
+  assert.equal((await app()).stored.targetLang, after);
+
+  await go(page, 'tools');
+  await page.locator('#effort').click();
+  assert.deepEqual(await outside('effort'), []);
 });

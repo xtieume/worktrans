@@ -85,7 +85,7 @@ test('empty state shows concise title, two shortcuts, and 1-row header controls'
   await page.getByRole('button', { name: /Giải thích đoạn đã chọn/ }).waitFor();
   assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
   const headerRect = await page.locator('#chatView .sp-header').boundingBox();
-  assert.ok(headerRect.height <= 61, `header stayed compact (${headerRect.height}px)`);
+  assert.ok(headerRect.height <= 48, `header stayed compact (${headerRect.height}px)`);
 });
 
 test('header language switcher syncs to storage and Settings button toggles the inline settings pane', async t => {
@@ -100,7 +100,7 @@ test('header language switcher syncs to storage and Settings button toggles the 
   assert.equal(await page.locator('#settingsFrame').getAttribute('src'), 'popup.html?embedded=1#home');
   assert.equal(await page.locator('#settingsTitle').innerText(), 'Settings');
 
-  await page.locator('#spThemeToggle').click();
+  await page.locator('#settingsPane .sp-theme-toggle').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   assert.equal((await state()).stored.popupTheme, 'dark');
 
@@ -257,4 +257,14 @@ test('sync storage changes update theme and language live inside the side panel'
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   assert.equal(await page.locator('#newChatBtn').getAttribute('aria-label'), 'New chat');
   assert.equal(await page.locator('#spUiLang').inputValue(), 'en');
+});
+
+test('the chat header switches the theme in place, saves it, and stays on one row with the longest tool names', async t => {
+  const { page, state } = await openPanel(t, { stored: { engine: 'google', uiLang: 'vi', popupTheme: 'light' } });
+  await page.locator('#chatView').getByRole('button', { name: 'Chuyển sang giao diện tối' }).click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  assert.equal((await state()).stored.popupTheme, 'dark');
+  assert.equal(await page.locator('#chatView').isVisible(), true);
+  assert.ok(await page.locator('#engineName').evaluate(el => el.scrollWidth <= el.clientWidth), 'the tool name must not be cut off');
+  assert.ok((await page.locator('#chatView .sp-header').boundingBox()).height <= 48);
 });

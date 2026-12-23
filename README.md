@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="96" height="96" alt="Biểu tượng worktrans">
+<img src="icons/icon128.png" width="96" height="96" alt="Biểu tượng Worktrans">
 
-# worktrans
+# Worktrans
 
 Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bên Chrome.
 
@@ -13,7 +13,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<img src="docs/demo-vi.png" width="640" alt="worktrans dịch và tóm tắt tin nhắn trên Chatwork">
+<img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
 
 </div>
 
@@ -37,15 +37,15 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 2. Giải nén vào một thư mục cố định. Chrome nạp extension từ thư mục này nên đừng di chuyển hay xóa.
 3. Mở `chrome://extensions`, bật **Developer mode** (Chế độ dành cho nhà phát triển).
 4. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn thư mục chứa `manifest.json`.
-5. Nếu không muốn tự động dịch, bấm biểu tượng worktrans để tắt trước khi tải lại các tab Chatwork.
+5. Nếu không muốn tự động dịch, bấm biểu tượng Worktrans để tắt trước khi tải lại các tab Chatwork.
 
-**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
+**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
 
 ## Cấu hình
 
-Bấm biểu tượng worktrans trên thanh công cụ Chrome (hoặc nút bánh răng **Cài đặt** ngay trong Side Panel). Mọi thay đổi được lưu ngay.
+Bấm biểu tượng Worktrans trên thanh công cụ Chrome (hoặc nút bánh răng **Cài đặt** ngay trong Side Panel). Mọi thay đổi được lưu ngay.
 
-<img src="docs/popup-vi.png" width="480" alt="Popup cài đặt worktrans">
+<img src="docs/popup-vi.png" width="390" alt="Popup cài đặt Worktrans">
 
 Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao diện: Tiếng Việt dịch sang Việt và nháp sang Nhật; English dịch sang Anh và nháp sang Nhật; 日本語 dịch sang Nhật và nháp sang Việt.
 
@@ -96,7 +96,7 @@ node native/install.mjs
 
 ## Quyền riêng tư
 
-worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp nội dung tới công cụ bạn chọn theo điều khoản của nhà cung cấp đó.
+Worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp nội dung tới công cụ bạn chọn theo điều khoản của nhà cung cấp đó.
 
 - **Tự động dịch bật sẵn:** mọi tin đã tải trong phòng Chatwork đang mở được gửi đi tự động.
 - **Bản nháp được gửi khi bạn gõ** (kể cả khi chưa bấm gửi) nếu bật **Dịch bản nháp sang**.
@@ -121,4 +121,4 @@ Phát hành theo [Giấy phép MIT](LICENSE).
 
 ---
 
-<sub>worktrans là dự án độc lập, không phải sản phẩm chính thức của Chatwork.</sub>
+<sub>Worktrans là dự án độc lập, không phải sản phẩm chính thức của Chatwork.</sub>

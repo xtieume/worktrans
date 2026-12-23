@@ -17,9 +17,11 @@ const darkTheme = () => settings.popupTheme === 'dark' || (settings.popupTheme =
 function renderTheme() {
   const dark = darkTheme();
   document.documentElement.dataset.theme = settings.popupTheme || 'auto';
-  $('spThemeToggle').dataset.dark = dark;
   const label = dark ? 'themeLight' : 'themeDark';
-  setUi($('spThemeToggle'), { title: [label], label: [label] });
+  for (const button of document.querySelectorAll('.sp-theme-toggle')) {
+    button.dataset.dark = dark;
+    setUi(button, { title: [label], label: [label] });
+  }
 }
 colorPreference.addEventListener('change', renderTheme);
 
@@ -545,7 +547,7 @@ $('closeSettingsBtn').addEventListener('click', () => {
   closeSettings();
   $('chatInput').focus();
 });
-$('spThemeToggle').addEventListener('click', async () => {
+for (const button of document.querySelectorAll('.sp-theme-toggle')) button.addEventListener('click', async () => {
   const popupTheme = darkTheme() ? 'light' : 'dark';
   settings.popupTheme = popupTheme;
   renderTheme();

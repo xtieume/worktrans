@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="96" height="96" alt="worktrans のアイコン">
+<img src="icons/icon128.png" width="96" height="96" alt="Worktrans のアイコン">
 
-# worktrans
+# Worktrans
 
 Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome サイドパネルで AI チャットも使える拡張機能です。
 
@@ -13,7 +13,7 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する worktrans">
+<img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する Worktrans">
 
 </div>
 
@@ -37,15 +37,15 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 2. 移動しないフォルダーに展開します。Chrome はこのフォルダーから読み込むため、移動や削除はしないでください。
 3. `chrome://extensions` を開き、**デベロッパー モード**をオンにします。
 4. **パッケージ化されていない拡張機能を読み込む**をクリックし、`manifest.json` があるフォルダーを選びます。
-5. 自動翻訳を使わない場合は、worktrans のアイコンからオフにしてから Chatwork タブを再読み込みしてください。
+5. 自動翻訳を使わない場合は、Worktrans のアイコンからオフにしてから Chatwork タブを再読み込みしてください。
 
-**更新するときは：** 新しいファイルをすべて**同じフォルダー**に上書きし、`chrome://extensions` の worktrans カードで再読み込みボタンを押してから、Chatwork を再読み込みします。**削除**を押したり別のフォルダーから読み込んだりすると設定が失われます。
+**更新するときは：** 新しいファイルをすべて**同じフォルダー**に上書きし、`chrome://extensions` の Worktrans カードで再読み込みボタンを押してから、Chatwork を再読み込みします。**削除**を押したり別のフォルダーから読み込んだりすると設定が失われます。
 
 ## 設定
 
-Chrome ツールバーの worktrans アイコン（またはサイドパネル内の歯車**設定**ボタン）を開きます。変更は即時保存されます。
+Chrome ツールバーの Worktrans アイコン（またはサイドパネル内の歯車**設定**ボタン）を開きます。変更は即時保存されます。
 
-<img src="docs/popup-ja.png" width="480" alt="worktrans 設定ポップアップ">
+<img src="docs/popup-ja.png" width="390" alt="Worktrans 設定ポップアップ">
 
 手動で選ぶまでは表示言語に合わせて翻訳先が決まります（日本語は日→越、英語は英→日、ベトナム語は越→日）。
 
@@ -96,7 +96,7 @@ node native/install.mjs
 
 ## プライバシー
 
-worktrans に独自サーバーはありません。文章はブラウザーから選択中のエンジンへ直接送信され、各プロバイダーの規約が適用されます。
+Worktrans に独自サーバーはありません。文章はブラウザーから選択中のエンジンへ直接送信され、各プロバイダーの規約が適用されます。
 
 - **自動翻訳は初期設定でオン：** 開いている Chatwork ルームの読み込み済みメッセージが自動送信されます。
 - **下書きは入力中に送信：** 「**下書きの翻訳先**」がオンの間、送信前でも下書きが送信されます。
@@ -121,4 +121,4 @@ node --test tests/*.test.cjs
 
 ---
 
-<sub>worktrans は独立したプロジェクトであり、Chatwork の公式製品ではありません。</sub>
+<sub>Worktrans は独立したプロジェクトであり、Chatwork の公式製品ではありません。</sub>

@@ -192,7 +192,7 @@ const UI_STRINGS = {
   ],
   engine: ['Engine', 'Công cụ', 'エンジン'],
   engineCliNote: ['Already signed in, no API key', 'Đã đăng nhập, không cần API key', 'ログイン済み・API キー不要'],
-  toolLineGoogle: ['Online machine translation', 'Dịch máy trực tuyến', 'オンライン機械翻訳'],
+  toolLineGoogle: ['Machine translation', 'Dịch máy trực tuyến', 'オンライン機械翻訳'],
   toolLineSetup: ['Needs setup', 'Cần thiết lập thêm', '設定が必要です'],
   toolLineNoModel: ['No model chosen', 'Chưa chọn model', 'モデル未選択'],
   toolLineEffort: ['{model} · Reasoning: {effort}', '{model} · Suy luận: {effort}', '{model}・推論：{effort}'],

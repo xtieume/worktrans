@@ -80,7 +80,7 @@ test('the package holds only the extension files and the license', { skip: proce
     'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'theme.css',
   ].sort());
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
-  assert.equal(manifest.name, 'worktrans');
+  assert.equal(manifest.name, 'Worktrans');
   assert.equal(manifest.version, manifestVersion);
   assert.ok(manifest.permissions.includes('sidePanel'));
   assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');

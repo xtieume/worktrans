@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="96" height="96" alt="worktrans icon">
+<img src="icons/icon128.png" width="96" height="96" alt="Worktrans icon">
 
-# worktrans
+# Worktrans
 
 Translate and summarize Chatwork messages, and chat with AI right in the Chrome Side Panel.
 
@@ -13,7 +13,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<img src="docs/demo-en.png" width="640" alt="worktrans translating and summarizing messages in Chatwork">
+<img src="docs/demo-en.png" width="640" alt="Worktrans translating and summarizing messages in Chatwork">
 
 </div>
 
@@ -37,15 +37,15 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 2. Extract it to a permanent folder. Chrome loads the extension from this folder, so do not move or delete it.
 3. Open `chrome://extensions` and turn on **Developer mode**.
 4. Click **Load unpacked** and select the folder that contains `manifest.json`.
-5. To keep automatic translation off, click the worktrans icon and turn it off before reloading open Chatwork tabs.
+5. To keep automatic translation off, click the Worktrans icon and turn it off before reloading open Chatwork tabs.
 
-**To update:** overwrite all files in the **same folder** with the new release, click Reload on the worktrans card in `chrome://extensions`, then reload Chatwork. Do not click **Remove** or load another folder, or your settings will be lost.
+**To update:** overwrite all files in the **same folder** with the new release, click Reload on the Worktrans card in `chrome://extensions`, then reload Chatwork. Do not click **Remove** or load another folder, or your settings will be lost.
 
 ## Configuration
 
-Click the worktrans icon in the Chrome toolbar (or the gear **Settings** button inside the Side Panel). Changes save immediately.
+Click the Worktrans icon in the Chrome toolbar (or the gear **Settings** button inside the Side Panel). Changes save immediately.
 
-<img src="docs/popup-en.png" width="480" alt="worktrans settings popup">
+<img src="docs/popup-en.png" width="390" alt="Worktrans settings popup">
 
 Until you choose manually, the two languages follow the interface language: English translates into English and drafts into Japanese; Vietnamese into Vietnamese and Japanese; Japanese into Japanese and Vietnamese.
 
@@ -96,7 +96,7 @@ node native/install.mjs
 
 ## Privacy
 
-worktrans has no server of its own. Your browser sends text directly to the engine you select under that provider's terms.
+Worktrans has no server of its own. Your browser sends text directly to the engine you select under that provider's terms.
 
 - **Automatic translation is on by default:** messages loaded in open Chatwork rooms are sent automatically.
 - **Drafts are sent while you type** (even if never sent) when **Translate my draft into** is enabled.
@@ -121,4 +121,4 @@ Released under the [MIT License](LICENSE).
 
 ---
 
-<sub>worktrans is an independent project and is not an official Chatwork product.</sub>
+<sub>Worktrans is an independent project and is not an official Chatwork product.</sub>
