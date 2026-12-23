@@ -147,3 +147,47 @@ a { color: var(--accent); }
   select { appearance: auto; background-image: none; padding-right: 8px; }
   [role="switch"] { appearance: auto; }
 }
+
+.choices { padding: 0; border: 0; margin: 0 0 6px; min-width: 0; }
+.choices legend { padding: 0; font-weight: 650; }
+.choice-heading { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.choice-grid label { position: relative; cursor: pointer; }
+.choice-grid input[type="radio"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choice-grid span { display: grid; place-items: center; min-height: 28px; padding: 2px 4px; border: 1px solid var(--field-rule); border-radius: 6px; background: var(--field); text-align: center; }
+.choice-grid input:hover + span { border-color: var(--accent); }
+.choice-grid input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.choice-grid input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choice-grid input:disabled + span { opacity: .6; }
+.failover-toggle, .failover-targets, .failover-targets label { display: flex; align-items: center; gap: 6px; }
+.failover-targets { flex-wrap: wrap; gap: 8px 14px; }
+.failover-targets input { margin: 0; }
+#failoverHint { margin-top: 3px; }
+#failoverStatus:not(:empty) { margin-top: 3px; }
+.install-command { display: flex; align-items: center; gap: 8px; }
+.install-command code { flex: 1; min-width: 0; padding: 6px 8px; background: var(--field); border: 1px solid var(--rule); border-radius: 6px; overflow-wrap: anywhere; }
+.install-command button { width: auto; flex: none; }
+#toolPicker summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  min-height: 34px;
+  border: 1px solid var(--field-rule);
+  border-radius: 6px;
+  background: var(--field);
+  cursor: pointer;
+}
+#toolPicker summary::-webkit-details-marker { display: none; }
+#toolPicker summary::after { content: ''; width: 12px; height: 12px; margin-left: auto; background: var(--arrow) center / contain no-repeat; }
+#toolPicker[open] summary::after { transform: rotate(180deg); }
+#toolPicker #engine { margin: 5px 0 8px; }
+#providerRow { margin-top: 6px; }
+section { padding-block: 7px; }
+#sentTo { margin-top: 8px; }
+#endpoint { gap: 6px; margin-top: 6px; }
+#providerRow { margin-top: 3px; }
+.model-fields { gap: 8px 10px; }
+.model-fields .grow { flex: 1 1 200px; }
+#effortRow select { min-width: 100px; }
+.notice { border: 1px solid var(--rule); border-radius: 6px; }

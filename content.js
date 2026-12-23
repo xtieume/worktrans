@@ -1156,6 +1156,12 @@
     const engineRelatedKeys = [
       'engine',
       'cliProvider',
+      'cliFailover',
+      'cliFallbacks',
+      'cliClaudeEffort',
+      'cliCodexEffort',
+      'openaiEffort',
+      'claudeApiEffort',
       'cliClaudeModel',
       'cliCodexModel',
       'cliOpencodeModel',

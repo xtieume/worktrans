@@ -109,10 +109,10 @@ function failure(detail) {
 // Tiến trình được mở sẵn trước khi có tin để không phải chờ khởi động.
 const ONE_SHOT = {
   claude: {
-    args: model => ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+    args: (model, effort) => ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--safe-mode', '--restricted', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands',
       '--no-chrome', '--no-session-persistence', '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
-      '--effort', 'low', '--model', model],
+      ...(effort ? ['--effort', effort] : []), '--model', model],
     env: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' },
     input: ({ system, user }) => [
       { type: 'control_request', request_id: 'init', request: { subtype: 'initialize', systemPrompt: system } },
@@ -129,17 +129,23 @@ const ONE_SHOT = {
   },
 };
 
+const CLAUDE_MODELS = ['haiku', 'sonnet', 'opus'];
+const CLAUDE_LEVELS = ['low', 'medium', 'high'];
+function claudeEfforts(model) {
+  return CLAUDE_MODELS.includes(model) || model === 'claude-haiku-5-5' ? CLAUDE_LEVELS : [];
+}
+
 const warm = new Map(); // "cli model" -> tiến trình đang chờ tin
-function warmUp(cli, model) {
-  const key = `${cli} ${model}`;
+function warmUp(cli, model, effort) {
+  const key = `${cli} ${model} ${effort || ""}`;
   for (const other of warm.keys()) if (other !== key) { warm.get(other).forEach(slot => kill(slot.child)); warm.delete(other); }
   const slots = warm.get(key) || [];
   warm.set(key, slots);
-  while (slots.length < WARM) slots.push(openSlot(cli, model, slots));
+  while (slots.length < WARM) slots.push(openSlot(cli, model, effort, slots));
 }
-function openSlot(cli, model, slots) {
+function openSlot(cli, model, effort, slots) {
   const slot = { listener: null };
-  slot.child = start(cli, ONE_SHOT[cli].args(model), {
+  slot.child = start(cli, ONE_SHOT[cli].args(model, effort), {
     env: ONE_SHOT[cli].env,
     onJson: data => slot.listener?.onJson(data),
     onEnd: detail => {
@@ -151,10 +157,12 @@ function openSlot(cli, model, slots) {
   return slot;
 }
 
-function runOneShot(cli, { model, system, user }, signal) {
+function runOneShot(cli, { model, system, user, effort: requested }, signal) {
+  const levels = claudeEfforts(model);
+  const effort = levels.includes(requested) ? requested : levels[0];
   const { input, read } = ONE_SHOT[cli];
-  const slots = warm.get(`${cli} ${model}`) || [];
-  const slot = slots.shift() || openSlot(cli, model, slots);
+  const slots = warm.get(`${cli} ${model} ${effort || ""}`) || [];
+  const slot = slots.shift() || openSlot(cli, model, effort, slots);
   return new Promise((resolve, reject) => {
     const finish = (settle, value) => { slot.listener = null; kill(slot.child); settle(value); };
     slot.listener = {
@@ -169,7 +177,7 @@ function runOneShot(cli, { model, system, user }, signal) {
     };
     signal.addEventListener('abort', () => finish(reject, new HostError('timeout')));
     for (const line of input({ system, user })) slot.child.stdin.write(JSON.stringify(line) + '\n');
-  }).finally(() => warmUp(cli, model));
+  }).finally(() => warmUp(cli, model, effort));
 }
 
 // --- Codex: một app-server sống lâu, mỗi tin là một thread tạm mới, không dùng chung ngữ cảnh.
@@ -232,14 +240,17 @@ function openCodex() {
 }
 const codexServer = () => (codex ??= openCodex());
 
-async function runCodex({ model, system, user }, signal) {
+async function runCodex({ model, system, user, effort: requested }, signal) {
   const server = codexServer();
   const aborted = new Promise((_, reject) => signal.addEventListener('abort', () => reject(new HostError('timeout'))));
   aborted.catch(() => {});
   let threadId;
   try {
     return await Promise.race([aborted, (async () => {
-      await server.ready;
+      const catalog = await codexModels(server);
+      const capabilities = catalog.find(item => item.id === model);
+      const levels = capabilities?.supportedReasoningEfforts?.map(option => option.reasoningEffort) || [];
+      const effort = levels.includes(requested) ? requested : levels.includes('low') ? 'low' : undefined;
       // isolatedDynamicTools: thread không có công cụ, MCP hay chỉ dẫn nào của người dùng.
       // Các cài đặt còn lại là lớp chặn thứ hai cho bản codex cũ không biết tham số này.
       const { thread } = await server.call('thread/start', {
@@ -250,7 +261,7 @@ async function runCodex({ model, system, user }, signal) {
       threadId = thread.id;
       const answer = new Promise((resolve, reject) => server.turns.set(threadId, { resolve, reject, text: '' }));
       answer.catch(() => {});
-      await server.call('turn/start', { threadId, effort: 'low', input: [{ type: 'text', text: user, text_elements: [] }] });
+      await server.call('turn/start', { threadId, ...(effort && { effort }), input: [{ type: 'text', text: user, text_elements: [] }] });
       return answer;
     })()]);
   } catch (err) {
@@ -328,12 +339,26 @@ async function status({ cli }) {
 
 const isFreeOpencodeModel = name => /^opencode\/([\w.-]+-free|big-pickle)$/.test(name);
 
+async function codexModels(server) {
+  await server.ready;
+  server.catalog ??= server.call('model/list', {}).then(result => result.data).catch(err => {
+    server.catalog = null;
+    throw err;
+  });
+  return server.catalog;
+}
+
 async function models({ cli }) {
-  if (cli === 'claude') { findCli(cli); return { models: ['haiku', 'sonnet', 'opus'] }; } // tên gọi tắt cố định của Claude Code
+  if (cli === 'claude') {
+    findCli(cli);
+    return { models: CLAUDE_MODELS, efforts: Object.fromEntries([...CLAUDE_MODELS, 'claude-haiku-5-5'].map(model => [model, claudeEfforts(model)])) };
+  }
   if (cli === 'codex') {
-    const server = codexServer();
-    await server.ready;
-    return { models: (await server.call('model/list', {})).data.map(model => model.id) };
+    const catalog = await codexModels(codexServer());
+    return {
+      models: catalog.map(model => model.id),
+      efforts: Object.fromEntries(catalog.map(model => [model.id, model.supportedReasoningEfforts?.map(option => option.reasoningEffort) || []])),
+    };
   }
   const names = (await output(cli, ['models'])).split('\n').map(line => line.trim());
   // opencode: chỉ liệt kê model miễn phí, bản thử này không dùng tài khoản trả tiền.
@@ -343,7 +368,7 @@ async function models({ cli }) {
 // --- Hàng đợi và thao tác hợp lệ.
 let running = 0;
 const waiting = [];
-async function run({ cli, model, system, user }) {
+async function run({ cli, model, system, user, effort }) {
   if (![model, system, user].every(value => typeof value === 'string' && value)) throw new HostError('bad-request');
   // Tên model là tham số dòng lệnh: không cho bắt đầu bằng "-" hay chứa ký tự lạ.
   if (!/^[A-Za-z0-9][\w.:/[\]-]{0,99}$/.test(model)) throw new HostError('bad-model');
@@ -358,7 +383,7 @@ async function run({ cli, model, system, user }) {
   try {
     if (cli !== 'opencode') await status({ cli });
     if (controller.signal.aborted) throw new HostError('timeout');
-    const text = String(await CLIS[cli]({ model, system, user }, controller.signal) || '').trim();
+    const text = String(await CLIS[cli]({ model, system, user, effort }, controller.signal) || '').trim();
     if (!text) throw new HostError('empty');
     return { text };
   } finally {

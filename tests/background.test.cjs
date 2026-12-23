@@ -6,22 +6,30 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
-function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi') {
+function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi', native) {
   let listener, onInstalled;
   const asked = [];
+  const session = {};
   const context = vm.createContext({
     URL, AbortController, crypto: webcrypto, fetch: fetchImpl, setTimeout, clearTimeout,
     chrome: {
       i18n: { getUILanguage: () => browserLang },
-      storage: { sync: { get: async defaults => ({ ...defaults, ...config }), set: async patch => Object.assign(config, patch) } },
+      storage: { session: { set: async values => Object.assign(session, values) }, sync: { get: async defaults => ({ ...defaults, ...config }), set: async patch => Object.assign(config, patch) } },
       permissions: { contains: async ({ origins }) => { asked.push(...origins); return granted; } },
-      runtime: { onMessage: { addListener: cb => { listener = cb; } }, onInstalled: { addListener: cb => { onInstalled = cb; } } },
+      runtime: { connectNative: () => {
+        let receive;
+        return {
+          onMessage: { addListener: callback => { receive = callback; } },
+          onDisconnect: { addListener() {} },
+          postMessage: async request => receive({ id: request.id, ...await native(request) }),
+        };
+      }, onMessage: { addListener: cb => { listener = cb; } }, onInstalled: { addListener: cb => { onInstalled = cb; } } },
     },
   });
   context.importScripts = (...names) => names.forEach(name => vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context));
   vm.runInContext(fs.readFileSync(path.join(root, 'background.js'), 'utf8'), context);
   return {
-    context, asked, install: (details = { reason: 'install' }) => onInstalled(details),
+    context, asked, session, install: (details = { reason: 'install' }) => onInstalled(details),
     send: message => new Promise(resolve => {
       if (listener(message, {}, resolve) !== true) resolve({ ok: false, error: 'No handler' });
     }),
@@ -746,4 +754,88 @@ test('OpenCode Go uses the Go catalog and redacts its key from errors', async ()
   assert.match(result.error, /401/);
   assert.doesNotMatch(JSON.stringify(result), /go-test-key/);
   assert.deepEqual(app.asked, ['https://opencode.ai/*']);
+});
+
+const fallbackConfig = {
+  engine: 'cli', cliProvider: 'claude', cliFailover: true, cliFallbacks: ['opencode', 'codex'],
+  targetLang: 'vi', replyLang: 'en', suggestReplies: true,
+};
+
+test('quota fallback covers concurrent translation, summary and replies in priority order', async () => {
+  const calls = [];
+  const app = loadBackground({ ...fallbackConfig }, undefined, true, 'vi', request => {
+    calls.push(request);
+    if (request.cli === 'claude') return { ok: false, code: 'limit' };
+    if (request.cli === 'codex') return { ok: false, code: 'no-login' };
+    if (request.op === 'status') return { ok: true };
+    if (request.system.includes('suggest replies')) return { ok: true, text: '[{"reply":"I can confirm.","meaning":"Tôi có thể xác nhận."}]' };
+    return { ok: true, text: '- Tôi sẽ xác nhận vào thứ Sáu.' };
+  });
+  const run = type => app.send({ type, text: 'Can you confirm on Friday?', target: 'vi' });
+  const results = await Promise.all(['translate', 'summarize', 'suggest'].map(run));
+  assert.ok(results.every(result => result.ok));
+  assert.equal(calls.filter(({ cli }) => cli === 'codex').every(({ op, user }) => op === 'status' && user === undefined), true);
+  assert.equal(calls.filter(({ cli, op }) => cli === 'opencode' && op === 'run').length, 3);
+  const primaryRequests = calls.filter(({ cli }) => cli === 'claude').length;
+  await run('translate');
+  assert.equal(calls.filter(({ cli }) => cli === 'claude').length, primaryRequests);
+  assert.equal(app.session.cliFailoverStatus.fallback, 'opencode');
+});
+
+test('quota fallback requires opt-in and does not rotate after an ordinary failure', async () => {
+  for (const [patch, code, key] of [
+    [{ cliFailover: false }, 'limit', 'errCliLimit'],
+    [{ cliFallbacks: [] }, 'limit', 'errCliFallbackExhausted'],
+    [{}, 'tool', 'errCliTool'],
+    [{}, 'timeout', 'errTimeout'],
+  ]) {
+    const calls = [];
+    const app = loadBackground({ ...fallbackConfig, ...patch }, undefined, true, 'vi', request => {
+      calls.push(request.cli);
+      return { ok: false, code };
+    });
+    const result = await app.send({ type: 'translate', text: 'Fictional message.', target: 'vi' });
+    assert.equal(result.errorKey, key);
+    assert.deepEqual(calls, ['claude']);
+  }
+});
+
+test('quota fallback never sends content to an unapproved CLI', async () => {
+  const calls = [];
+  const app = loadBackground({ ...fallbackConfig, cliFallbacks: ['opencode'] }, undefined, true, 'vi', request => {
+    calls.push([request.cli, request.op]);
+    return { ok: false, code: request.cli === 'claude' ? 'limit' : 'no-cli' };
+  });
+  const result = await app.send({ type: 'translate', text: 'Fictional message.', target: 'vi' });
+  assert.equal(result.errorKey, 'errCliFallbackExhausted');
+  assert.deepEqual(calls, [['claude', 'run'], ['opencode', 'status']]);
+  assert.equal(app.session.cliFailoverStatus.fallback, null);
+});
+
+test('reasoning API fields are model-specific and ignored on unsupported models', async () => {
+  for (const [config, check] of [
+    [{engine:'openai',openaiApiKey:'fixture',openaiEffort:'high'}, body => assert.equal(body.reasoning_effort, 'high')],
+    [{engine:'openai',openaiApiKey:'fixture',openaiModel:'gpt-4o-mini',openaiEffort:'high'}, body => assert.equal(body.reasoning_effort, undefined)],
+    [{engine:'zai',zaiProvider:'anthropic',claudeApiKey:'fixture',claudeApiEffort:'medium'}, body => assert.equal(body.output_config.effort, 'medium')],
+    [{engine:'zai',zaiProvider:'anthropic',claudeApiKey:'fixture',claudeApiEffort:'invalid'}, body => assert.equal(body.output_config, undefined)],
+  ]) {
+    const app = loadBackground(config, async (_url, options) => {
+      check(JSON.parse(options.body));
+      return success({ ...translation, content: [{type:'text',text:'Chào buổi sáng.'}] });
+    });
+    assert.equal((await app.send({type:'translate',text:'Good morning.',target:'vi'})).ok, true);
+  }
+});
+
+test('quota fallback sends the fallback CLI’s own model and effort', async () => {
+  const runs = [];
+  const app = loadBackground({
+    ...fallbackConfig, cliClaudeEffort: 'high', cliCodexEffort: 'medium', cliCodexModel: 'gpt-6-luna', cliFallbacks: ['codex'],
+  }, undefined, true, 'vi', request => {
+    if (request.op === 'status') return { ok: true };
+    runs.push([request.cli, request.model, request.effort]);
+    return request.cli === 'claude' ? { ok: false, code: 'limit' } : { ok: true, text: 'Chào buổi sáng.' };
+  });
+  assert.equal((await app.send({type:'translate',text:'Good morning.',target:'vi'})).ok, true);
+  assert.deepEqual(runs, [['claude','haiku','high'], ['codex','gpt-6-luna','medium']]);
 });

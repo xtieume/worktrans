@@ -46,35 +46,46 @@
     </section>
 
     <section>
-      <div class="fields">
-        <div class="field">
-          <label for="engine" data-i18n="engine"></label>
-          <select id="engine" aria-describedby="capabilities">
-            <option value="google" data-i18n="engineGoogle"></option>
-            <option value="gemini">Gemini</option>
-            <option value="openai">OpenAI</option>
-            <option value="zai" data-i18n="engineAnthropic"></option>
-            <option value="opencode-go" data-i18n="engineOpencodeGo"></option>
-            <option value="cli" data-i18n="engineCli"></option>
-            <option value="compat" data-i18n="engineOpenaiCompat"></option>
-          </select>
+      <details id="toolPicker">
+        <summary><span id="toolLabel" data-i18n="engine"></span><strong id="selectedTool"></strong></summary>
+        <fieldset class="choices" id="engine" aria-labelledby="toolLabel">
+        <p class="choice-heading" data-i18n="engineOnline"></p>
+        <div class="choice-grid">
+          <label><input type="radio" name="tool" value="google"><span data-i18n="engineGoogle"></span></label>
+          <label><input type="radio" name="tool" value="gemini"><span data-i18n="engineGemini"></span></label>
+          <label><input type="radio" name="tool" value="openai"><span data-i18n="engineOpenai"></span></label>
+          <label><input type="radio" name="tool" value="zai"><span data-i18n="engineAnthropic"></span></label>
+          <label><input type="radio" name="tool" value="opencode-go"><span data-i18n="engineOpencodeGo"></span></label>
+          <label><input type="radio" name="tool" value="compat"><span data-i18n="engineOpenaiCompat"></span></label>
         </div>
-        <div class="field" id="providerRow" hidden>
-          <label for="zaiProvider" data-i18n="provider"></label>
-          <select id="zaiProvider">
-            <option value="zai">Z.AI (GLM)</option>
-            <option value="anthropic">Anthropic (Claude)</option>
-            <option value="custom" data-i18n="providerCustom"></option>
-          </select>
+        <p class="choice-heading" data-i18n="engineCli"></p>
+        <div class="choice-grid">
+          <label><input type="radio" name="tool" value="claude"><span data-i18n="cliClaude"></span></label>
+          <label><input type="radio" name="tool" value="codex"><span data-i18n="cliCodex"></span></label>
+          <label><input type="radio" name="tool" value="opencode"><span data-i18n="cliOpencode"></span></label>
         </div>
-        <div class="field" id="cliRow" hidden>
-          <label for="cliProvider" data-i18n="cliProvider"></label>
-          <select id="cliProvider" aria-describedby="cliHint">
-            <option value="claude" data-i18n="cliClaude"></option>
-            <option value="codex" data-i18n="cliCodex"></option>
-            <option value="opencode" data-i18n="cliOpencode"></option>
-          </select>
+        </fieldset>
+      </details>
+      <fieldset class="choices" id="providerRow" hidden>
+        <legend data-i18n="provider"></legend>
+        <div class="choice-grid">
+          <label><input type="radio" name="zaiProvider" value="zai"><span data-i18n="providerZai"></span></label>
+          <label><input type="radio" name="zaiProvider" value="anthropic"><span data-i18n="providerClaude"></span></label>
+          <label><input type="radio" name="zaiProvider" value="custom"><span data-i18n="providerCustom"></span></label>
         </div>
+      </fieldset>
+      <div id="cliOptions" hidden>
+        <label class="failover-toggle"><input type="checkbox" id="cliFailover" role="switch" aria-describedby="failoverHint"><span data-i18n="failoverLabel"></span></label>
+        <fieldset class="choices" id="failoverTargets" hidden>
+          <legend data-i18n="failoverAllow"></legend>
+          <div class="failover-targets">
+            <label><input type="checkbox" name="fallback" value="claude"><span data-i18n="cliClaude"></span></label>
+            <label><input type="checkbox" name="fallback" value="codex"><span data-i18n="cliCodex"></span></label>
+            <label><input type="checkbox" name="fallback" value="opencode"><span data-i18n="cliOpencode"></span></label>
+          </div>
+          <p class="hint" id="failoverHint" data-i18n="failoverHint"></p>
+          <p class="hint" id="failoverStatus" role="status"></p>
+        </fieldset>
       </div>
       <ul id="capabilities">
         <li id="capSummary"></li>
@@ -84,6 +95,10 @@
       <div id="endpoint" hidden>
         <p class="notice" id="notice" hidden></p>
         <p id="cliHint" hidden></p>
+        <div id="installCommand" class="install-command" hidden>
+          <code id="installCode"></code>
+          <button type="button" id="copyInstall" data-i18n="copy"></button>
+        </div>
         <div class="field" id="baseUrlRow">
           <label for="baseUrl" data-i18n="baseUrl"></label>
           <input type="url" id="baseUrl" spellcheck="false" autocomplete="off" aria-describedby="baseUrlHint" />
@@ -101,13 +116,17 @@
             </button>
           </div>
         </div>
-        <div class="fields">
+        <div class="fields model-fields">
           <div class="field grow">
             <label for="model" data-i18n="model"></label>
             <div class="joined">
               <input type="text" id="model" spellcheck="false" autocomplete="off" aria-describedby="modelHint" />
               <button type="button" id="loadModels" data-i18n="loadModels"></button>
             </div>
+          </div>
+          <div class="field" id="effortRow" hidden>
+            <label for="effort" data-i18n="reasoningEffort"></label>
+            <select id="effort"></select>
           </div>
           <div class="field" id="modelListRow" hidden>
             <label for="modelList" data-i18n="modelList"></label>

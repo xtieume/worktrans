@@ -10,6 +10,8 @@ const LANGS = [
 
 const $ = id => document.getElementById(id);
 let settings = { ...DEFAULT_SETTINGS };
+let failoverStatus;
+const effortCatalogs = new Map();
 
 for (const select of [$('targetLang'), $('replyLang')]) {
   for (const [code, name] of LANGS) select.add(new Option(name, code));
@@ -74,7 +76,19 @@ async function render() {
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   const langs = currentLangs();
   for (const id of ['targetLang', 'replyLang']) $(id).value = langs[id];
-  for (const id of ['engine', 'zaiProvider', 'cliProvider']) $(id).value = settings[id];
+  const tool = settings.engine === 'cli' ? settings.cliProvider : settings.engine;
+  for (const input of document.querySelectorAll('[name="tool"]')) {
+    input.checked = input.value === tool;
+    if (input.checked) setPlainText($('selectedTool'), input.nextElementSibling.textContent);
+  }
+  for (const input of document.querySelectorAll('[name="zaiProvider"]')) input.checked = input.value === settings.zaiProvider;
+  for (const input of document.querySelectorAll('[name="fallback"]')) {
+    input.checked = Array.isArray(settings.cliFallbacks) && settings.cliFallbacks.includes(input.value);
+  }
+  $('cliOptions').hidden = settings.engine !== 'cli';
+  $('cliFailover').checked = settings.cliFailover;
+  $('failoverTargets').hidden = !settings.cliFailover;
+  renderFailoverStatus();
   for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
   const missing = await missingSetup(settings);
   if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
@@ -89,7 +103,6 @@ async function render() {
   showCapability($('capContext'), usesAi, 'capContext');
 
   $('providerRow').hidden = settings.engine !== 'zai';
-  $('cliRow').hidden = settings.engine !== 'cli';
   $('endpoint').hidden = !endpoint;
   if (!endpoint) return;
   $('baseUrlRow').hidden = !endpoint.urlField;
@@ -125,7 +138,43 @@ async function render() {
   $('notice').hidden = !missing;
   if (missing) setUi($('notice'), { text: missing });
   if (endpoint.cli && checkedCli !== endpoint.cli) checkCli(endpoint.cli);
+  await renderEffort(endpoint);
 }
+
+async function renderEffort(endpoint) {
+  const model = ($('model').value || endpoint.defaultModel || '').trim();
+  $('effortRow').hidden = true;
+  if (!endpoint.effortField) return;
+  let levels = effortOptions(endpoint.id, model);
+  if (endpoint.cli) {
+    if (!effortCatalogs.has(endpoint.cli)) {
+      const lookup = chrome.runtime.sendMessage({ type: 'cli-efforts', config: { cliProvider: endpoint.cli } })
+        .then(response => response?.ok ? response.efforts : null).catch(() => null);
+      effortCatalogs.set(endpoint.cli, lookup);
+    }
+    const catalog = await effortCatalogs.get(endpoint.cli);
+    if (currentEndpoint()?.id !== endpoint.id || (($('model').value || endpoint.defaultModel).trim() !== model)) return;
+    levels = Object.hasOwn(catalog || {}, model) ? catalog[model] : [];
+  }
+  const labels = {
+    none: 'effort_none', minimal: 'effort_minimal', low: 'effort_low', medium: 'effort_medium',
+    high: 'effort_high', xhigh: 'effort_xhigh', max: 'effort_max', '': 'effort_default',
+  };
+  levels = Object.keys(labels).filter(level => levels?.includes(level));
+  if (!levels.length) return;
+  $('effort').replaceChildren(...['', ...levels].map(level => {
+    const option = new Option('', level);
+    setUi(option, { text: [labels[level]] });
+    return option;
+  }));
+  $('effort').value = levels.includes(settings[endpoint.effortField]) ? settings[endpoint.effortField] : '';
+  $('effortRow').hidden = false;
+}
+
+$('effort').addEventListener('change', () => {
+  const field = currentEndpoint()?.effortField;
+  if (field) save({ [field]: $('effort').value });
+});
 
 // Hỏi host xem CLI đã cài và đăng nhập chưa, một lần mỗi khi chọn CLI. Không tốn lượt gọi model.
 let checkedCli = null;
@@ -133,7 +182,7 @@ async function checkCli(cli) {
   checkedCli = cli;
   const res = await chrome.runtime.sendMessage({ type: 'cli-status', config: settings });
   if (currentEndpoint()?.cli !== cli || res?.ok || $('apiStatus').textContent) return;
-  showApiStatus(['errPlain', { error: uiErrorParam(res || new UiError('errNoResponse')) }], 'error');
+  showApiError(res || new UiError('errNoResponse'));
 }
 
 function showApiStatus(strings, state = '') {
@@ -141,6 +190,37 @@ function showApiStatus(strings, state = '') {
   else setPlainText($('apiStatus'), '');
   $('apiStatus').dataset.state = state;
 }
+
+function showApiError(error) {
+  showApiStatus(['errPlain', { error: uiErrorParam(error) }], 'error');
+  const command = error.errorKey === 'errCliMissing' && error.errorParams?.install;
+  $('installCommand').hidden = !command;
+  $('installCode').textContent = command || '';
+  setUi($('copyInstall'), { text: ['copy'] });
+}
+
+$('copyInstall').addEventListener('click', async () => {
+  const command = $('installCode').textContent;
+  try {
+    await navigator.clipboard.writeText(command);
+    if ($('installCode').textContent === command) setUi($('copyInstall'), { text: ['copied'] });
+  } catch {
+    showApiStatus(['copyInstallFailed'], 'error');
+  }
+});
+
+function renderFailoverStatus() {
+  const relevant = settings.cliFailover && settings.cliProvider === failoverStatus?.primary && failoverStatus.expiresAt > Date.now();
+  if (!relevant) return setPlainText($('failoverStatus'), '');
+  const provider = ENDPOINTS[`cli-${failoverStatus.fallback}`]?.name;
+  setUi($('failoverStatus'), { text: provider ? ['failoverSwitched', { provider }] : ['errCliFallbackExhausted'] });
+}
+
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area !== 'session' || !changes.cliFailoverStatus) return;
+  failoverStatus = changes.cliFailoverStatus.newValue;
+  renderFailoverStatus();
+});
 
 function setKeyVisible(visible) {
   $('apiKey').type = visible ? 'text' : 'password';
@@ -150,6 +230,8 @@ function setKeyVisible(visible) {
 
 function resetApiPanel() {
   $('modelListRow').hidden = true;
+  $('installCommand').hidden = true;
+  $('installCode').textContent = '';
   showApiStatus(null);
   setKeyVisible(false);
 }
@@ -161,13 +243,21 @@ $('uiLang').addEventListener('change', () => {
 });
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
 for (const id of ['autoTranslate', 'suggestReplies']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
-for (const id of ['engine', 'zaiProvider', 'cliProvider']) {
-  $(id).addEventListener('change', () => {
+for (const input of document.querySelectorAll('[name="tool"], [name="zaiProvider"]')) {
+  input.addEventListener('change', () => {
     checkedCli = null;
+    effortCatalogs.clear();
     resetApiPanel();
-    save({ [id]: $(id).value });
+    if (input.name === 'zaiProvider') return save({ zaiProvider: input.value });
+    return save(CLI_PROVIDERS.includes(input.value)
+      ? { engine: 'cli', cliProvider: input.value }
+      : { engine: input.value });
   });
 }
+$('cliFailover').addEventListener('change', () => save({ cliFailover: $('cliFailover').checked }));
+$('failoverTargets').addEventListener('change', () => {
+  save({ cliFallbacks: [...document.querySelectorAll('[name="fallback"]:checked')].map(input => input.value) });
+});
 $('toggleKey').addEventListener('click', () => setKeyVisible($('apiKey').type === 'password'));
 
 $('apiKey').addEventListener('change', () => {
@@ -195,12 +285,15 @@ $('modelList').addEventListener('change', () => {
 });
 
 async function runApiAction(type) {
-  const controls = document.querySelectorAll('#engine, #zaiProvider, #cliProvider, #endpoint select, #endpoint input, #endpoint button');
+  const controls = document.querySelectorAll('[name="tool"], [name="zaiProvider"], #endpoint select, #endpoint input, #endpoint button');
   controls.forEach(el => { el.disabled = true; });
   try {
+    $('installCommand').hidden = true;
     const { keyField, modelField, urlField, cli, defaultModel } = currentEndpoint();
     // Đọc thẳng từ ô nhập, phòng khi ô chưa kịp lưu.
     const config = { ...settings, ...currentLangs(), [modelField]: $('model').value.trim() };
+    const effortField = currentEndpoint().effortField;
+    if (effortField && !$('effortRow').hidden) config[effortField] = $('effort').value;
     if (keyField) config[keyField] = $('apiKey').value.trim();
     if (urlField) config[urlField] = $('baseUrl').value.trim();
     const needsModel = type === 'api-test';
@@ -231,7 +324,7 @@ async function runApiAction(type) {
     $('modelListRow').hidden = !res.models.length;
     showApiStatus(res.models.length ? ['modelsLoaded', { count: res.models.length }] : ['modelsEmpty'], 'success');
   } catch (err) {
-    showApiStatus(['errPlain', { error: uiErrorParam(err) }], 'error');
+    showApiError(err);
   } finally {
     controls.forEach(el => { el.disabled = false; });
   }
@@ -239,7 +332,8 @@ async function runApiAction(type) {
 $('testTranslate').addEventListener('click', () => runApiAction('api-test'));
 $('loadModels').addEventListener('click', () => runApiAction('api-models'));
 
-loadSettings().then(items => {
+loadSettings().then(async items => {
+  failoverStatus = (await chrome.storage.session?.get('cliFailoverStatus'))?.cliFailoverStatus;
   settings = items;
   uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
   setKeyVisible(false);

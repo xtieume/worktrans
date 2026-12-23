@@ -39,6 +39,11 @@ async function open(t, { stored = {}, response = { ok: true, translated: 'Chào 
   await page.locator('#sentTo:not(:empty)').waitFor();
   return { page, app: () => page.evaluate(() => ({ ...app })) };
 }
+async function chooseEngine(page, value) {
+  if (!await page.locator('#toolPicker').evaluate(node => node.open)) await page.locator('#toolPicker summary').click();
+  await page.locator(`[name="tool"][value="${value}"]`).check();
+}
+
 const text = (page, id) => page.locator('#' + id).innerText();
 
 test('the test button saves unsaved fields and shows the returned translation', async t => {
@@ -88,11 +93,11 @@ test('opening the popup upgrades old Z.AI settings and keeps the saved key', asy
 
 test('opening the popup shows an old custom address under the matching engine', async t => {
   const { page, app } = await open(t, { stored: { engine: 'zai', zaiApiKey: 'test-key', zaiBaseUrl: 'https://proxy.example/v4', zaiModel: 'custom-model', zaiDefaultsVersion: 2 } });
-  assert.equal(await page.inputValue('#engine'), 'compat');
+  assert.equal(await page.inputValue('[name="tool"]:checked'), 'compat');
   assert.equal(await page.inputValue('#baseUrl'), 'https://proxy.example/v4');
   assert.equal(await page.inputValue('#model'), 'custom-model');
   assert.equal(await page.inputValue('#apiKey'), 'test-key');
-  await page.selectOption('#engine', 'zai');
+  await chooseEngine(page, 'zai');
   await page.getByText('Not ready yet').waitFor();
   assert.equal(await page.inputValue('#apiKey'), '');
   assert.equal((await app()).stored.zaiApiKey, '');
@@ -100,12 +105,12 @@ test('opening the popup shows an old custom address under the matching engine', 
 
 test('switching provider shows its own key, and a new address drops the old key', async t => {
   const { page, app } = await open(t, { stored: { ...ZAI, claudeApiKey: 'claude-key', ...Object.fromEntries(Object.entries(CUSTOM).filter(([k]) => k.startsWith('custom'))) } });
-  await page.selectOption('#zaiProvider', 'anthropic');
+  await page.locator('[name="zaiProvider"][value="anthropic"]').check();
   await page.getByText('Press “Test translation” to allow access to api.anthropic.com.').waitFor();
   assert.equal(await page.inputValue('#apiKey'), 'claude-key');
   assert.equal(await page.inputValue('#model'), 'claude-haiku-5-5');
   assert.equal(await page.isVisible('#baseUrl'), false);
-  await page.selectOption('#zaiProvider', 'custom');
+  await page.locator('[name="zaiProvider"][value="custom"]').check();
   await page.locator('#baseUrl').waitFor();
   await page.fill('#baseUrl', 'https://other.example/v1');
   await page.locator('#baseUrl').blur();
@@ -144,7 +149,9 @@ test('fields cannot be changed while a request is in flight', async t => {
   const { page } = await open(t, { stored: CUSTOM, response: 'wait' });
   await page.click('#testTranslate');
   await page.getByText('Translating a sample').waitFor();
-  const ids = ['engine', 'zaiProvider', 'apiKey', 'baseUrl', 'model', 'testTranslate', 'loadModels'];
+  const ids = ['apiKey', 'baseUrl', 'model', 'testTranslate', 'loadModels'];
+  assert.equal(await page.locator('[name="tool"]:checked').isDisabled(), true);
+  assert.equal(await page.locator('[name="zaiProvider"]:checked').isDisabled(), true);
   for (const id of ids) assert.equal(await page.isDisabled('#' + id), true, id);
   await page.evaluate(() => app.release({ ok: true, translated: 'Xin chào' }));
   await page.getByText('Xin chào').waitFor();
@@ -154,9 +161,9 @@ test('fields cannot be changed while a request is in flight', async t => {
 test('the interface language is separate, applies at once and is remembered', async t => {
   const { page, app } = await open(t, { browserLang: 'ja', stored: { targetLang: 'en', geminiApiKey: 'keep' } });
   assert.equal(await page.inputValue('#uiLang'), 'auto');
-  assert.equal(await page.locator('label[for="engine"]').innerText(), 'エンジン');
+  assert.equal(await page.locator('#toolLabel').innerText(), 'エンジン');
   await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện / Interface language / 表示言語' }).selectOption('vi');
-  assert.equal(await page.locator('label[for="engine"]').innerText(), 'Công cụ');
+  assert.equal(await page.locator('#toolLabel').innerText(), 'Công cụ');
   await page.getByText('Đã lưu').waitFor();
   assert.equal(await page.getAttribute('html', 'lang'), 'vi');
   const { stored } = await app();
@@ -167,7 +174,7 @@ test('the popup always says what is sent and to which engine', async t => {
   const { page } = await open(t);
   assert.equal(await text(page, 'sentTo'), 'Sent to Google Translate: every message shown, and your draft as you type.');
   assert.deepEqual(await page.locator('#capabilities li').allInnerTexts(), ['No summaries', 'No conversation context']);
-  await page.selectOption('#engine', 'gemini');
+  await chooseEngine(page, 'gemini');
   await page.getByText('Messages are translated with Google Translate').waitFor();
   assert.match(await text(page, 'sentTo'), /^Sent to Google Translate:/);
   await page.fill('#apiKey', 'k');
@@ -203,7 +210,7 @@ test('the key is hidden until asked for', async t => {
   assert.equal(await page.getAttribute('#apiKey', 'type'), 'password');
   await page.getByRole('button', { name: 'Show API key' }).click();
   assert.equal(await page.getAttribute('#apiKey', 'type'), 'text');
-  await page.selectOption('#engine', 'compat');
+  await chooseEngine(page, 'compat');
   assert.equal(await page.getAttribute('#apiKey', 'type'), 'password');
 });
 
@@ -213,7 +220,7 @@ test('every control has a name and nothing overflows in any language or theme', 
     for (const lang of ['auto', 'vi', 'en', 'ja']) {
       await page.selectOption('#uiLang', lang);
       for (const engine of ['google', 'gemini', 'openai', 'zai', 'compat']) {
-        await page.selectOption('#engine', engine);
+        await chooseEngine(page, engine);
         const problems = await page.evaluate(() => {
           const bad = document.documentElement.scrollWidth > innerWidth ? ['page'] : [];
           for (const el of document.querySelectorAll('h1, button, li, p, label, a')) if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) bad.push(el.id || el.textContent);
@@ -238,7 +245,7 @@ test('every control has a name and nothing overflows in any language or theme', 
           // Tương phản chữ tối thiểu 4.5:1
           const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
           const rgb = s => s.match(/[\d.]+/g).map(Number);
-          for (const el of document.querySelectorAll('h1, label, p, a, button, select, input:not([type="checkbox"]), li')) {
+          for (const el of document.querySelectorAll('h1, label, p, a, button, select, input:not([type="checkbox"], [type="radio"]), li')) {
             if (!el.offsetParent) continue;
             let bg = el;
             while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
@@ -353,6 +360,41 @@ test('OpenCode Go requests access to its origin and sends the entered Go key', a
   assert.deepEqual(state.requested, ['https://opencode.ai/*']);
   assert.equal(state.sent.at(-1).type, 'api-test');
   assert.equal(state.sent.at(-1).config.opencodeGoApiKey, 'go-fixture-key');
-  assert.equal(await page.locator('#cliRow').isHidden(), true);
+  assert.equal(await page.locator('#cliOptions').isHidden(), true);
   assert.equal(await page.locator('#baseUrlRow').isHidden(), true);
+});
+
+test('tool chooser supports keyboard, and fallbacks require separate opt-in', async t => {
+  const { page, app } = await open(t);
+  await page.locator('#toolPicker summary').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('[name="tool"][value="google"]').evaluate(el => el === document.activeElement), true);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => app.stored.engine === 'gemini');
+  await chooseEngine(page, 'codex');
+  await page.locator('#cliFailover').waitFor();
+  assert.equal(await page.locator('#cliFailover').isChecked(), false);
+  await page.locator('#cliFailover').check();
+  await page.locator('#failoverTargets').waitFor();
+  assert.equal(await page.locator('[name="fallback"]:checked').count(), 0);
+  await page.locator('[name="fallback"][value="opencode"]').check();
+  assert.deepEqual((await app()).stored.cliFallbacks, ['opencode']);
+  assert.equal((await app()).stored.cliProvider, 'codex');
+});
+
+test('missing CLI displays a separate command and copies it without sending another request', async t => {
+  const command = 'curl -fsSL https://opencode.ai/v2/install | bash';
+  const { page, app } = await open(t, {
+    stored: {engine:'cli',cliProvider:'opencode'},
+    response: {ok:false,errorKey:'errCliMissing',errorParams:{provider:'OpenCode Free',install:command}},
+  });
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: {writeText: async value => {window.copiedCommand = value;}},
+  }));
+  await page.locator('#copyInstall').click();
+  await page.getByRole('button',{name:'Copied'}).waitFor();
+  assert.equal(await page.locator('#installCode').innerText(), command);
+  assert.equal(await page.evaluate(() => window.copiedCommand), command);
+  assert.deepEqual((await app()).sent.map(item => item.type), ['cli-status']);
 });

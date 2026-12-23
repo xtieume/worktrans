@@ -14,7 +14,7 @@ const ENDPOINTS = {
     keyUrl: 'https://aistudio.google.com/apikey',
   },
   openai: {
-    name: 'OpenAI', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
+    name: 'OpenAI', effortField: 'openaiEffort', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
     keyUrl: 'https://platform.openai.com/api-keys',
   },
   zai: {
@@ -22,7 +22,7 @@ const ENDPOINTS = {
     protocol: 'anthropic', baseUrl: DEFAULT_ZAI_BASE_URL, keyUrl: 'https://z.ai/manage-apikey/apikey-list',
   },
   anthropic: {
-    name: 'Anthropic', keyField: 'claudeApiKey', modelField: 'claudeModel', defaultModel: 'claude-haiku-5-5',
+    name: 'Anthropic', effortField: 'claudeApiEffort', keyField: 'claudeApiKey', modelField: 'claudeModel', defaultModel: 'claude-haiku-5-5',
     protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys',
   },
   custom: {
@@ -43,8 +43,8 @@ const ENDPOINTS = {
 // Model mặc định là loại nhanh, rẻ. Với opencode là model miễn phí mà tài liệu ghi không lưu, không dùng để huấn luyện.
 const CLI_PROVIDERS = ['claude', 'codex', 'opencode'];
 Object.assign(ENDPOINTS, {
-  'cli-claude': { name: 'Claude Code', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
-  'cli-codex': { name: 'Codex', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
+  'cli-claude': { name: 'Claude Code', effortField: 'cliClaudeEffort', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
+  'cli-codex': { name: 'Codex', effortField: 'cliCodexEffort', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
   'cli-opencode': { name: 'OpenCode Free', modelField: 'cliOpencodeModel', defaultModel: 'opencode/deepseek-v4.1-flash-free', cli: 'opencode' },
 });
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
@@ -58,12 +58,15 @@ const DEFAULT_SETTINGS = {
   engine: 'google',
   zaiProvider: 'zai',
   cliProvider: 'claude',
+  cliFailover: false,
+  cliFallbacks: [],
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
   zaiDefaultsVersion: 0,
   langDefaults: false,
 };
-for (const { keyField, modelField, urlField, defaultModel = '' } of Object.values(ENDPOINTS)) {
+for (const { keyField, modelField, urlField, effortField, defaultModel = '' } of Object.values(ENDPOINTS)) {
   if (keyField) DEFAULT_SETTINGS[keyField] = '';
+  if (effortField) DEFAULT_SETTINGS[effortField] = '';
   DEFAULT_SETTINGS[modelField] = defaultModel;
   if (urlField) DEFAULT_SETTINGS[urlField] = '';
 }
@@ -143,6 +146,12 @@ function getEndpointId(settings) {
 }
 
 // Cấu hình đầy đủ để gọi API. Thiếu gì thì báo đúng ô đó.
+function effortOptions(id, model) {
+  if (id === 'openai' && model === 'gpt-6-luna') return ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+  if (id === 'anthropic' && model === 'claude-haiku-5-5') return ['low', 'medium', 'high', 'xhigh', 'max'];
+  return [];
+}
+
 function getEndpoint(settings) {
   const id = getEndpointId(settings);
   const { name, keyField, modelField, urlField, defaultModel, protocol, baseUrl: fixedUrl, urlExample } = ENDPOINTS[id];
@@ -156,7 +165,9 @@ function getEndpoint(settings) {
   if (!apiKey) throw new UiError('errMissingKey', { provider });
   const model = (settings[modelField] || defaultModel || '').trim();
   if (!model) throw new UiError('errMissingModel', { provider });
-  return { id, provider, protocol, baseUrl, apiKey, model };
+  const selectedEffort = settings[ENDPOINTS[id].effortField];
+  const effort = effortOptions(id, model).includes(selectedEffort) ? selectedEffort : undefined;
+  return { id, provider, protocol, baseUrl, apiKey, model, effort };
 }
 
 // Điều còn thiếu để engine AI đang chọn chạy được, hoặc null. Google Translate không phải engine AI.

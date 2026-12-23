@@ -282,6 +282,7 @@ async function translateWithEndpoint(prompt, endpoint, maxRetries) {
   );
   await requireHostAccess(endpoint.baseUrl);
   if (endpoint.id === 'opencode-go') endpoint = { ...endpoint, sessionId: `ses_${crypto.randomUUID()}` };
+  if (endpoint.effort && endpoint.id === 'anthropic') return send({ output_config: { effort: endpoint.effort } });
   if (!isGlm(endpoint)) return send({});
   try {
     return await send({ thinking: { type: 'disabled' } });
@@ -330,18 +331,67 @@ const CLI_COMMANDS = {
 };
 
 async function callCli(settings, op, prompt) {
-  const { name: provider, cli, modelField, defaultModel } = ENDPOINTS[getEndpointId(settings)];
-  const request = { id: ++cliLastId, op, cli, ...(prompt && { ...prompt, model: (settings[modelField] || defaultModel).trim() }) };
+  const { name: provider, cli, modelField, effortField, defaultModel } = ENDPOINTS[getEndpointId(settings)];
+  const request = { id: ++cliLastId, op, cli, ...(prompt && { ...prompt, model: (settings[modelField] || defaultModel).trim(), effort: settings[effortField] || undefined }) };
   const reply = await new Promise(resolve => {
     cliCalls.set(request.id, resolve);
-    cliPort ??= openCliPort();
-    cliPort.postMessage(request);
+    try {
+      cliPort ??= openCliPort();
+      cliPort.postMessage(request);
+    } catch {
+      cliCalls.delete(request.id);
+      resolve({ ok: false, code: 'host-stopped' });
+    }
   });
   if (reply.ok) return reply;
   if (reply.code === 'timeout') throw new UiError('errTimeout', { provider, seconds: 60 });
   const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...CLI_COMMANDS[cli], detail: reply.detail || reply.code });
   // Tự gợi ý trả lời phải dừng khi gọi tiếp cũng vô ích.
+  err.cliCode = reply.code;
   err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, tool: 403 }[reply.code];
+  throw err;
+}
+
+const cliQuotaUntil = new Map();
+const CLI_QUOTA_PAUSE_MS = 5 * 60_000;
+
+async function sendViaCli(cfg, prompt) {
+  const primary = ENDPOINTS[getEndpointId(cfg)].cli;
+  if (!cfg.cliFailover) return (await callCli(cfg, 'run', prompt)).text;
+
+  const quotaPaused = cli => (cliQuotaUntil.get(cli) || 0) > Date.now();
+  const pause = cli => cliQuotaUntil.set(cli, Date.now() + CLI_QUOTA_PAUSE_MS);
+  const report = async fallback => {
+    await chrome.storage.session?.set({ cliFailoverStatus: { primary, fallback, expiresAt: cliQuotaUntil.get(primary) } }).catch(() => {});
+  };
+  if (!quotaPaused(primary)) {
+    try { return (await callCli(cfg, 'run', prompt)).text; }
+    catch (err) {
+      if (err.cliCode !== 'limit') throw err;
+      pause(primary);
+    }
+  }
+
+  for (const cli of CLI_PROVIDERS) {
+    if (cli === primary || quotaPaused(cli)) continue;
+    const current = await loadSettings();
+    if (!current.cliFailover || current.engine !== 'cli' || current.cliProvider !== primary) break;
+    if (!Array.isArray(current.cliFallbacks) || !current.cliFallbacks.includes(cli)) continue;
+    const candidate = { ...current, cliProvider: cli };
+    try {
+      await callCli(candidate, 'status');
+      if (quotaPaused(cli)) continue;
+      await report(cli);
+      return (await callCli(candidate, 'run', prompt)).text;
+    } catch (err) {
+      if (err.cliCode === 'limit') { pause(cli); continue; }
+      if (['no-cli', 'no-login'].includes(err.cliCode)) continue;
+      throw err;
+    }
+  }
+  await report(null);
+  const err = new UiError('errCliFallbackExhausted');
+  err.status = 429;
   throw err;
 }
 
@@ -364,7 +414,7 @@ async function listModels(settings) {
 
 async function testTranslation(settings) {
   const prompt = buildPrompt(testSample(settings.targetLang), settings.targetLang);
-  return settings.engine === 'cli' ? sendToAi(settings, prompt) : translateWithEndpoint(prompt, getEndpoint(settings));
+  return settings.engine === 'cli' ? callCli(settings, 'run', prompt).then(reply => reply.text) : translateWithEndpoint(prompt, getEndpoint(settings));
 }
 
 const VIETNAMESE_RE = /[đ]|[aeiouy][\u0300-\u0303\u0306\u0309\u031b\u0323]/iu; // sau khi tách dấu (NFD)
@@ -393,7 +443,7 @@ function hasStrayCjk(output, source, target) {
 // Gọi engine AI đang chọn, hoặc trả null khi chưa có engine AI nào.
 function sendToAi(cfg, prompt, maxRetries) {
   const endpointId = getEndpointId(cfg);
-  if (ENDPOINTS[endpointId]?.cli) return callCli(cfg, 'run', prompt).then(reply => reply.text);
+  if (ENDPOINTS[endpointId]?.cli) return sendViaCli(cfg, prompt);
   if (endpointId === 'gemini' && cfg.geminiApiKey) {
     return translateWithGemini(prompt, cfg.geminiApiKey, cfg.geminiModel || ENDPOINTS.gemini.defaultModel);
   }
@@ -401,7 +451,7 @@ function sendToAi(cfg, prompt, maxRetries) {
     const endpoint = { ...getEndpoint(cfg), baseUrl: 'https://api.openai.com/v1' };
     // Model mặc định tự suy luận nếu không tắt. Model khác có thể từ chối tham số này nên không gửi.
     return translateWithChatCompletions(prompt, endpoint,
-      endpoint.model === ENDPOINTS.openai.defaultModel ? { reasoning_effort: 'none' } : {});
+      endpoint.model === ENDPOINTS.openai.defaultModel ? { reasoning_effort: endpoint.effort || 'none' } : {});
   }
   return ENDPOINTS[endpointId]?.protocol ? translateWithEndpoint(prompt, getEndpoint(cfg), maxRetries) : null;
 }
@@ -513,10 +563,14 @@ async function handleTranslate(text, target, context, mode) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'cli-status', 'api-models', 'api-test'].includes(msg.type)) return;
+  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'cli-status', 'cli-efforts', 'api-models', 'api-test'].includes(msg.type)) return;
 
   Promise.resolve().then(async () => {
     if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
+    if (msg.type === 'cli-efforts' && ['claude', 'codex'].includes(msg.config?.cliProvider)) {
+      const result = await callCli({ engine: 'cli', cliProvider: msg.config.cliProvider }, 'models');
+      return { ok: true, efforts: result.efforts };
+    }
     if (msg.type === 'cli-status') return callCli(msg.config, 'status').then(() => ({ ok: true }));
     if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
     if (msg.type === 'suggest') return { ok: true, suggestions: await handleSuggest(msg.text, msg.context) };
