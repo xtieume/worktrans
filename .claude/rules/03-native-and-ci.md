@@ -1,0 +1,17 @@
+---
+description: Native messaging host security, macOS/Windows portability, and CI/testing standards.
+paths:
+  - "native/**"
+  - ".github/**"
+  - "tests/**"
+---
+
+# 03 — Native Bridge and CI
+
+- **Security boundary (`native/host.mjs`):**
+  - Validate `allowedOrigins` strictly against `chrome-extension://[a-p]{32}/` and exit non-zero on foreign origins.
+  - Pass untrusted prompt text via `stdin` only; disable all CLI tools/MCPs/hooks/session persistence and abort immediately if a CLI emits any tool-use event.
+  - Never persist user messages, credentials, or API keys to disk or logs.
+- **Local allowlist invariant:** never drop either registered unpacked extension ID (`iemgnccpgjdhpkbdjmkmbaalommbhokm` and `okdeeacflgbkklebnpnhgohkmdifhecf`) when reinstalling the local bridge.
+- **Cross-platform support:** `native/install.mjs` and `native/host.mjs` support macOS (`host.sh` + `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`) and Windows (`host.cmd` + `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.worktrans.cli`). Keep `tests/native.test.cjs` passing on macOS, Linux, and Windows (`windows-latest` verifies `.cmd` launcher, Registry registration, manifest JSON, and length-prefixed Native Messaging handshake with a mock CLI).
+- **CI workflows:** `.github/workflows/ci.yml` runs tests on `ubuntu-latest`, `macos-latest`, and `windows-latest`; `.github/workflows/release.yml` validates package contents via `.github/scripts/package.sh` (only extension runtime files + `LICENSE`).
