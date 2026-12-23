@@ -937,6 +937,7 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   assert.equal(await page.locator('.cwt-free-title').innerText(), 'Dịch nhanh');
   assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
   assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).boxShadow), 'none');
   assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').count(), 1);
   assert.equal(await page.locator('.cwt-free-source-label').innerText(), 'Văn bản gốc');
   assert.equal(await page.locator('.cwt-free-empty').innerText(), 'Bản dịch sẽ hiện ở đây…');

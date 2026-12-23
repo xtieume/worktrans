@@ -414,10 +414,11 @@
   outline-offset: 2px;
 }
 .cwt-free-dir[hidden] { display: none; }
-.cwt-free-dir .cwt-free-lang-select {
+.cwt-free-popover .cwt-free-dir select.cwt-free-lang-select {
   appearance: none;
   field-sizing: content;
   height: 24px;
+  margin: 0;
   padding: 0 22px 0 2px;
   border: 0;
   border-radius: 999px;
@@ -425,6 +426,8 @@
   background-image: var(--cwt-chevron);
   background-repeat: no-repeat;
   background-position: right 7px center;
+  box-shadow: none;
+  text-shadow: none;
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -432,6 +435,9 @@
   line-height: 24px;
   cursor: pointer;
   outline: none;
+}
+.cwt-free-popover .cwt-free-dir select.cwt-free-lang-select:is(:hover, :focus, :active) {
+  box-shadow: none;
 }
 /* Menu xổ xuống dùng <select> thật theo đúng style Worktrans (theme.css). */
 @supports (appearance: base-select) {
@@ -547,15 +553,17 @@
   gap: 5px;
 }
 /* Ô nhập: viền focus 1 lớp mềm mại chuẩn Worktrans, bỏ hoàn toàn viền kép. */
-.cwt-free-input {
+.cwt-free-popover textarea.cwt-free-input {
   width: 100%;
   box-sizing: border-box;
   min-height: 112px;
   max-height: 40vh;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--cwt-line);
   border-radius: 10px;
   background: var(--cwt-surface);
+  box-shadow: none;
   color: var(--cwt-text);
   font: inherit;
   font-size: 13px;
@@ -569,8 +577,7 @@
   color: var(--cwt-muted);
   opacity: 1;
 }
-.cwt-free-input:focus,
-.cwt-free-input:focus-visible {
+.cwt-free-popover textarea.cwt-free-input:is(:focus, :focus-visible) {
   outline: none;
   border-color: var(--cwt-accent);
   background: var(--cwt-bg);
