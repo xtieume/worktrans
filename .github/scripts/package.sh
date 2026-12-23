@@ -1,25 +1,19 @@
 #!/usr/bin/env bash
-# Đóng gói extension: package.sh X.Y.Z [thư mục đích]. In đường dẫn file zip.
+# Đóng gói extension theo version trong manifest.json: package.sh [thư mục đích]. In đường dẫn file zip.
 set -euo pipefail
-version=$1
-out=$(cd "${2:-.}" && pwd)
+out=$(cd "${1:-.}" && pwd)
 cd "$(dirname "$0")/../.."
+version=$(node -p 'JSON.parse(fs.readFileSync("manifest.json", "utf8")).version')
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 mkdir "$stage/icons"
-cp ./*.js ./*.css ./*.html LICENSE "$stage"
+cp ./*.js ./*.css ./*.html manifest.json LICENSE "$stage"
 cp icons/*.png "$stage/icons"
 (cd _locales && find . -name messages.json) | while read -r file; do
   mkdir -p "$stage/_locales/$(dirname "$file")"
   cp "_locales/$file" "$stage/_locales/$file"
 done
-# Version chỉ ghi vào bản đóng gói, manifest trong repo giữ nguyên.
-VERSION=$version node -e '
-  const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
-  manifest.version = process.env.VERSION;
-  fs.writeFileSync(process.argv[1], JSON.stringify(manifest, null, 2) + "\n");
-' "$stage/manifest.json"
 
 zip="$out/worktrans-v$version.zip"
 rm -f "$zip"
