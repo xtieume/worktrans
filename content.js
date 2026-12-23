@@ -1139,11 +1139,27 @@
     if (!row || !row.isConnected) return;
     const width = row.getBoundingClientRect().width;
     const narrow = width > 0 && width < COMPOSER_COMPACT_WIDTH;
+    const sendBtn = row.querySelector(SEND_BTN_SELECTOR);
+    const sendHeight = sendBtn ? Math.round(sendBtn.getBoundingClientRect().height) : 0;
+    const matchedHeight = sendHeight >= 24 && sendHeight <= 40 ? sendHeight : 0;
     // Chỉ nút Dịch nhanh thu gọn thành icon khi khung hẹp; nút "Gửi bản dịch" luôn giữ nguyên chữ rõ ràng.
-    row.querySelectorAll('.cwt-free-btn').forEach(btn => btn.classList.toggle('cwt-compact', narrow));
+    row.querySelectorAll('.cwt-free-btn').forEach(btn => {
+      btn.classList.toggle('cwt-compact', narrow);
+      if (matchedHeight) {
+        btn.style.height = `${matchedHeight}px`;
+        btn.style.minHeight = `${matchedHeight}px`;
+        btn.style.width = narrow ? `${matchedHeight}px` : '';
+      } else if (!narrow) {
+        btn.style.width = '';
+      }
+    });
     row.querySelectorAll('.cwt-send-btn').forEach(btn => {
       btn.classList.remove('cwt-compact');
       btn.classList.toggle('cwt-tight', narrow);
+      if (matchedHeight) {
+        btn.style.height = `${matchedHeight}px`;
+        btn.style.minHeight = `${matchedHeight}px`;
+      }
     });
   }
 

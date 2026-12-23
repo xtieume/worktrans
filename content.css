@@ -132,11 +132,10 @@
   justify-content: center;
   gap: 5px;
   flex: 0 0 auto;
-  height: 28px;
-  min-height: 28px;
-  max-height: 32px;
+  height: 32px;
+  min-height: 32px;
   margin-right: 6px;
-  padding: 0 9px;
+  padding: 0 10px;
   border: 1px solid #1f3a5f;
   border-radius: 4px;
   background: #fff;
@@ -168,24 +167,24 @@
   line-height: 1;
 }
 .cwt-send-translated.cwt-compact {
-  width: 28px;
-  margin-right: 0;
+  width: 32px;
+  margin-right: 6px;
   padding: 0;
   gap: 0;
 }
 .cwt-send-translated.cwt-compact .cwt-btn-label {
   display: none;
 }
-/* Ở khung hẹp cạnh Side Panel, nút Gửi bản dịch giữ nguyên chữ rõ ràng và thu gọn khoảng đệm để không tràn khung. */
+/* Ở khung hẹp cạnh Side Panel, nút Gửi bản dịch giữ nguyên chữ rõ ràng, giữ khoảng cách với các nút kế cận và thu gọn nhẹ đệm trong. */
 .cwt-send-btn.cwt-tight {
-  margin-right: 0;
-  padding: 0 6px;
+  margin-right: 6px;
+  padding: 0 8px;
   gap: 4px;
   font-size: 12px;
 }
 .cwt-send-btn.cwt-tight .cwt-btn-icon {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
 }
 
 /* Hệ màu Worktrans v1.2.0 dùng chung cho Toast và khung Dịch tự do (đồng bộ sáng/tối, không ảnh hưởng trang Chatwork). */

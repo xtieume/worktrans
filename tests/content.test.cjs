@@ -777,10 +777,11 @@ test('an invalidated runtime clears stale replies and prevents further sends', a
 });
 
 test('composer action buttons keep Send translation label visible while Quick translate compacts in a narrow Chatwork bar', async t => {
+  // Mô phỏng thanh soạn tin Chatwork thật: không có CSS gap trên hàng flex, nút Send cao 32px
   const narrowComposer = `
-    <div id="composerBar" style="display:flex;align-items:center;gap:6px;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
+    <div id="composerBar" style="display:flex;align-items:center;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
       <label id="enterOpt" style="margin-right:auto;white-space:nowrap;font-size:12px;"><input type="checkbox"> Press Enter to send</label>
-      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:28px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
+      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:32px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
     </div>
     <textarea id="_chatText"></textarea>
   `;
@@ -788,25 +789,29 @@ test('composer action buttons keep Send translation label visible while Quick tr
   await page.locator('.cwt-free-btn').waitFor();
 
   const wide = await page.evaluate(() => {
+    const sendH = Math.round(document.getElementById('sendBtn').getBoundingClientRect().height);
     const btns = [...document.querySelectorAll('.cwt-send-translated')];
-    return btns.map(b => ({
-      compact: b.classList.contains('cwt-compact'),
-      height: Math.round(b.getBoundingClientRect().height),
-      nowrap: getComputedStyle(b).whiteSpace,
-      hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
-      labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
-      text: b.querySelector('.cwt-btn-label').textContent,
-    }));
+    return {
+      sendH,
+      btns: btns.map(b => ({
+        compact: b.classList.contains('cwt-compact'),
+        height: Math.round(b.getBoundingClientRect().height),
+        nowrap: getComputedStyle(b).whiteSpace,
+        hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
+        labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
+        text: b.querySelector('.cwt-btn-label').textContent,
+      })),
+    };
   });
-  assert.equal(wide.length, 2);
-  for (const item of wide) {
+  assert.equal(wide.btns.length, 2);
+  for (const item of wide.btns) {
     assert.equal(item.compact, false);
-    assert.ok(item.height <= 32, `wide height ${item.height}`);
+    assert.equal(item.height, wide.sendH, `wide height ${item.height} must match Send ${wide.sendH}`);
     assert.equal(item.nowrap, 'nowrap');
     assert.equal(item.hasIcon, true);
     assert.equal(item.labelVisible, true);
   }
-  assert.equal(wide[1].text, 'Gửi bản dịch');
+  assert.equal(wide.btns[1].text, 'Gửi bản dịch');
 
   // Narrow composer bar (simulating Chrome Side Panel open beside Chatwork)
   await page.evaluate(() => { document.getElementById('composerBar').style.width = '360px'; });
@@ -831,13 +836,18 @@ test('composer action buttons keep Send translation label visible while Quick tr
     const sendInfo = info(sendTrans);
     const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const overlaps = [freeInfo.rect, sendInfo.rect].some(r => hit(r, enter) || hit(r, send)) || hit(freeInfo.rect, sendInfo.rect);
-    return { freeInfo, sendInfo, overlaps };
+    const gapBetweenButtons = Math.round(sendInfo.rect.left - freeInfo.rect.right);
+    const gapToSend = Math.round(send.left - sendInfo.rect.right);
+    return { freeInfo, sendInfo, sendH: Math.round(send.height), overlaps, gapBetweenButtons, gapToSend };
   });
   assert.equal(narrow.overlaps, false);
-  // Nút Dịch nhanh thu gọn thành icon gọn gàng
+  // Luôn có khoảng cách rõ ràng giữa 2 nút và với nút Send, cùng chiều cao khớp nút Send
+  assert.ok(narrow.gapBetweenButtons >= 5, `gap between Quick and Send translation (${narrow.gapBetweenButtons}px)`);
+  assert.ok(narrow.gapToSend >= 5, `gap between Send translation and Send (${narrow.gapToSend}px)`);
+  // Nút Dịch nhanh thu gọn thành icon vuông khớp chiều cao nút Send
   assert.equal(narrow.freeInfo.compact, true);
   assert.equal(narrow.freeInfo.labelHidden, true);
-  assert.ok(narrow.freeInfo.rect.height <= 32, `narrow free height ${narrow.freeInfo.rect.height}`);
+  assert.equal(Math.round(narrow.freeInfo.rect.height), narrow.sendH);
   assert.ok(narrow.freeInfo.title.length > 0 && narrow.freeInfo.ariaLabel.length > 0);
   // Kiểm tra nút Send không tràn ra ngoài mép phải của thanh 360px
   const barRight = await page.evaluate(() => document.getElementById('composerBar').getBoundingClientRect().right);
@@ -849,7 +859,7 @@ test('composer action buttons keep Send translation label visible while Quick tr
   assert.equal(narrow.sendInfo.labelText, 'Gửi bản dịch');
   assert.equal(narrow.sendInfo.nowrap, 'nowrap');
   assert.ok(narrow.sendInfo.fontSize >= 12, `send fontSize ${narrow.sendInfo.fontSize}`);
-  assert.ok(narrow.sendInfo.rect.height <= 32, `narrow send height ${narrow.sendInfo.rect.height}`);
+  assert.equal(Math.round(narrow.sendInfo.rect.height), narrow.sendH);
 
   // Đổi sang tiếng Anh và tiếng Nhật: chữ trên nút Gửi bản dịch vẫn hiện đúng và rõ ràng
   await page.evaluate(() => window.changeSettings({ uiLang: { oldValue: 'vi', newValue: 'en' } }));
