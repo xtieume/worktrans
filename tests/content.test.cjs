@@ -928,7 +928,8 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   assert.equal(await page.locator('.cwt-free-empty').innerText(), 'Bản dịch sẽ hiện ở đây…');
   assert.equal(await page.locator('.cwt-free-popover .cwt-compose-copy').isDisabled(), true);
 
-  // Ô nhập lấy focus nhưng không có outline kép (chỉ dùng border + box-shadow 1 lớp)
+  // Đợi sự kiện toggle (bất đồng bộ theo đặc tả Popover API) đưa focus vào ô nhập, rồi kiểm tra không có outline kép
+  await page.waitForFunction(() => document.activeElement?.classList.contains('cwt-free-input'));
   const focusStyle = await page.locator('.cwt-free-input').evaluate(el => {
     const s = getComputedStyle(el);
     return { active: document.activeElement === el, outlineStyle: s.outlineStyle, boxShadow: s.boxShadow };
