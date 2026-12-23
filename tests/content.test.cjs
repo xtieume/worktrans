@@ -809,6 +809,51 @@ test('Shift+click translates and summarizes again instead of toggling or reusing
     ['translate', undefined], ['translate', true], ['summarize', undefined], ['summarize', true]]);
 });
 
+test('a failed redo does not leave the old translation or summary on an edited message', async t => {
+  const page = await fixture(t, message(1, 'Meet at 3'));
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  // Tin không đổi thì dịch lại hỏng vẫn giữ bản dịch đang có.
+  await page.evaluate(() => {
+    const ok = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (msg, cb) => { chrome.runtime.sendMessage = ok; cb({ ok: false, errorKey: 'errCliNoHost' }); };
+  });
+  // Nút Preview và khối tệp do Chatwork thêm sau không phải là sửa tin.
+  await page.evaluate(() => document.querySelector('._message pre').insertAdjacentHTML('beforeend', '<a data-url="https://a.example">Preview</a><a class="_filePreviewButton" href="#f">file.png</a>'));
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast-close').click();
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), true);
+  await summarize(page);
+  await page.getByText('- summary').waitFor();
+  await page.evaluate(() => {
+    const pre = document.querySelector('._message pre');
+    const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) n.data = n.data.replace('Meet at 3', 'Meet at 5');
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' });
+  });
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), false);
+  assert.equal(await page.locator('._message pre').isVisible(), true);
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.waitForFunction(() => !document.querySelector('.cwt-summary-text').textContent.includes('- summary'));
+});
+
+test('a failed redo drops a translation whose link was edited', async t => {
+  const page = await fixture(t, message(1, 'See <a href="https://a.example/old">doc</a> now'));
+  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: true, translated: msg.text }); });
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  await page.evaluate(() => {
+    document.querySelector('._message pre a').href = 'https://a.example/new';
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' });
+  });
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), false);
+});
+
 test('composer buttons recreated in the same row stay compact, and a leaving Toast is not reused', async t => {
   const page = await fixture(t, `<div style="width:420px">${composer}</div>`);
   const compact = () => page.locator('.cwt-free-btn').evaluate(el => el.classList.contains('cwt-compact'));

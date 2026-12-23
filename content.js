@@ -169,7 +169,7 @@
     });
   }
 
-  // options: { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không lưu.
+  // options: { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không đọc cũng không lưu.
   function sendTranslateRequest(text, target, context, options) {
     return sendRequest({ type: 'translate', text, target, context, ...options });
   }
@@ -396,6 +396,13 @@
     if (btn) setBtnState(btn, state);
   }
 
+  // Chữ và link gốc của chính tin này, để biết tin đã bị sửa. Bỏ nút Preview và khối tệp vì Chatwork có thể thêm chúng sau.
+  function rawContent(messageEl) {
+    const pre = messageEl.querySelector(TEXT_SELECTOR)?.cloneNode(true);
+    pre?.querySelectorAll(`button, a[data-url]:not([href]), ${FILE_SELECTOR}`).forEach(el => el.remove());
+    return pre && JSON.stringify([pre.textContent, [...pre.querySelectorAll('a[href]')].map(a => a.getAttribute('href'))]);
+  }
+
   // Gọi API (nếu chưa có cache đúng ngôn ngữ). Kiểm tra cache lúc thực sự chạy,
   // vì task trong hàng đợi có thể đã bị bản dịch bấm tay làm trước.
   async function fetchTranslation(messageEl, pre, target, fresh) {
@@ -404,6 +411,7 @@
 
     // Chỉ có ảnh thì không dịch nhãn tải file và không ẩn preview gốc.
     const { text, links, context, header } = prepareTranslation(messageEl);
+    const raw = rawContent(messageEl);
     const version = settingsVersion;
     if (!text) return null;
     const items = [...header, ...links.values()].map(item => typeof item === 'string' ? item : [item.href, item.label, item.name, !!item.preview]);
@@ -428,7 +436,7 @@
     const node = buildTranslatedNode(pre, restoreLinkLines(restoreLineBreaks(res.translated, text), text), links, header);
     node.style.display = 'none';
     pre.insertAdjacentElement('beforebegin', node);
-    const entry = { node, lang: target, sourceKey, fromCache: Boolean(res.cached) };
+    const entry = { node, lang: target, sourceKey, raw, fromCache: Boolean(res.cached) };
     translateCache.set(messageEl, entry);
     return entry;
   }
@@ -497,6 +505,9 @@
         await translateMessage(messageEl, pre, true, e.shiftKey);
       } catch (err) {
         showToast(['translateFailedWith', { error: uiErrorParam(err) }], 'error');
+        // Tin đã bị sửa mà dịch lại hỏng: đừng để bản dịch của nội dung cũ nằm lại.
+        const shown = translateCache.get(messageEl);
+        if (shown && messageEl.dataset.cwtState === 'translated' && shown.raw !== rawContent(messageEl)) showOriginal(messageEl, pre);
       }
     });
 
@@ -669,7 +680,7 @@
       const version = settingsVersion;
       let summary = '';
       let notice = null; // chữ của giao diện, khác với nội dung tóm tắt
-      const again = e.shiftKey && node?.isConnected; // tóm tắt lại mà lỗi thì giữ bản đang có
+      const again = e.shiftKey && node?.isConnected && cached?.text === text; // tóm tắt lại mà lỗi thì giữ bản đang có, trừ khi tin đã bị sửa
       if (text) {
         if (!e.shiftKey && cached?.text === text && cached.version === version) {
           summary = cached.summary;

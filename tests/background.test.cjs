@@ -1496,6 +1496,9 @@ test('TC-CACHE-009: fresh requests replace the saved result; drafts, Quick trans
   const reused = await ask();
   assert.equal(reused.cached, true);
   assert.equal(reused.translated, again.translated);
+  // Bản nháp cũng không đọc kết quả đã lưu.
+  assert.equal((await ask({ draft: true })).cached, undefined);
+  assert.equal(getCalls(), 7);
 });
 
 test('TC-CACHE-011: a fallback tool result is not saved under the main tool', async () => {

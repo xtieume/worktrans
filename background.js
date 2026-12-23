@@ -643,8 +643,9 @@ function flushResultCache() {
   return resultCacheWriteChain;
 }
 
-// fresh: người dùng bấm làm lại nên bỏ qua kết quả đã lưu. canStore: kiểm tra sau khi chạy xong, trả false thì không lưu.
-async function withResultCache(parts, compute, { fresh = false, canStore = () => true } = {}) {
+// noStore: không đọc, không lưu, không dùng chung với yêu cầu khác. fresh: người dùng bấm làm lại nên bỏ qua kết quả đã lưu. canStore: kiểm tra sau khi chạy xong, trả false thì không lưu.
+async function withResultCache(parts, compute, { noStore = false, fresh = false, canStore = () => true } = {}) {
+  if (noStore) return { value: await compute(), cached: false };
   await loadResultCache();
   const key = await hashCacheKey(parts);
   const now = Date.now();
@@ -702,7 +703,7 @@ async function handleSuggestWithMeta(text, context, { noStore } = {}) {
       }
       throw new UiError('errSuggestFormat');
     },
-    { canStore: () => !noStore && !cfg.usedFallback },
+    { noStore, canStore: () => !cfg.usedFallback },
   );
   return { suggestions, cached };
 }
@@ -768,7 +769,7 @@ async function handleQuickTranslate(text, explicitTarget) {
 }
 
 // mode 'summarize': tóm tắt thay vì dịch, chỉ engine AI làm được
-// fresh: dịch lại, bỏ qua kết quả đã lưu. noStore: chữ đang gõ hoặc cửa sổ ẩn danh, không lưu xuống máy.
+// fresh: dịch lại, bỏ qua kết quả đã lưu. noStore: chữ đang gõ hoặc cửa sổ ẩn danh, không đọc cũng không lưu kết quả trên máy.
 async function handleTranslateWithMeta(text, target, context, mode, { fresh, noStore } = {}) {
   const cfg = await loadSettings();
   let faulty = false; // vẫn hiện cho người dùng, nhưng lần sau phải dịch lại
@@ -808,7 +809,7 @@ async function handleTranslateWithMeta(text, target, context, mode, { fresh, noS
       faulty = hasStrayCjk(again, text, target) || wrongScript(again, target);
       return faulty ? result : again;
     },
-    { fresh, canStore: () => !noStore && !faulty && !cfg.usedFallback },
+    { noStore, fresh, canStore: () => !faulty && !cfg.usedFallback },
   );
   return { translated, cached };
 }

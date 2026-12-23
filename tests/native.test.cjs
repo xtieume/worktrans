@@ -483,7 +483,8 @@ test('a killed bridge leaves no Cursor data behind', { skip: process.platform ==
   const host = fixture(t);
   const binDir = path.join(host.dir, '.local', 'bin');
   mkdirSync(binDir, { recursive: true });
-  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\necho secret > "$CURSOR_DATA_DIR/chat"\necho $$ > "$HOME/pid"\nexec sleep 30\n', { mode: 0o700 });
+  // Đọc hết stdin rồi mới ghi `chat`: host báo pid cho tiến trình dọn trước khi gửi nội dung, nên test kill host lúc đó là an toàn.
+  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\necho $$ > "$HOME/pid"\ncat > /dev/null\necho secret > "$CURSOR_DATA_DIR/chat"\nexec sleep 30\n', { mode: 0o700 });
   const child = host.spawnHost();
   t.after(() => child.kill('SIGKILL'));
   const work = path.join(host.dir, 'work');
