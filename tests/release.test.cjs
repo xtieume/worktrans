@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const script = name => path.join(root, '.github/scripts', name);
 const manifestVersion = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
 
-test('a release uses the manifest version only when it is newer than the latest tag', t => {
+test('a release uses the manifest version only when it is newer than the latest tag', { skip: process.platform === 'win32' }, t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
@@ -62,7 +62,7 @@ test('a release uses the manifest version only when it is newer than the latest 
   assert.equal(run().version, '');
 });
 
-test('the package holds only the extension files and the license', t => {
+test('the package holds only the extension files and the license', { skip: process.platform === 'win32' }, t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const zip = execFileSync(script('package.sh'), [dir], { encoding: 'utf8' }).trim();

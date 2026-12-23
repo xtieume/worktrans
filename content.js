@@ -997,19 +997,62 @@
 
   // Nút "Gửi bản dịch" cạnh nút Gửi thật: thay phần mình gõ bằng bản dịch (giữ thẻ reply/To) rồi bấm Gửi thật.
   const SEND_BTN_SELECTOR = '[data-testid="timeline_send-message-button"]';
+  const COMPOSER_COMPACT_WIDTH = 480;
+  const QUICK_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 6h9M8.5 4v2m2.5 0c-.8 3.5-3.2 6.5-6.5 8"/><path d="M6.5 9.5c1.1 1.7 2.8 3.3 4.8 4.4"/><path d="M13.5 20l3.2-8.5L20 20m-5.3-2.5h4.1"/></svg>';
+  const SEND_TRANS_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M21 3 10 14"/><path d="M21 3l-6.5 18-3.5-7-7-3.5L21 3Z"/></svg>';
+
+  let composerResizeObserver = null;
+  let observedComposerRow = null;
+
+  function buildComposerActionButton(className, iconSvg, textKey, titleKey) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    const icon = document.createElement('span');
+    icon.className = 'cwt-btn-icon';
+    icon.innerHTML = iconSvg;
+    const label = document.createElement('span');
+    label.className = 'cwt-btn-label';
+    setUi(label, { text: [textKey] });
+    setUi(btn, { title: [titleKey], label: [textKey] });
+    btn.append(icon, label);
+    return btn;
+  }
+
+  function updateComposerButtonCompactness(row) {
+    if (!row || !row.isConnected) return;
+    const buttons = row.querySelectorAll('.cwt-send-translated');
+    if (!buttons.length) return;
+    const width = row.getBoundingClientRect().width;
+    const compact = width > 0 && width < COMPOSER_COMPACT_WIDTH;
+    buttons.forEach(btn => btn.classList.toggle('cwt-compact', compact));
+  }
+
+  function observeComposerRow(row) {
+    if (!row || observedComposerRow === row) return;
+    observedComposerRow = row;
+    composerResizeObserver?.disconnect();
+    if (typeof ResizeObserver === 'function') {
+      composerResizeObserver = new ResizeObserver(() => updateComposerButtonCompactness(row));
+      composerResizeObserver.observe(row);
+    }
+    updateComposerButtonCompactness(row);
+  }
 
   function ensureSendTranslatedButton() {
     const sendBtn = document.querySelector(SEND_BTN_SELECTOR);
     if (!sendBtn || document.querySelector('.cwt-send-translated')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cwt-send-translated';
-    setUi(btn, { text: ['sendTranslation'], title: ['sendTranslationTitle'] });
+    const btn = buildComposerActionButton('cwt-send-translated', SEND_TRANS_ICON_SVG, 'sendTranslation', 'sendTranslationTitle');
     btn.addEventListener('click', sendTranslated);
     // flex row > [checkbox Enter, <div> > wrapper(nút Gửi + dropdown)]: chèn cạnh <div> ngoài cùng để nằm cùng hàng
     const group = sendBtn.parentElement.parentElement || sendBtn.parentElement;
     group.insertAdjacentElement('beforebegin', btn);
     btn.insertAdjacentElement('beforebegin', createFreeTranslateButton());
+    observeComposerRow(group.parentElement);
   }
 
   // Nút "Dịch nhanh": popover nhỏ để gõ dịch tự do, không đụng tới ô chat.
@@ -1070,10 +1113,7 @@
   }
 
   function createFreeTranslateButton() {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cwt-send-translated cwt-free-btn';
-    setUi(btn, { text: ['quickTranslate'], title: ['quickTranslateTitle'] });
+    const btn = buildComposerActionButton('cwt-send-translated cwt-free-btn', QUICK_ICON_SVG, 'quickTranslate', 'quickTranslateTitle');
     const pop = getFreePopover();
     btn.popoverTargetElement = pop;
     // mở ngay phía trên nút, căn mép phải theo nút

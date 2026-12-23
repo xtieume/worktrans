@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Cài: node native/install.mjs          Gỡ: node native/install.mjs --uninstall
 // Mặc định chỉ cấp quyền cho extension chứa script. Có thể chỉ định thêm một bản cài với --allow-folder.
-// Host được chép ra ngoài vì macOS có thể chặn chương trình do Chrome mở đọc file trong Desktop, Documents.
+// Host được chép ra ngoài vì macOS/Windows có thể chặn Chrome chạy file trong Desktop/Documents.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -9,19 +10,33 @@ import path from 'node:path';
 
 const NAME = 'com.worktrans.cli';
 const option = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-const support = path.join(homedir(), 'Library/Application Support');
-const base = path.resolve(option('--base') || path.join(support, 'worktrans-cli'));
-const hosts = path.resolve(option('--hosts') || path.join(support, 'Google/Chrome/NativeMessagingHosts'));
-const registration = path.join(hosts, `${NAME}.json`);
+const isWin = process.platform === 'win32';
+const isMac = process.platform === 'darwin';
 
-if (process.platform !== 'darwin') {
-  console.error('Bản thử này chỉ cài được trên macOS.');
+if (!isMac && !isWin) {
+  console.error('Cầu nối tài khoản trên máy hiện hỗ trợ macOS và Windows.');
   process.exit(1);
 }
+
+const defaultBase = isWin
+  ? path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppData', 'Local'), 'worktrans-cli')
+  : path.join(homedir(), 'Library/Application Support/worktrans-cli');
+const defaultHosts = isWin
+  ? defaultBase
+  : path.join(homedir(), 'Library/Application Support/Google/Chrome/NativeMessagingHosts');
+
+const base = path.resolve(option('--base') || defaultBase);
+const hosts = path.resolve(option('--hosts') || defaultHosts);
+const registration = path.join(hosts, `${NAME}.json`);
+const regKey = option('--reg-key') || `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NAME}`;
+
 if (process.argv.includes('--uninstall')) {
+  if (isWin) {
+    try { execFileSync('reg', ['delete', regKey, '/f'], { stdio: 'ignore' }); } catch { /* đã gỡ */ }
+  }
   rmSync(registration, { force: true });
   rmSync(base, { recursive: true, force: true });
-  console.log(`Đã gỡ:\n  ${registration}\n  ${base}`);
+  console.log(`Đã gỡ:\n  ${registration}\n  ${base}${isWin ? `\n  ${regKey}` : ''}`);
   process.exit(0);
 }
 
@@ -34,16 +49,30 @@ function originFor(folderPath) {
 }
 const extraFolder = option('--allow-folder');
 const allowedOrigins = [...new Set([originFor(folder), ...(extraFolder ? [originFor(extraFolder)] : [])])];
-const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
 
 mkdirSync(base, { recursive: true, mode: 0o700 });
 mkdirSync(hosts, { recursive: true });
 const host = path.join(base, 'host.mjs');
-const launcher = path.join(base, 'host.sh');
 copyFileSync(path.join(import.meta.dirname, 'host.mjs'), host);
-writeFileSync(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(host)} ${quote(allowedOrigins.join(","))} "$@"\n`);
-chmodSync(launcher, 0o700);
+
+let launcher;
+if (isWin) {
+  launcher = path.join(base, 'host.cmd');
+  const originsArg = allowedOrigins.join(',');
+  writeFileSync(launcher, `@echo off\r\n"${process.execPath}" "${host}" "${originsArg}" %*\r\n`);
+} else {
+  launcher = path.join(base, 'host.sh');
+  const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
+  writeFileSync(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(host)} ${quote(allowedOrigins.join(','))} "$@"\n`);
+  chmodSync(launcher, 0o700);
+}
+
 writeFileSync(registration, JSON.stringify({
-  name: NAME, description: 'worktrans CLI (thử)', path: launcher, type: 'stdio', allowed_origins: allowedOrigins,
+  name: NAME, description: 'worktrans CLI', path: launcher, type: 'stdio', allowed_origins: allowedOrigins,
 }, null, 2) + '\n');
-console.log(`Đã cài cho extension ${allowedOrigins.join(", ")}\n  ${registration}\n  ${base}\nGỡ: node ${quote(path.join(folder, 'native/install.mjs'))} --uninstall`);
+
+if (isWin) {
+  execFileSync('reg', ['add', regKey, '/ve', '/t', 'REG_SZ', '/d', registration, '/f'], { stdio: 'ignore' });
+}
+
+console.log(`Đã cài cho extension ${allowedOrigins.join(', ')}\n  ${registration}\n  ${base}${isWin ? `\n  ${regKey}` : ''}\nGỡ: node "${path.join(folder, 'native/install.mjs')}" --uninstall`);

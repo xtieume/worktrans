@@ -774,3 +774,59 @@ test('an invalidated runtime clears stale replies and prevents further sends', a
   assert.equal(await page.evaluate(() => window.invalidatedSends), 1);
   assert.deepEqual((await requests(page)).map(({ type }) => type), ['can-suggest', 'suggest']);
 });
+
+test('composer action buttons stay single-line and collapse cleanly to icons in a narrow Chatwork bar', async t => {
+  const narrowComposer = `
+    <div id="composerBar" style="display:flex;align-items:center;gap:8px;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
+      <label id="enterOpt" style="margin-right:auto;white-space:nowrap;font-size:12px;"><input type="checkbox"> Press Enter to send</label>
+      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:28px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
+    </div>
+    <textarea id="_chatText"></textarea>
+  `;
+  const page = await fixture(t, narrowComposer, false, { uiLang: 'vi', autoTranslate: false });
+  await page.locator('.cwt-free-btn').waitFor();
+
+  const wide = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.cwt-send-translated')];
+    return btns.map(b => ({
+      compact: b.classList.contains('cwt-compact'),
+      height: Math.round(b.getBoundingClientRect().height),
+      nowrap: getComputedStyle(b).whiteSpace,
+      hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
+      labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
+    }));
+  });
+  assert.equal(wide.length, 2);
+  for (const item of wide) {
+    assert.equal(item.compact, false);
+    assert.ok(item.height <= 32, `wide height ${item.height}`);
+    assert.equal(item.nowrap, 'nowrap');
+    assert.equal(item.hasIcon, true);
+    assert.equal(item.labelVisible, true);
+  }
+
+  // Narrow composer bar (simulating Chrome Side Panel open beside Chatwork)
+  await page.evaluate(() => { document.getElementById('composerBar').style.width = '360px'; });
+  await page.waitForFunction(() => [...document.querySelectorAll('.cwt-send-translated')].every(b => b.classList.contains('cwt-compact')));
+  const narrow = await page.evaluate(() => {
+    const enter = document.getElementById('enterOpt').getBoundingClientRect();
+    const send = document.getElementById('sendBtn').getBoundingClientRect();
+    const btns = [...document.querySelectorAll('.cwt-send-translated')].map(b => ({
+      rect: b.getBoundingClientRect(),
+      labelHidden: getComputedStyle(b.querySelector('.cwt-btn-label')).display === 'none',
+      title: b.title,
+      ariaLabel: b.ariaLabel,
+    }));
+    const overlaps = btns.some(b =>
+      (b.rect.left < enter.right && b.rect.right > enter.left && b.rect.top < enter.bottom && b.rect.bottom > enter.top) ||
+      (b.rect.left < send.right && b.rect.right > send.left && b.rect.top < send.bottom && b.rect.bottom > send.top)
+    );
+    return { btns, overlaps };
+  });
+  assert.equal(narrow.overlaps, false);
+  for (const b of narrow.btns) {
+    assert.equal(b.labelHidden, true);
+    assert.ok(b.rect.height <= 32, `narrow height ${b.rect.height}`);
+    assert.ok(b.title.length > 0 && b.ariaLabel.length > 0);
+  }
+});

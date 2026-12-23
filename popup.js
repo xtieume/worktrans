@@ -14,6 +14,7 @@ let failoverStatus;
 let activeTab = null;
 const effortCatalogs = new Map();
 
+if (new URLSearchParams(location.search).has('embedded')) document.body.classList.add('embedded');
 chrome.tabs?.query({ active: true, currentWindow: true }).then(([tab]) => { activeTab = tab || null; }).catch(() => {});
 
 for (const select of [$('targetLang'), $('replyLang')]) {
@@ -114,7 +115,13 @@ async function render() {
   const tool = settings.engine === 'cli' ? settings.cliProvider : settings.engine;
   for (const input of document.querySelectorAll('[name="tool"]')) {
     input.checked = input.value === tool;
-    if (input.checked) setPlainText($('selectedTool'), input.nextElementSibling.textContent);
+    if (input.checked) {
+      const pill = input.nextElementSibling;
+      const labelEl = pill.querySelector('.choice-text') || pill;
+      setPlainText($('selectedTool'), labelEl.textContent);
+      const icon = pill.querySelector('.tool-icon');
+      if (icon && $('selectedToolIcon')) $('selectedToolIcon').replaceChildren(icon.cloneNode(true));
+    }
   }
   for (const input of document.querySelectorAll('[name="zaiProvider"]')) input.checked = input.value === settings.zaiProvider;
   for (const input of document.querySelectorAll('[name="fallback"]')) {
@@ -251,10 +258,16 @@ function renderFailoverStatus() {
   setUi($('failoverStatus'), { text: provider ? ['failoverSwitched', { provider }] : ['errCliFallbackExhausted'] });
 }
 
-chrome.storage.onChanged?.addListener((changes, area) => {
-  if (area !== 'session' || !changes.cliFailoverStatus) return;
-  failoverStatus = changes.cliFailoverStatus.newValue;
-  renderFailoverStatus();
+chrome.storage.onChanged?.addListener(async (changes, area) => {
+  if (area === 'session' && changes.cliFailoverStatus) {
+    failoverStatus = changes.cliFailoverStatus.newValue;
+    renderFailoverStatus();
+  } else if (area === 'sync') {
+    settings = await loadSettings();
+    uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
+    refreshUi();
+    await render();
+  }
 });
 
 function setKeyVisible(visible) {

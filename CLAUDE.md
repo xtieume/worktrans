@@ -1,0 +1,41 @@
+# worktrans — map for agents
+
+Chrome Manifest V3 extension (plain JavaScript, no build step): translates and summarizes Chatwork messages, suggests replies, and provides a Chrome Side Panel AI chat across any website using Online APIs or Local accounts (`native/host.mjs`).
+
+## From request to verified change
+
+- Feature or behavior change: skill `implement-extension-change`.
+- End-user copy, i18n, or UI/UX polish: skill `polish-copy-and-ui`.
+- "Done" gate (automated tests + real Chrome verification + visual screenshot review): skill `verify-worktrans`.
+- `.claude/` is the single source of truth for rules and skills; `.agents/skills` symlinks to `.claude/skills` for non-Claude agents (see `AGENTS.md`).
+
+## Path-scoped rules
+
+| Rule | Scope |
+|---|---|
+| `00-project-overview` | always loaded |
+| `01-extension-ui` | `popup.*`, `sidepanel.*`, `content.*` |
+| `02-i18n-and-prompts` | `i18n.js`, `background.js`, `README*.md`, `_locales/**` |
+| `03-native-and-ci` | `native/**`, `.github/**`, `tests/**` |
+
+## Run tests locally
+
+```bash
+# Install Playwright once when missing:
+npm install --no-save --no-package-lock playwright@1.65.2
+
+# Run the full automated suite (Node 22 + Google Chrome):
+node --test tests/*.test.cjs
+
+# Run a single suite:
+node --test tests/sidepanel.test.cjs
+node --test tests/native.test.cjs
+```
+
+## Never
+
+- Push to `origin`, modify `main`/`origin/main`, or publish a release without explicit owner approval.
+- Drop either extension ID from the local native messaging allowlist (`iemgnccpgjdhpkbdjmkmbaalommbhokm`, `okdeeacflgbkklebnpnhgohkmdifhecf`).
+- Write hardcoded user-facing strings outside `UI_STRINGS` in `i18n.js`, or leave dev/test notes in UI copy or `README*.md`.
+- Translate personal, company, or team names literally or into Sino-Vietnamese readings in translation, summary, reply, or chat prompts.
+- Claim UI work is done without inspecting real Chrome screenshots (light, dark, expanded controls, narrow composer).

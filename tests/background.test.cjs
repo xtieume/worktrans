@@ -905,3 +905,44 @@ test('chat over CLI supports quota failover and reports the actual provider, mod
   assert.deepEqual(calls, [['codex', 'run', 'gpt-6-luna'], ['claude', 'status', undefined], ['claude', 'run', 'haiku']]);
   assert.equal(app.session.cliFailoverStatus.fallback, 'claude');
 });
+
+test('all prompt paths enforce preserving proper names without literal or Sino-Vietnamese translation', async () => {
+  const captured = [];
+  const app = loadBackground({
+    engine: 'openai',
+    openaiApiKey: 'test-key',
+    openaiModel: 'gpt-6-luna',
+    suggestReplies: true,
+    targetLang: 'vi',
+    replyLang: 'ja',
+  }, async (_url, options) => {
+    const body = JSON.parse(options.body);
+    captured.push(body.messages);
+    const system = body.messages[0].content;
+    if (/Suggest 3 different replies/.test(body.messages.at(-1).content)) {
+      return success({ choices: [{ message: { content: '[{"reply":"確認しました。","meaning":"Tôi đã xác nhận."}]' } }] });
+    }
+    if (/Summarize/.test(system)) {
+      return success({ choices: [{ message: { content: '- Yoneda-san và Jin-san xác nhận tiến độ.' } }] });
+    }
+    return success({ choices: [{ message: { content: 'Jin-san và Yoneda-san đã phản hồi.' } }] });
+  });
+
+  await app.send({ type: 'translate', text: '神さんと米田さんが確認しました。', target: 'vi' });
+  await app.send({ type: 'summarize', text: '神さんと米田さんが確認しました。', target: 'vi' });
+  await app.send({ type: 'suggest', text: '神さんから連絡がありました。', context: '' });
+  await app.send({
+    type: 'chat',
+    message: 'Tóm tắt đoạn này',
+    history: [],
+    context: { kind: 'page', text: '神さんと米田さんの打ち合わせメモ', title: 'Meeting', url: 'https://example.com' },
+  });
+
+  assert.equal(captured.length, 4);
+  for (const [idx, messages] of captured.entries()) {
+    const sys = messages[0].content;
+    assert.match(sys, /Preserve personal names, company names, team names/i, `prompt ${idx} preserves proper nouns`);
+    assert.match(sys, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i, `prompt ${idx} forbids Sino-Vietnamese name translation`);
+  }
+  assert.match(captured[3].at(-1).content, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i);
+});

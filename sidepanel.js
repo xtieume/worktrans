@@ -9,14 +9,30 @@ let messages = [];
 let attachedContext = null;
 let busy = false;
 let failoverStatus = null;
+let settingsOpen = false;
 
 document.querySelectorAll('[data-i18n]').forEach(el => setUi(el, { text: [el.dataset.i18n] }));
 
 const colorPreference = matchMedia('(prefers-color-scheme: dark)');
+const darkTheme = () => settings.popupTheme === 'dark' || (settings.popupTheme === 'auto' && colorPreference.matches);
 function renderTheme() {
+  const dark = darkTheme();
   document.documentElement.dataset.theme = settings.popupTheme || 'auto';
+  $('spThemeToggle').dataset.dark = dark;
+  const label = dark ? 'themeLight' : 'themeDark';
+  setUi($('spThemeToggle'), { title: [label], label: [label] });
 }
 colorPreference.addEventListener('change', renderTheme);
+
+function setSettingsOpen(open) {
+  settingsOpen = open;
+  $('settingsPane').hidden = !open;
+  $('chatView').hidden = open;
+  $('settingsToggle').setAttribute('aria-pressed', String(open));
+  if (open && !$('settingsFrame').getAttribute('src')) {
+    $('settingsFrame').src = 'popup.html?embedded=1';
+  }
+}
 
 function currentEndpoint() {
   const id = getEndpointId(settings);
@@ -315,7 +331,10 @@ async function saveSessionMessages() {
 async function renderAll() {
   document.documentElement.lang = uiLang;
   renderTheme();
+  $('spUiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   setPlainText($('engineBadge'), formatEngineBadge());
+  setUi($('settingsToggle'), { title: ['chatSettings'], label: ['chatSettings'] });
+  setUi($('newChatBtn'), { title: ['chatNew'], label: ['chatNew'] });
   setUi($('chatInput'), { placeholder: ['chatInputPlaceholder'], label: ['chatInputLabel'] });
   setUi($('sendBtn'), { title: ['chatSend'], label: ['chatSend'] });
   setUi($('removeContext'), { title: ['chatRemoveAttachment'], label: ['chatRemoveAttachment'] });
@@ -495,8 +514,30 @@ $('shortcutExplain').addEventListener('click', async () => {
   if (ctx) await sendChat(uiText('chatPromptExplain'), ctx);
 });
 
+$('spUiLang').addEventListener('change', async () => {
+  const nextLang = $('spUiLang').value;
+  settings.uiLang = nextLang;
+  uiLang = resolveUiLang(nextLang, chrome.i18n.getUILanguage());
+  refreshUi();
+  await renderAll();
+  await chrome.storage.sync.set({ uiLang: nextLang }).catch(() => {});
+});
+
+$('settingsToggle').addEventListener('click', () => setSettingsOpen(!settingsOpen));
+$('closeSettingsBtn').addEventListener('click', () => {
+  setSettingsOpen(false);
+  $('chatInput').focus();
+});
+$('spThemeToggle').addEventListener('click', async () => {
+  const popupTheme = darkTheme() ? 'light' : 'dark';
+  settings.popupTheme = popupTheme;
+  renderTheme();
+  await chrome.storage.sync.set({ popupTheme }).catch(() => {});
+});
+
 $('newChatBtn').addEventListener('click', async () => {
   if (busy) return;
+  if (settingsOpen) setSettingsOpen(false);
   messages = [];
   attachedContext = null;
   hideNotice();

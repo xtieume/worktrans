@@ -69,9 +69,9 @@ test('no interface text is written outside the string table', () => {
 
   const sideHtml = read('sidepanel.html').replace(/<!--[\s\S]*?-->/g, '').replace(/<title>.*<\/title>/, '');
   const sideWords = [...sideHtml.matchAll(/>([^<]*\p{L}[^<]*)</gu)].map(m => m[1].trim());
-  assert.deepEqual(sideWords, ['worktrans']);
+  assert.deepEqual(sideWords, ['worktrans', 'Tiếng Việt', 'English', '日本語']);
   const sideAttrs = [...sideHtml.matchAll(/\s(?:title|placeholder|aria-label)="([^"]*)"/g)].map(m => m[1]);
-  assert.deepEqual(sideAttrs, []);
+  assert.deepEqual([...new Set(sideAttrs)], ['Ngôn ngữ giao diện / Interface language / 表示言語']);
 });
 
 test('every key used in the code exists in the table and every table entry is used', () => {

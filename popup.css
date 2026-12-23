@@ -143,11 +143,15 @@ a { color: var(--accent); }
 .choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .choice-grid label { position: relative; cursor: pointer; }
 .choice-grid input[type="radio"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.choice-grid span { display: grid; place-items: center; min-height: 26px; height: 100%; padding: 2px 4px; border: 1px solid var(--field-rule); border-radius: 6px; background: var(--field); text-align: center; }
+.choice-grid label > span { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 27px; height: 100%; padding: 2px 6px; border: 1px solid var(--field-rule); border-radius: 6px; background: var(--field); text-align: center; white-space: nowrap; }
 .choice-grid input:hover + span { border-color: var(--accent); }
 .choice-grid input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .choice-grid input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .choice-grid input:disabled + span { opacity: .6; }
+.tool-icon { flex: none; display: block; color: var(--accent); }
+.choice-grid input:checked + span .tool-icon { color: var(--on-accent); }
+#selectedToolWrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#selectedToolIcon { display: inline-flex; align-items: center; flex: none; }
 .failover-toggle, .failover-targets, .failover-targets label { display: flex; align-items: center; gap: 6px; }
 .failover-targets { flex-wrap: wrap; gap: 8px 14px; }
 .failover-targets input { margin: 0; }
@@ -235,3 +239,13 @@ footer {
 }
 #repoLink:hover { background: #26384c; }
 #repoLink:focus-visible { outline-color: #fbfcfe; outline-offset: 0; }
+
+/* Chế độ nhúng trong Side Panel: ăn trọn chiều rộng, ẩn header/footer riêng. */
+body.embedded { width: 100%; height: 100%; background: var(--surface); }
+body.embedded #popupSurface { border-radius: 0; max-height: none; min-height: 100%; }
+body.embedded #popupSurface > header,
+body.embedded #popupSurface > footer { display: none; }
+body.embedded section { padding-inline: 12px; }
+@media (max-width: 440px) {
+  body.embedded .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

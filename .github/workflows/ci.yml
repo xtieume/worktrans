@@ -1,0 +1,46 @@
+name: Cross-platform CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.65.2
+
+      - name: Run full test suite
+        run: >-
+          node --test
+          tests/background.test.cjs
+          tests/content.test.cjs
+          tests/i18n.test.cjs
+          tests/native.test.cjs
+          tests/popup.test.cjs
+          tests/release.test.cjs
+          tests/sidepanel.test.cjs
+
+      - name: Verify Windows native messaging bridge end-to-end
+        if: runner.os == 'Windows'
+        run: node --test tests/native.test.cjs

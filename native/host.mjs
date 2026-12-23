@@ -22,6 +22,7 @@ const RUN_TIMEOUT_MS = ms('WORKTRANS_RUN_TIMEOUT_MS', 60_000);
 const IDLE_EXIT_MS = ms('WORKTRANS_IDLE_MS', 10 * 60_000); // không dùng thì tự thoát, lần sau extension mở lại
 const WARM = 2; // số tiến trình mở sẵn, chờ tin
 
+const IS_WIN = process.platform === 'win32';
 const HOME = homedir();
 const WORK = path.join(import.meta.dirname, 'work'); // thư mục trống để CLI chạy trong đó
 const DIRS = { claude: path.join(WORK, 'empty'), opencode: path.join(WORK, 'opencode') };
@@ -35,6 +36,17 @@ class HostError extends Error {
 
 // --- Tìm CLI. Chrome mở từ giao diện không có PATH của terminal nên tự dò các chỗ cài quen thuộc.
 function searchDirs() {
+  if (IS_WIN) {
+    const dirs = [
+      path.join(HOME, '.local', 'bin'),
+      path.join(HOME, '.opencode', 'bin'),
+      path.dirname(process.execPath),
+      process.env.APPDATA && path.join(process.env.APPDATA, 'npm'),
+      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'claude'),
+      ...(process.env.PATH ? process.env.PATH.split(path.delimiter) : []),
+    ];
+    return [...new Set(dirs.filter(Boolean))];
+  }
   const nvm = path.join(HOME, '.nvm/versions/node');
   let versions = [];
   try { versions = readdirSync(nvm).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })); } catch { /* không dùng nvm */ }
@@ -45,17 +57,30 @@ function searchDirs() {
 }
 
 function findCli(name) {
+  const candidates = IS_WIN ? [`${name}.cmd`, `${name}.exe`, `${name}.bat`, name] : [name];
+  const mode = IS_WIN ? constants.F_OK : constants.X_OK;
   for (const dir of searchDirs()) {
-    const file = path.join(dir, name);
-    try { accessSync(file, constants.X_OK); return file; } catch { /* tìm chỗ khác */ }
+    for (const candidate of candidates) {
+      const file = path.join(dir, candidate);
+      try { accessSync(file, mode); return file; } catch { /* tìm chỗ khác */ }
+    }
   }
   throw new HostError('no-cli');
 }
 
 // Chỉ chuyển sang CLI vài biến cần thiết, nên không có API key nào lọt vào.
 function childEnv(cli, extra) {
-  const env = { HOME: HOMES[cli] || HOME, PATH: [...searchDirs(), '/usr/bin', '/bin'].join(':'), ...extra };
-  for (const name of ['USER', 'LOGNAME', 'TMPDIR', 'LANG']) if (process.env[name]) env[name] ??= process.env[name];
+  const pathList = IS_WIN ? searchDirs() : [...searchDirs(), '/usr/bin', '/bin'];
+  const env = {
+    HOME: HOMES[cli] || HOME,
+    ...(IS_WIN && { USERPROFILE: HOMES[cli] || HOME }),
+    PATH: pathList.join(path.delimiter),
+    ...extra,
+  };
+  const passthrough = IS_WIN
+    ? ['USERNAME', 'TEMP', 'TMP', 'SystemRoot', 'ComSpec', 'PATHEXT', 'APPDATA', 'LOCALAPPDATA']
+    : ['USER', 'LOGNAME', 'TMPDIR', 'LANG'];
+  for (const name of passthrough) if (process.env[name]) env[name] ??= process.env[name];
   return env;
 }
 
@@ -63,6 +88,10 @@ function childEnv(cli, extra) {
 const children = new Set();
 function kill(child) {
   if (!children.delete(child)) return;
+  if (IS_WIN) {
+    try { child.kill(); } catch { /* đã thoát */ }
+    return;
+  }
   try { process.kill(-child.pid, 'SIGKILL'); } catch { /* đã thoát */ }
 }
 function shutdown() {
@@ -71,11 +100,19 @@ function shutdown() {
 }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
-process.on('SIGHUP', shutdown);
+if (!IS_WIN) process.on('SIGHUP', shutdown);
 
 // Mở CLI, gọi onJson cho từng dòng JSON nó in ra. onEnd nhận lý do khi tiến trình dừng.
 function start(cli, args, { onJson, onEnd, env }) {
-  const child = spawn(findCli(cli), args, { cwd: DIRS[cli], env: childEnv(cli, env), detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const bin = findCli(cli);
+  const child = spawn(bin, args, {
+    cwd: DIRS[cli],
+    env: childEnv(cli, env),
+    detached: !IS_WIN,
+    windowsHide: true,
+    shell: IS_WIN && /\.(cmd|bat)$/i.test(bin),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
   children.add(child);
   let buffer = '', errors = '', size = 0;
   child.resetSize = () => { size = 0; };
@@ -303,7 +340,15 @@ const CLIS = {
 // --- Trạng thái và danh sách model, không tốn lượt gọi model nào.
 function output(cli, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(findCli(cli), args, { cwd: DIRS[cli], env: childEnv(cli), detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const bin = findCli(cli);
+    const child = spawn(bin, args, {
+      cwd: DIRS[cli],
+      env: childEnv(cli),
+      detached: !IS_WIN,
+      windowsHide: true,
+      shell: IS_WIN && /\.(cmd|bat)$/i.test(bin),
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     children.add(child);
     const timeout = setTimeout(() => kill(child), 20_000);
     let text = '';
