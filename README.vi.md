@@ -13,9 +13,9 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 
 [English](README.md) · **Tiếng Việt**
 
-<img src="docs/demo-vi.png" width="640" alt="Extension chạy trên trang mẫu, với tin nhắn giả và kết quả dịch soạn sẵn.">
+<img src="docs/demo-vi.png" width="640" alt="Extension chạy trên trang mẫu, với tin nhắn giả và kết quả soạn sẵn.">
 
-<sub>Extension chạy trên trang mẫu, với tin nhắn giả và kết quả dịch soạn sẵn.</sub>
+<sub>Extension chạy trên trang mẫu, với tin nhắn giả và kết quả soạn sẵn.</sub>
 
 </div>
 
@@ -26,7 +26,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 
 - **Dịch tin nhắn.** Dịch từng tin bằng một nút, hoặc tự động dịch mọi tin. Link, ảnh và tệp đính kèm giữ nguyên.
 - **Tóm tắt.** Hiện tóm tắt ngắn ngay dưới tin, kèm ảnh trong tin.
-- **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn, hiện cạnh tin của người khác.
+- **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn, hiện ngay dưới tin của người khác.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch trong lúc gõ, kèm bản dịch ngược để kiểm tra ý.
 - **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, không đụng tới ô chat.
 - **Tự chọn công cụ dịch.** Google Translate, Gemini, OpenAI, hoặc dịch vụ hỗ trợ định dạng API của Anthropic hay OpenAI.
