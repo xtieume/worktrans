@@ -71,32 +71,34 @@ async function openPanel(t, {
     };
   }, { stored, session, activeTab, extracted, response, browserLang });
   await page.goto(url);
-  await page.locator('#engineBadge:not(:empty)').waitFor();
+  await page.locator('#engineName:not(:empty)').waitFor();
   return { page, state: () => page.evaluate(() => ({ stored: sp.stored, session: sp.session, sent: sp.sent })) };
 }
 
 test('empty state shows concise title, two shortcuts, and 1-row header controls', async t => {
   const { page } = await openPanel(t);
-  assert.equal(await page.locator('#engineBadge').innerText(), 'Claude Code · haiku');
+  assert.deepEqual([await page.locator('#engineName').innerText(), await page.locator('#engineModel').innerText()], ['Claude Code', 'haiku']);
+  assert.equal(await page.locator('#engineIcon').evaluate(img => img.src.endsWith('icons/tools/claude.svg') && img.naturalWidth > 0), true);
   assert.equal(await page.locator('#emptyState').isVisible(), true);
-  assert.equal(await page.locator('#emptyState h2').innerText(), 'Hỏi Worktrans');
+  assert.equal(await page.locator('#emptyState h1').innerText(), 'Hỏi Worktrans');
   await page.getByRole('button', { name: /Tóm tắt trang này/ }).waitFor();
   await page.getByRole('button', { name: /Giải thích đoạn đã chọn/ }).waitFor();
   assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
-  const headerRect = await page.locator('.sp-header').boundingBox();
-  assert.ok(headerRect.height <= 56, `header stayed compact (${headerRect.height}px)`);
+  const headerRect = await page.locator('#chatView .sp-header').boundingBox();
+  assert.ok(headerRect.height <= 61, `header stayed compact (${headerRect.height}px)`);
 });
 
 test('header language switcher syncs to storage and Settings button toggles the inline settings pane', async t => {
   const { page, state } = await openPanel(t);
   await page.selectOption('#spUiLang', 'en');
-  assert.equal(await page.locator('#emptyState h2').innerText(), 'Ask Worktrans');
+  assert.equal(await page.locator('#emptyState h1').innerText(), 'Ask Worktrans');
   assert.equal((await state()).stored.uiLang, 'en');
 
   await page.locator('#settingsToggle').click();
   await page.locator('#settingsPane').waitFor();
   assert.equal(await page.locator('#chatView').isHidden(), true);
-  assert.equal(await page.locator('#settingsFrame').getAttribute('src'), 'popup.html?embedded=1');
+  assert.equal(await page.locator('#settingsFrame').getAttribute('src'), 'popup.html?embedded=1#home');
+  assert.equal(await page.locator('#settingsTitle').innerText(), 'Settings');
 
   await page.locator('#spThemeToggle').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
@@ -105,6 +107,27 @@ test('header language switcher syncs to storage and Settings button toggles the 
   await page.locator('#closeSettingsBtn').click();
   await page.locator('#chatView').waitFor();
   assert.equal(await page.locator('#settingsPane').isHidden(), true);
+});
+
+test('the engine button opens the tool screen, and Back returns one level at a time', async t => {
+  const { page } = await openPanel(t);
+  await page.getByRole('button', { name: 'Đổi công cụ, đang dùng Claude Code haiku' }).click();
+  assert.equal(await page.locator('#settingsFrame').getAttribute('src'), 'popup.html?embedded=1#tools');
+  assert.equal(await page.locator('#settingsTitle').innerText(), 'Công cụ');
+  await page.locator('#closeSettingsBtn').click();
+  await page.locator('#chatView').waitFor();
+
+  await page.locator('#settingsToggle').click();
+  assert.equal(await page.locator('#settingsTitle').innerText(), 'Cài đặt');
+  const frame = page.frames().find(item => item !== page.mainFrame());
+  await frame.waitForFunction(() => typeof showView === 'function' && document.readyState === 'complete');
+  await frame.evaluate(() => showView('tools'));
+  await page.locator('#settingsTitle', { hasText: 'Công cụ' }).waitFor();
+  await page.locator('#closeSettingsBtn').click();
+  await page.locator('#settingsTitle', { hasText: 'Cài đặt' }).waitFor();
+  assert.equal(await page.locator('#settingsPane').isVisible(), true);
+  await page.locator('#closeSettingsBtn').click();
+  await page.locator('#chatView').waitFor();
 });
 
 test('plain chat sends no web context, displays provider label, persists to session, and resets on New chat', async t => {
@@ -135,23 +158,25 @@ test('context chips attach selection or page, can be removed before sending, and
     response: { ok: true, reply: 'Giải thích **rõ ràng** với `code` và <img src=x onerror=1>.', provider: 'Claude Code', model: 'haiku', fallbackFrom: 'Codex' },
   });
 
+  const pressed = id => page.locator(id).getAttribute('aria-pressed');
   await page.locator('#attachSelection').click();
-  await page.locator('#contextTray').waitFor();
-  assert.equal(await page.locator('#contextKind').innerText(), 'Đoạn đã chọn');
-  assert.equal(await page.locator('#composerHint').innerText(), 'Kèm Đoạn đã chọn');
+  await page.locator('#attachSelection[aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator('#composerHint').innerText(), 'Kèm đoạn đã chọn: Selected paragraph text');
 
-  await page.locator('#removeContext').click();
-  await page.locator('#contextTray').waitFor({ state: 'hidden' });
+  await page.locator('#attachSelection').click();
+  assert.equal(await pressed('#attachSelection'), 'false');
   assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
 
+  await page.locator('#attachSelection').click();
   await page.locator('#attachPage').click();
-  await page.locator('#contextTray').waitFor();
-  assert.equal(await page.locator('#contextKind').innerText(), 'Trang hiện tại');
+  await page.locator('#attachPage[aria-pressed="true"]').waitFor();
+  assert.equal(await pressed('#attachSelection'), 'false');
   await page.fill('#chatInput', 'Tóm tắt giúp tôi');
   await page.locator('#sendBtn').click();
 
   await page.locator('.sp-fallback-tag').waitFor();
   assert.equal(await page.locator('.sp-meta-model').innerText(), 'Claude Code · haiku');
+  assert.equal(await page.locator('.sp-turn-context').innerText(), 'Kèm trang hiện tại');
   assert.equal(await page.locator('.sp-fallback-tag').innerText(), 'Tự chuyển từ Codex');
   assert.equal(await page.locator('.sp-body img').count(), 0);
   assert.match(await page.locator('.sp-body').innerText(), /<img src=x onerror=1>/);
@@ -190,8 +215,9 @@ test('theme, language, WCAG AA contrast, and zero overflow hold across all langu
       const issues = await page.evaluate(() => {
         const bad = [];
         if (document.documentElement.scrollWidth > innerWidth) bad.push('horizontal-overflow');
-        const header = document.querySelector('.sp-header');
-        if (header.scrollWidth > header.clientWidth + 1) bad.push('header-overflow');
+        for (const box of document.querySelectorAll('#chatView .sp-header, .sp-input-actions')) {
+          if (box.scrollWidth > box.clientWidth + 1) bad.push('overflow:' + box.className);
+        }
         for (const el of document.querySelectorAll('body *')) {
           if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) {
             bad.push('small:' + el.tagName + '.' + el.className);
@@ -202,7 +228,7 @@ test('theme, language, WCAG AA contrast, and zero overflow hold across all langu
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const rgb = s => s.match(/[\d.]+/g).map(Number);
-        for (const el of document.querySelectorAll('h1, h2, p, button, select, textarea, .sp-meta-model, .sp-fallback-tag')) {
+        for (const el of document.querySelectorAll('h1, h2, p, button, select, textarea, .sp-meta-model, .sp-fallback-tag, .sp-turn-context, #engineModel')) {
           if (!el.offsetParent || !el.textContent.trim()) continue;
           let bg = el;
           while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;

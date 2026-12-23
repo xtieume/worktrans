@@ -830,3 +830,14 @@ test('composer action buttons stay single-line and collapse cleanly to icons in 
     assert.ok(b.title.length > 0 && b.ariaLabel.length > 0);
   }
 });
+
+test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {
+  const page = await fixture(t, message(1, '予定について確認します。'), false, { showSummary: false });
+  const button = page.locator('.cwt-summary-btn');
+  await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').waitFor();
+  assert.equal(await button.isVisible(), false);
+  await page.evaluate(() => changeSettings({ showSummary: { newValue: true } }));
+  assert.equal(await button.isVisible(), true);
+  await page.evaluate(() => changeSettings({ showSummary: { newValue: false } }));
+  assert.equal(await button.isVisible(), false);
+});

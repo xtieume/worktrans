@@ -70,11 +70,15 @@ test('the package holds only the extension files and the license', { skip: proce
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
     'LICENSE',
     '_locales/en/messages.json', '_locales/ja/messages.json', '_locales/vi/messages.json',
-    'api.js', 'background.js', 'content.css', 'content.js', 'i18n.js',
+    'api.js', 'background.js', 'content.css', 'content.js',
+    'fonts/OFL.txt',
+    ...['400', '500', '600', '700'].flatMap(w => ['latin', 'vietnamese'].map(s => `fonts/be-vietnam-pro-${w}-${s}.woff2`)),
+    'i18n.js',
     'icons/icon128.png', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png',
+    ...['claude', 'codex', 'compat', 'gemini', 'google', 'openai', 'opencode-go', 'opencode', 'zai'].map(name => `icons/tools/${name}.svg`),
     'manifest.json', 'popup.css', 'popup.html', 'popup.js',
-    'sidepanel.css', 'sidepanel.html', 'sidepanel.js',
-  ]);
+    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'theme.css',
+  ].sort());
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
   assert.equal(manifest.name, 'worktrans');
   assert.equal(manifest.version, manifestVersion);

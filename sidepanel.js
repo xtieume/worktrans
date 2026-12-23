@@ -9,7 +9,6 @@ let messages = [];
 let attachedContext = null;
 let busy = false;
 let failoverStatus = null;
-let settingsOpen = false;
 
 document.querySelectorAll('[data-i18n]').forEach(el => setUi(el, { text: [el.dataset.i18n] }));
 
@@ -24,15 +23,35 @@ function renderTheme() {
 }
 colorPreference.addEventListener('change', renderTheme);
 
-function setSettingsOpen(open) {
-  settingsOpen = open;
-  $('settingsPane').hidden = !open;
-  $('chatView').hidden = open;
-  $('settingsToggle').setAttribute('aria-pressed', String(open));
-  if (open && !$('settingsFrame').getAttribute('src')) {
-    $('settingsFrame').src = 'popup.html?embedded=1';
-  }
+// Cài đặt là popup.html nhúng trong khung, gồm màn chính (home) và màn chọn công cụ (tools).
+let settingsEntry = 'home';
+let settingsView = 'home';
+function showSettingsView(view) {
+  settingsView = view;
+  $('settingsFrame').src = `popup.html?embedded=1#${view}`; // chỉ đổi hash thì khung không tải lại
+  renderSettingsTitle();
 }
+function renderSettingsTitle() {
+  const title = [settingsView === 'tools' ? 'engine' : 'chatSettings'];
+  setUi($('settingsTitle'), { text: title });
+  $('settingsFrame').title = uiText(title[0]);
+}
+function openSettings(view) {
+  settingsEntry = view;
+  $('settingsPane').hidden = false;
+  $('chatView').hidden = true;
+  showSettingsView(view);
+  $('closeSettingsBtn').focus();
+}
+function closeSettings() {
+  $('settingsPane').hidden = true;
+  $('chatView').hidden = false;
+}
+addEventListener('message', event => {
+  if (event.source !== $('settingsFrame').contentWindow || event.data?.type !== 'settings-view') return;
+  settingsView = event.data.view === 'tools' ? 'tools' : 'home';
+  renderSettingsTitle();
+});
 
 function currentEndpoint() {
   const id = getEndpointId(settings);
@@ -49,23 +68,27 @@ function hostOf(url) {
 
 function activeProviderInfo() {
   const endpoint = currentEndpoint();
-  if (!endpoint) return { name: 'Google Translate', model: '' };
+  if (!endpoint) return { name: 'Google Translate', model: '', icon: 'google' };
   if (endpoint.cli && settings.cliFailover && settings.cliProvider === failoverStatus?.primary && failoverStatus?.fallback && failoverStatus.expiresAt > Date.now()) {
     const fb = ENDPOINTS[`cli-${failoverStatus.fallback}`];
-    if (fb) return { name: fb.name, model: (settings[fb.modelField] || fb.defaultModel || '').trim() };
+    if (fb) return { name: fb.name, model: (settings[fb.modelField] || fb.defaultModel || '').trim(), icon: fb.cli };
   }
   if (!endpoint.protocol && !endpoint.cli && !settings[endpoint.keyField]) {
-    return { name: 'Google Translate', model: '' };
+    return { name: 'Google Translate', model: '', icon: 'google' };
   }
   const name = endpoint.name || hostOf(settings[endpoint.urlField]) ||
     uiText(endpoint.id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic');
   const model = (settings[endpoint.modelField] || endpoint.defaultModel || '').trim();
-  return { name, model };
+  return { name, model, icon: endpoint.cli || settings.engine };
 }
 
-function formatEngineBadge() {
-  const { name, model } = activeProviderInfo();
-  return model ? `${name} · ${model}` : name;
+function renderEngine() {
+  const { name, model, icon } = activeProviderInfo();
+  setPlainText($('engineName'), name);
+  setPlainText($('engineModel'), model);
+  $('engineIcon').src = `icons/tools/${icon}.svg`;
+  const label = ['chatChangeEngine', { engine: model ? `${name} ${model}` : name }];
+  setUi($('engineBtn'), { title: label, label });
 }
 
 function isRestrictedUrl(url) {
@@ -102,19 +125,14 @@ async function renderSetupBanner() {
   return true;
 }
 
-function renderContextTray() {
-  const has = !!attachedContext;
-  $('contextTray').hidden = !has;
+const contextName = kind => ({ key: kind === 'page' ? 'chatContextPage' : 'chatContextSelection' });
+
+function renderContextChips() {
   $('attachSelection').setAttribute('aria-pressed', String(attachedContext?.kind === 'selection'));
   $('attachPage').setAttribute('aria-pressed', String(attachedContext?.kind === 'page'));
-  if (has) {
-    const kindKey = attachedContext.kind === 'page' ? 'chatAttachPage' : 'chatAttachSelection';
-    setUi($('contextKind'), { text: [kindKey] });
-    setPlainText($('contextPreview'), attachedContext.preview || '');
-    setUi($('composerHint'), { text: ['chatHintAttached', { context: { key: kindKey } }] });
-  } else {
-    setUi($('composerHint'), { text: ['chatHintManual'] });
-  }
+  setUi($('composerHint'), { text: attachedContext
+    ? ['chatHintAttached', { context: contextName(attachedContext.kind), preview: attachedContext.preview }]
+    : ['chatHintManual'] });
 }
 
 function renderControls() {
@@ -211,19 +229,6 @@ function buildMessageElement(item) {
   wrap.className = `sp-turn sp-turn-${item.role}`;
 
   if (item.role === 'user') {
-    if (item.context) {
-      const badge = document.createElement('div');
-      badge.className = 'sp-turn-context';
-      const kind = document.createElement('strong');
-      setUi(kind, { text: [item.context.kind === 'page' ? 'chatAttachPage' : 'chatAttachSelection'] });
-      badge.append(kind);
-      if (item.context.preview) {
-        const preview = document.createElement('span');
-        preview.textContent = item.context.preview;
-        badge.append(preview);
-      }
-      wrap.append(badge);
-    }
     const bubble = document.createElement('div');
     bubble.className = 'sp-bubble';
     const p = document.createElement('p');
@@ -231,6 +236,13 @@ function buildMessageElement(item) {
     p.textContent = item.text;
     bubble.append(p);
     wrap.append(bubble);
+    if (item.context) {
+      const context = document.createElement('span');
+      context.className = 'sp-turn-context';
+      setUi(context, { text: ['chatTurnContext', { context: contextName(item.context.kind) }] });
+      context.title = item.context.preview || '';
+      wrap.append(context);
+    }
     return wrap;
   }
 
@@ -272,15 +284,17 @@ function buildMessageElement(item) {
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.className = 'sp-copy-btn';
-  setUi(copyBtn, { text: ['copy'] });
+  const copyLabel = document.createElement('span');
+  setUi(copyLabel, { text: ['copy'] });
+  copyBtn.append(copyLabel);
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(item.text);
-      setUi(copyBtn, { text: ['copied'] });
-      setTimeout(() => setUi(copyBtn, { text: ['copy'] }), 1600);
+      setUi(copyLabel, { text: ['copied'] });
+      setTimeout(() => setUi(copyLabel, { text: ['copy'] }), 1600);
     } catch { /* bỏ qua nếu trình duyệt chặn clipboard */ }
   });
-  meta.append(copyBtn);
+  meta.prepend(copyBtn);
   wrap.append(meta);
   return wrap;
 }
@@ -332,14 +346,15 @@ async function renderAll() {
   document.documentElement.lang = uiLang;
   renderTheme();
   $('spUiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
-  setPlainText($('engineBadge'), formatEngineBadge());
+  renderEngine();
   setUi($('settingsToggle'), { title: ['chatSettings'], label: ['chatSettings'] });
   setUi($('newChatBtn'), { title: ['chatNew'], label: ['chatNew'] });
   setUi($('chatInput'), { placeholder: ['chatInputPlaceholder'], label: ['chatInputLabel'] });
   setUi($('sendBtn'), { title: ['chatSend'], label: ['chatSend'] });
-  setUi($('removeContext'), { title: ['chatRemoveAttachment'], label: ['chatRemoveAttachment'] });
+  setUi($('closeSettingsBtn'), { title: ['chatBack'], label: ['chatBack'] });
+  renderSettingsTitle();
   setUi($('dismissNotice'), { title: ['chatDismiss'], label: ['chatDismiss'] });
-  renderContextTray();
+  renderContextChips();
   renderControls();
   renderMessages();
   await renderSetupBanner();
@@ -348,7 +363,7 @@ async function renderAll() {
 function autoResizeInput() {
   const el = $('chatInput');
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  el.style.height = `${Math.min(Math.max(el.scrollHeight, 64), 160)}px`;
 }
 
 function summarizePreview(kind, text, title) {
@@ -436,7 +451,7 @@ async function attachFromActiveTab(kind) {
     preview: summarizePreview(kind, text, result.title || tab.title),
   };
   attachedContext = context;
-  renderContextTray();
+  renderContextChips();
   return context;
 }
 
@@ -463,7 +478,7 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
   }
   attachedContext = null;
   busy = true;
-  renderContextTray();
+  renderContextChips();
   renderControls();
   renderMessages();
   await saveSessionMessages();
@@ -488,7 +503,7 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
     });
   } finally {
     busy = false;
-    setPlainText($('engineBadge'), formatEngineBadge());
+    renderEngine();
     renderControls();
     renderMessages();
     await saveSessionMessages();
@@ -496,13 +511,13 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
   }
 }
 
-$('attachSelection').addEventListener('click', () => attachFromActiveTab('selection'));
-$('attachPage').addEventListener('click', () => attachFromActiveTab('page'));
-$('removeContext').addEventListener('click', () => {
-  attachedContext = null;
-  renderContextTray();
-  $('chatInput').focus();
-});
+for (const [id, kind] of [['attachSelection', 'selection'], ['attachPage', 'page']]) {
+  $(id).addEventListener('click', () => {
+    if (attachedContext?.kind !== kind) return attachFromActiveTab(kind);
+    attachedContext = null;
+    renderContextChips();
+  });
+}
 $('dismissNotice').addEventListener('click', hideNotice);
 
 $('shortcutSummarize').addEventListener('click', async () => {
@@ -523,9 +538,11 @@ $('spUiLang').addEventListener('change', async () => {
   await chrome.storage.sync.set({ uiLang: nextLang }).catch(() => {});
 });
 
-$('settingsToggle').addEventListener('click', () => setSettingsOpen(!settingsOpen));
+$('settingsToggle').addEventListener('click', () => openSettings('home'));
+$('engineBtn').addEventListener('click', () => openSettings('tools'));
 $('closeSettingsBtn').addEventListener('click', () => {
-  setSettingsOpen(false);
+  if (settingsView !== settingsEntry && settingsView === 'tools') return showSettingsView('home');
+  closeSettings();
   $('chatInput').focus();
 });
 $('spThemeToggle').addEventListener('click', async () => {
@@ -537,12 +554,11 @@ $('spThemeToggle').addEventListener('click', async () => {
 
 $('newChatBtn').addEventListener('click', async () => {
   if (busy) return;
-  if (settingsOpen) setSettingsOpen(false);
   messages = [];
   attachedContext = null;
   hideNotice();
   await chrome.storage.session?.remove(SESSION_CHAT_KEY).catch(() => {});
-  renderContextTray();
+  renderContextChips();
   renderMessages();
   renderControls();
   $('chatInput').focus();
@@ -571,7 +587,7 @@ chrome.storage.onChanged?.addListener(async (changes, area) => {
   } else if (area === 'session') {
     if (changes.cliFailoverStatus) {
       failoverStatus = changes.cliFailoverStatus.newValue;
-      setPlainText($('engineBadge'), formatEngineBadge());
+      renderEngine();
     }
     if (changes[SESSION_CHAT_KEY] && !busy) {
       const next = changes[SESSION_CHAT_KEY].newValue;

@@ -453,7 +453,8 @@ async function listModels(settings) {
 
 async function testTranslation(settings) {
   const prompt = buildPrompt(testSample(settings.targetLang), settings.targetLang);
-  return settings.engine === 'cli' ? callCli(settings, 'run', prompt).then(reply => reply.text) : translateWithEndpoint(prompt, getEndpoint(settings));
+  if (settings.engine === 'cli') return (await callCli(settings, 'run', prompt)).text; // thử đúng công cụ đang chọn, không tự chuyển
+  return await (sendToAi(settings, prompt) || translateWithGoogle(testSample(settings.targetLang), settings.targetLang));
 }
 
 const VIETNAMESE_RE = /[đ]|[aeiouy][\u0300-\u0303\u0306\u0309\u031b\u0323]/iu; // sau khi tách dấu (NFD)
@@ -498,6 +499,7 @@ function sendToAi(cfg, prompt, maxRetries) {
 // Tự chạy cho từng tin nên không thử lại khi bị giới hạn tốc độ. Kiểm tra lại công tắc phòng khi trang còn giữ cấu hình cũ.
 async function handleSuggest(text, context) {
   const cfg = await loadSettings();
+  if (cfg.useContext === false) context = undefined;
   if (!cfg.suggestReplies || await missingSetup(cfg)) throw new UiError('suggestNeedsAi');
   Object.assign(cfg, resolveLangs(cfg, chrome.i18n.getUILanguage()));
   const replyLang = cfg.replyLang || otherLang(cfg.targetLang);
@@ -569,6 +571,7 @@ async function handleQuickTranslate(text) {
 // mode 'summarize': tóm tắt thay vì dịch, chỉ engine AI làm được
 async function handleTranslate(text, target, context, mode) {
   const cfg = await loadSettings();
+  if (cfg.useContext === false) context = undefined;
   const summarize = mode === 'summarize';
   function send(prompt) {
     const answer = sendToAi(cfg, prompt);

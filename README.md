@@ -45,7 +45,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 Bấm biểu tượng worktrans trên thanh công cụ Chrome (hoặc nút bánh răng **Cài đặt** ngay trong Side Panel). Mọi thay đổi được lưu ngay.
 
-<img src="docs/popup-vi.png" width="520" alt="Popup cài đặt worktrans">
+<img src="docs/popup-vi.png" width="480" alt="Popup cài đặt worktrans">
 
 Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao diện: Tiếng Việt dịch sang Việt và nháp sang Nhật; English dịch sang Anh và nháp sang Nhật; 日本語 dịch sang Nhật và nháp sang Việt.
 
@@ -90,6 +90,7 @@ node native/install.mjs
 | **Dịch nhanh** | Mở khung dịch tự do. |
 | **Mở chat** | Mở Chrome Side Panel để hỏi đáp, tóm tắt trang hoặc giải thích đoạn đang bôi đen. |
 
+- Trong popup, bỏ tích **Có tóm tắt** để ẩn nút **Tóm tắt**, bỏ tích **Dùng bối cảnh hội thoại** để không gửi kèm tin liên quan khi dịch và gợi ý.
 - Phần trích dẫn trong tin Chatwork không bị dịch hay tóm tắt lại.
 - Tên riêng (người, công ty, nhóm) và mã hiệu được giữ nguyên theo nguyên bản.
 

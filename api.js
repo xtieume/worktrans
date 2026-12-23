@@ -56,6 +56,8 @@ const DEFAULT_SETTINGS = {
   autoTranslate: true,
   replyLang: 'auto',
   suggestReplies: false,
+  showSummary: true,
+  useContext: true,
   engine: 'google',
   zaiProvider: 'zai',
   cliProvider: 'claude',

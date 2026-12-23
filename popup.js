@@ -33,6 +33,29 @@ function renderTheme() {
   setUi($('themeToggle'), { title: [label], label: [label] });
 }
 
+// Hai màn: màn chính và màn chọn công cụ. Màn đang mở nằm ở hash để Side Panel mở thẳng được từng màn.
+const embedded = document.body.classList.contains('embedded');
+function renderView() {
+  const view = location.hash === '#tools' ? 'tools' : 'home';
+  $('homeView').hidden = view !== 'home';
+  $('toolsView').hidden = view !== 'tools';
+  if (embedded) parent.postMessage({ type: 'settings-view', view }, '*'); // chỉ chứa tên màn, không có dữ liệu riêng
+}
+function showView(view) {
+  history.replaceState(null, '', `#${view}`);
+  renderView();
+}
+addEventListener('hashchange', renderView);
+$('openTools').addEventListener('click', () => {
+  showView('tools');
+  document.querySelector('[name="tool"]:checked')?.focus();
+});
+$('backHome').addEventListener('click', () => {
+  showView('home');
+  $('openTools').focus();
+});
+renderView();
+
 $('themeToggle').addEventListener('click', () => save({ popupTheme: darkTheme() ? 'light' : 'dark' }));
 colorPreference.addEventListener('change', renderTheme);
 
@@ -69,6 +92,7 @@ async function save(patch) {
   } catch (err) {
     showSaveStatus(['saveFailed', { error: uiErrorParam(err) }]);
   }
+  testLine = null; // kết quả dịch thử cũ không còn đúng với cấu hình mới
   await render();
 }
 
@@ -94,9 +118,17 @@ function receiverName(endpoint) {
     { key: endpoint.id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
 }
 
-function showCapability(el, on, name) {
-  el.toggleAttribute('data-off', !on);
-  setUi(el, { text: [name + (on ? 'Yes' : 'No')] });
+// Dòng nhỏ dưới tên công cụ ở màn chính: kết quả dịch thử, điều còn thiếu, hoặc model đang dùng.
+let testLine = null;
+function renderToolLine(endpoint, missing) {
+  const line = $('toolLine');
+  line.dataset.state = testLine?.state || '';
+  if (testLine) return setUi(line, { text: testLine.text });
+  if (!endpoint) return setUi(line, { text: ['toolLineGoogle'] });
+  if (missing) return setUi(line, { text: missing[0] === 'needPermission' ? missing : ['toolLineSetup'] });
+  const model = settings[endpoint.modelField] || endpoint.defaultModel || uiText('toolLineNoModel');
+  const effort = !$('effortRow').hidden && $('effort').selectedOptions[0]?.text;
+  setPlainText(line, effort ? uiText('toolLineEffort', { model, effort: effort.toLowerCase() }) : model);
 }
 
 async function render() {
@@ -106,6 +138,7 @@ async function render() {
   if (version) setUi($('popupVersion'), { text: ['footerVersion', { version }] });
   setUi($('repoLink'), { title: ['footerGitHub'], label: ['footerGitHub'] });
   setUi($('openChat'), { title: ['openChatTitle'] });
+  setUi($('backHome'), { title: ['chatBack'], label: ['chatBack'] });
   const endpoint = currentEndpoint();
   const engine = receiverName(endpoint);
 
@@ -116,11 +149,8 @@ async function render() {
   for (const input of document.querySelectorAll('[name="tool"]')) {
     input.checked = input.value === tool;
     if (input.checked) {
-      const pill = input.nextElementSibling;
-      const labelEl = pill.querySelector('.choice-text') || pill;
-      setPlainText($('selectedTool'), labelEl.textContent);
-      const icon = pill.querySelector('.tool-icon');
-      if (icon && $('selectedToolIcon')) $('selectedToolIcon').replaceChildren(icon.cloneNode(true));
+      setPlainText($('selectedTool'), input.parentElement.textContent.trim());
+      $('selectedToolIcon').src = `icons/tools/${tool}.svg`;
     }
   }
   for (const input of document.querySelectorAll('[name="zaiProvider"]')) input.checked = input.value === settings.zaiProvider;
@@ -134,28 +164,33 @@ async function render() {
   for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
   const missing = await missingSetup(settings);
   if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
-  setUi($('suggestHint'), { text: [missing ? 'suggestNeedsAi' : 'suggestSent', { engine }] });
-  const sent = settings.autoTranslate || (settings.suggestReplies && !missing)
-    ? langs.replyLang ? 'sentAutoDraft' : 'sentAuto'
-    : langs.replyLang ? 'sentDraft' : 'sentManual';
-  setUi($('sentTo'), { text: [sent, { engine }] });
+  setUi($('suggestHint'), { text: [missing ? 'suggestNeedsAi' : 'suggestDesc'] });
+  // Nói rõ nội dung nào tự được gửi tới đâu. Bấm dịch hay tóm tắt từng tin là người dùng tự gửi.
+  const sends = [
+    settings.autoTranslate && 'sendsMessages',
+    langs.replyLang && 'sendsDraft',
+    settings.suggestReplies && !missing && 'sendsOthers',
+  ].filter(Boolean);
+  setUi($('sentLead'), { text: sends.length ? ['sentLead', { engine }] : ['sentNothing'] });
+  if (sends.length) setUi($('sentText'), { text: [`sentList${sends.length}`, { a: { key: sends[0] }, b: { key: sends[1] }, c: { key: sends[2] } }] });
+  else setPlainText($('sentText'), '');
 
+  // Google Translate không tóm tắt và không nhận bối cảnh.
   const usesAi = !!endpoint && engine !== 'Google Translate';
-  showCapability($('capSummary'), usesAi, 'capSummary');
-  showCapability($('capContext'), usesAi, 'capContext');
+  for (const id of ['showSummary', 'useContext']) {
+    $(id).disabled = !usesAi;
+    $(id).checked = usesAi && settings[id];
+  }
 
   $('providerRow').hidden = settings.engine !== 'zai';
   $('endpoint').hidden = !endpoint;
+  $('effortRow').hidden = true;
+  renderToolLine(endpoint, missing);
   if (!endpoint) return;
   $('baseUrlRow').hidden = !endpoint.urlField;
-  $('actions').hidden = $('loadModels').hidden = !endpoint.protocol && !endpoint.cli;
+  $('loadModels').hidden = !endpoint.protocol && !endpoint.cli;
   $('keyRow').hidden = !!endpoint.cli;
-  $('cliHint').hidden = !endpoint.cli;
-  if (endpoint.cli) {
-    // Điều người dùng phải biết trước khi gửi tin thì hiện như cảnh báo, không phải chữ phụ.
-    $('cliHint').className = endpoint.cli === 'opencode' ? 'notice' : 'hint';
-    setUi($('cliHint'), { text: [endpoint.cli === 'opencode' ? 'cliHintOpencode' : 'cliHint'] });
-  }
+  $('cliHint').hidden = endpoint.cli !== 'opencode'; // người dùng phải biết trước khi gửi tin
   if (endpoint.urlField) {
     $('baseUrl').value = settings[endpoint.urlField];
     $('baseUrl').placeholder = endpoint.urlExample;
@@ -181,6 +216,7 @@ async function render() {
   if (missing) setUi($('notice'), { text: missing });
   if (endpoint.cli && checkedCli !== endpoint.cli) checkCli(endpoint.cli);
   await renderEffort(endpoint);
+  if (currentEndpoint()?.id === endpoint.id) renderToolLine(endpoint, missing);
 }
 
 async function renderEffort(endpoint) {
@@ -225,6 +261,12 @@ async function checkCli(cli) {
   const res = await chrome.runtime.sendMessage({ type: 'cli-status', config: settings });
   if (currentEndpoint()?.cli !== cli || res?.ok || $('apiStatus').textContent) return;
   showApiError(res || new UiError('errNoResponse'));
+  showTestLine(['errPlain', { error: uiErrorParam(res || new UiError('errNoResponse')) }], 'error');
+}
+
+function showTestLine(text, state = '') {
+  testLine = { text, state };
+  renderToolLine();
 }
 
 function showApiStatus(strings, state = '') {
@@ -290,7 +332,7 @@ $('uiLang').addEventListener('change', () => {
   save({ uiLang: $('uiLang').value });
 });
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
-for (const id of ['autoTranslate', 'suggestReplies']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
+for (const id of ['autoTranslate', 'suggestReplies', 'showSummary', 'useContext']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
 for (const input of document.querySelectorAll('[name="tool"], [name="zaiProvider"]')) {
   input.addEventListener('change', () => {
     checkedCli = null;
@@ -333,21 +375,21 @@ $('modelList').addEventListener('change', () => {
 });
 
 async function runApiAction(type) {
-  const controls = document.querySelectorAll('[name="tool"], [name="zaiProvider"], #endpoint select, #endpoint input, #endpoint button');
+  const controls = document.querySelectorAll('[name="tool"], [name="zaiProvider"], #endpoint select, #endpoint input, #endpoint button, #testTranslate, #testHome');
   controls.forEach(el => { el.disabled = true; });
   try {
     $('installCommand').hidden = true;
-    const { keyField, modelField, urlField, cli, defaultModel } = currentEndpoint();
+    // Google Translate không có mục nào trong ENDPOINTS và không cần cấu hình.
+    const { keyField, modelField, urlField, effortField, cli, defaultModel } = currentEndpoint() || {};
     // Đọc thẳng từ ô nhập, phòng khi ô chưa kịp lưu.
-    const config = { ...settings, ...currentLangs(), [modelField]: $('model').value.trim() };
-    const effortField = currentEndpoint().effortField;
+    const config = { ...settings, ...currentLangs(), ...(modelField && { [modelField]: $('model').value.trim() }) };
     if (effortField && !$('effortRow').hidden) config[effortField] = $('effort').value;
     if (keyField) config[keyField] = $('apiKey').value.trim();
     if (urlField) config[urlField] = $('baseUrl').value.trim();
     const needsModel = type === 'api-test';
-    const endpoint = cli ? { model: config[modelField] || defaultModel } : getEndpoint(needsModel ? config : { ...config, [modelField]: config[modelField] || '-' });
+    const endpoint = cli || !modelField ? {} : getEndpoint(needsModel ? config : { ...config, [modelField]: config[modelField] || '-' });
     if (urlField) config[urlField] = endpoint.baseUrl;
-    if (!cli) {
+    if (endpoint.baseUrl) {
       const { origin, host } = new URL(endpoint.baseUrl);
       // Gọi ngay trong click để Chrome nhận đúng thao tác người dùng.
       const granted = await chrome.permissions.request({ origins: [origin + '/*'] });
@@ -355,15 +397,18 @@ async function runApiAction(type) {
     }
     await save({
       ...(keyField && { [keyField]: config[keyField] }),
-      [modelField]: config[modelField] || undefined,
+      ...(modelField && { [modelField]: config[modelField] || undefined }),
       ...(urlField && { [urlField]: config[urlField] }),
     });
     showApiStatus([needsModel ? 'testing' : 'loadingModels']);
+    if (needsModel) showTestLine(['testing']);
     const res = await chrome.runtime.sendMessage({ type, config });
     if (!res) throw new UiError('errNoResponse');
     if (!res.ok) throw res;
     if (needsModel) {
-      showApiStatus(['testOk', { model: endpoint.model, sample: testSample(config.targetLang), result: res.translated }], 'success');
+      const result = ['testOk', { sample: testSample(config.targetLang), result: res.translated }];
+      showApiStatus(result, 'success');
+      showTestLine(result);
       return;
     }
     const placeholder = new Option('', '');
@@ -373,11 +418,18 @@ async function runApiAction(type) {
     showApiStatus(res.models.length ? ['modelsLoaded', { count: res.models.length }] : ['modelsEmpty'], 'success');
   } catch (err) {
     showApiError(err);
+    if (type === 'api-test') {
+      if (testLine) {
+        testLine = null;
+        await render();
+      }
+      showView('tools'); // chỗ sửa lỗi và câu báo lỗi đầy đủ đều ở màn này
+    }
   } finally {
     controls.forEach(el => { el.disabled = false; });
   }
 }
-$('testTranslate').addEventListener('click', () => runApiAction('api-test'));
+for (const id of ['testTranslate', 'testHome']) $(id).addEventListener('click', () => runApiAction('api-test'));
 $('loadModels').addEventListener('click', () => runApiAction('api-models'));
 
 loadSettings().then(async items => {

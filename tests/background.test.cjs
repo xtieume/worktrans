@@ -946,3 +946,30 @@ test('all prompt paths enforce preserving proper names without literal or Sino-V
   }
   assert.match(captured[3].at(-1).content, /Never translate Japanese or Chinese personal names.*Sino-Vietnamese/i);
 });
+
+test('test translation works for Google Translate, Gemini and OpenAI too', async () => {
+  const urls = [];
+  const app = loadBackground({}, async url => {
+    urls.push(new URL(url).host);
+    if (url.includes('translate.googleapis')) return success([[['Chào buổi sáng.', '']], null, 'ja']);
+    if (url.includes('generativelanguage')) return success({ candidates: [{ content: { parts: [{ text: 'Chào buổi sáng.' }] } }] });
+    return success({ choices: [{ message: { content: 'Chào buổi sáng.' } }] });
+  });
+  for (const config of [{ engine: 'google' }, { engine: 'gemini', geminiApiKey: 'k' }, { engine: 'openai', openaiApiKey: 'k', openaiModel: 'gpt-6-luna' }]) {
+    const res = await app.send({ type: 'api-test', config: { ...config, targetLang: 'vi' } });
+    assert.equal(res.ok && res.translated, 'Chào buổi sáng.', config.engine);
+  }
+  assert.deepEqual(urls, ['translate.googleapis.com', 'generativelanguage.googleapis.com', 'api.openai.com']);
+});
+
+test('conversation context is left out when the user turns it off', async () => {
+  for (const useContext of [true, false]) {
+    let sent;
+    const app = loadBackground({ engine: 'openai', openaiApiKey: 'k', useContext }, async (_url, options) => {
+      sent = options.body;
+      return success({ choices: [{ message: { content: 'Xin chào, tôi đã hiểu.' } }] });
+    });
+    assert.equal((await app.send({ type: 'translate', text: 'こんにちは', target: 'vi', context: 'SECRET-CONTEXT' })).ok, true);
+    assert.equal(sent.includes('SECRET-CONTEXT'), useContext);
+  }
+});

@@ -295,3 +295,5 @@ pre.cwt-files-only .cwt-file-root {
   line-height: var(--cwt-file-height);
   user-select: text;
 }
+
+[data-cwt-no-summary] .cwt-summary-btn { display: none !important; }

@@ -3,133 +3,114 @@
 <head>
   <meta charset="utf-8" />
   <title>worktrans</title>
+  <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
 <div id="popupSurface">
-  <svg class="svg-defs" width="0" height="0" aria-hidden="true">
-    <defs>
-      <linearGradient id="wt-gemini-grad" x1="15%" y1="10%" x2="88%" y2="90%">
-        <stop offset="0%" stop-color="#1BA1E3"/>
-        <stop offset="45%" stop-color="#5489D6"/>
-        <stop offset="78%" stop-color="#9B72CB"/>
-        <stop offset="100%" stop-color="#D96570"/>
-      </linearGradient>
-      <linearGradient id="wt-codex-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#4F46E5"/>
-        <stop offset="100%" stop-color="#7C3AED"/>
-      </linearGradient>
-      <linearGradient id="wt-oc-go-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#F97316"/>
-        <stop offset="100%" stop-color="#EA580C"/>
-      </linearGradient>
-      <linearGradient id="wt-oc-free-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#0284C7"/>
-        <stop offset="100%" stop-color="#06B6D4"/>
-      </linearGradient>
-      <linearGradient id="wt-compat-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#0D9488"/>
-        <stop offset="100%" stop-color="#10A37F"/>
-      </linearGradient>
-    </defs>
-  </svg>
-  <header>
-    <svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="26" fill="#13202F" stroke="#7F8FA3" stroke-width="4"/><path fill="#FFFFFF" d="M38 24H70L106 60V80A14 14 0 0 1 92 94H62L38 112V94H36A14 14 0 0 1 22 80V40A16 16 0 0 1 38 24Z"/><path fill="#F03748" d="M70 24L106 60H80A10 10 0 0 1 70 50Z"/></svg>
-    <h1>worktrans</h1>
-    <span id="saveStatus" role="status" aria-live="polite"></span>
-    <button type="button" id="openChat">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
-      <span data-i18n="openChat"></span>
-    </button>
-    <!-- Tên ba thứ tiếng cố định, để ai cũng tìm được mục này dù không đọc được ngôn ngữ đang hiện. -->
-    <select id="uiLang" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
-      <option value="auto" data-i18n="uiLangAuto"></option>
-      <option value="vi" lang="vi">Tiếng Việt</option>
-      <option value="en" lang="en">English</option>
-      <option value="ja" lang="ja">日本語</option>
-    </select>
-    <button type="button" id="themeToggle">
-      <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-      <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20 15.6A8.5 8.5 0 0 1 8.4 4 8.5 8.5 0 1 0 20 15.6Z"/></svg>
-    </button>
-  </header>
+  <div id="homeView" class="view">
+    <header>
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0D131D"/><path d="M9 7h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14l-5 4v-4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#FFFFFF"/><path d="M16 7h7a2 2 0 0 1 2 2v8z" fill="#E5383B"/></svg>
+      <h1>worktrans</h1>
+      <!-- Tên ba thứ tiếng cố định, để ai cũng tìm được mục này dù không đọc được ngôn ngữ đang hiện. -->
+      <select id="uiLang" class="lang-select" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
+        <option value="auto" data-i18n="uiLangAuto"></option>
+        <option value="vi" lang="vi">Tiếng Việt</option>
+        <option value="en" lang="en">English</option>
+        <option value="ja" lang="ja">日本語</option>
+      </select>
+      <button type="button" id="themeToggle" class="icon-btn">
+        <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></svg>
+      </button>
+      <button type="button" id="openChat" class="primary">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM14 4v16"/></svg>
+        <span data-i18n="openChat"></span>
+      </button>
+    </header>
 
-  <main>
-    <section>
-      <div class="fields">
-        <div class="field">
-          <label for="targetLang" data-i18n="targetLang"></label>
-          <select id="targetLang"></select>
-        </div>
-        <div class="field">
-          <label for="replyLang" data-i18n="replyLang"></label>
-          <select id="replyLang" aria-describedby="sentTo"><option value="" data-i18n="replyOff"></option></select>
-        </div>
-        <div class="field">
-          <label for="autoTranslate" data-i18n="autoTranslate"></label>
-          <input type="checkbox" role="switch" id="autoTranslate" aria-describedby="sentTo" />
-        </div>
-      </div>
-      <p id="sentTo"></p>
-      <div id="suggest">
-        <input type="checkbox" role="switch" id="suggestReplies" aria-describedby="suggestHint" />
-        <div>
-          <label for="suggestReplies" data-i18n="suggestLabel"></label>
-          <p class="hint" id="suggestHint"></p>
-        </div>
-      </div>
-    </section>
+    <main>
+      <section class="langs">
+        <label class="lang-bubble"><span data-i18n="targetLang"></span><select id="targetLang"></select></label>
+        <label class="lang-bubble draft"><span data-i18n="replyLang"></span><select id="replyLang" aria-describedby="sentTo"><option value="" data-i18n="replyOff"></option></select></label>
+      </section>
 
-    <section>
-      <details id="toolPicker">
-        <summary><span id="toolLabel" data-i18n="engine"></span><span id="selectedToolWrap"><span id="selectedToolIcon" class="tool-icon-wrap" aria-hidden="true"></span><strong id="selectedTool"></strong></span></summary>
-        <fieldset class="choices" id="engine" aria-labelledby="toolLabel">
-        <p class="choice-heading" data-i18n="engineOnline"></p>
-        <div class="choice-grid">
-          <label><input type="radio" name="tool" value="google"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><rect x="9.5" y="7.5" width="13" height="14" rx="2.4" fill="#E8EAED" stroke="#C4C7CC" stroke-width="0.8"/><path d="M13 11.4h6.2M16.1 10v1.4m1.5 0c-.5 2.4-2 4.4-4.1 5.6m1.1-4.3c.7 1.3 2 2.9 3.9 4.2" fill="none" stroke="#5F6368" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 16.5l3.3 2.7v-2.7H9.5Z" fill="#1967D2"/><rect x="1.5" y="2.5" width="13" height="14" rx="2.4" fill="#4285F4"/><path d="M11.1 9.8H8.2v1.3h1.6c-.2.9-.9 1.5-1.9 1.5a2.1 2.1 0 1 1 0-4.2c.6 0 1.1.2 1.5.6l1-1a3.4 3.4 0 1 0-2.5 5.9c2 0 3.3-1.4 3.3-3.4 0-.3 0-.5-.1-.7Z" fill="#FFFFFF"/></svg></span><span class="choice-text" data-i18n="engineGoogle"></span></span></label>
-          <label><input type="radio" name="tool" value="gemini"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="url(#wt-gemini-grad)" d="M12 1.2C12.9 7.3 16.7 11.1 22.8 12C16.7 12.9 12.9 16.7 12 22.8C11.1 16.7 7.3 12.9 1.2 12C7.3 11.1 11.1 7.3 12 1.2Z"/></svg></span><span class="choice-text" data-i18n="engineGemini"></span></span></label>
-          <label><input type="radio" name="tool" value="openai"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="#10A37F" d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg></span><span class="choice-text" data-i18n="engineOpenai"></span></span></label>
-          <label><input type="radio" name="tool" value="zai"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="#D97757" d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017L3.674 20H0L6.57 3.52zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"/></svg></span><span class="choice-text" data-i18n="engineAnthropic"></span></span></label>
-          <label><input type="radio" name="tool" value="opencode-go"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="2" width="20" height="20" rx="4.5" fill="url(#wt-oc-go-grad)"/><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="none" stroke="#FFFFFF" stroke-width="1.8"/><path d="M12.9 8.2L9.4 12.5h2.7l-.8 3.3 3.5-4.3h-2.7l.8-3.3Z" fill="#FFFFFF"/></svg></span><span class="choice-text" data-i18n="engineOpencodeGo"></span></span></label>
-          <label><input type="radio" name="tool" value="compat"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="2" width="20" height="20" rx="5" fill="url(#wt-compat-grad)"/><path d="M9.2 7.2H8.1a1.5 1.5 0 0 0-1.5 1.5v1.6A1.4 1.4 0 0 1 5.3 12a1.4 1.4 0 0 1 1.3 1.7v1.6a1.5 1.5 0 0 0 1.5 1.5h1.1M14.8 7.2h1.1a1.5 1.5 0 0 1 1.5 1.5v1.6a1.4 1.4 0 0 0 1.3 1.7 1.4 1.4 0 0 0-1.3 1.7v1.6a1.5 1.5 0 0 1-1.5 1.5h-1.1" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.4" fill="#FFFFFF"/></svg></span><span class="choice-text" data-i18n="engineOpenaiCompat"></span></span></label>
+      <section class="auto">
+        <label class="switch-row">
+          <span><strong id="autoLabel" data-i18n="autoTranslate"></strong><small id="autoDesc" data-i18n="autoTranslateDesc"></small></span>
+          <input type="checkbox" role="switch" id="autoTranslate" aria-labelledby="autoLabel" aria-describedby="autoDesc sentTo" />
+        </label>
+        <label class="switch-row">
+          <span><strong id="suggestLabel" data-i18n="suggestLabel"></strong><small id="suggestHint"></small></span>
+          <input type="checkbox" role="switch" id="suggestReplies" aria-labelledby="suggestLabel" aria-describedby="suggestHint sentTo" />
+        </label>
+        <div class="checks">
+          <label><input type="checkbox" id="showSummary" /><span data-i18n="optSummary"></span></label>
+          <label><input type="checkbox" id="useContext" /><span data-i18n="optContext"></span></label>
         </div>
-        <p class="choice-heading" data-i18n="engineCli"></p>
-        <div class="choice-grid">
-          <label><input type="radio" name="tool" value="claude"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="#D97757" d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"/></svg></span><span class="choice-text" data-i18n="cliClaude"></span></span></label>
-          <label><input type="radio" name="tool" value="codex"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="2" width="20" height="20" rx="5" fill="url(#wt-codex-grad)"/><path d="M7.2 9.2 10.6 12l-3.4 2.8M12.2 14.8h4.6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="choice-text" data-i18n="cliCodex"></span></span></label>
-          <label><input type="radio" name="tool" value="opencode"><span class="choice-pill"><span class="tool-icon-wrap" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="2" width="20" height="20" rx="4.5" fill="url(#wt-oc-free-grad)"/><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="none" stroke="#FFFFFF" stroke-width="1.8"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1" fill="#FFFFFF"/></svg></span><span class="choice-text" data-i18n="cliOpencode"></span></span></label>
+        <p id="sentTo" aria-live="polite"><span id="sentLead"></span> <span id="sentText"></span></p>
+      </section>
+
+      <section class="tool-row">
+        <button type="button" id="openTools">
+          <img id="selectedToolIcon" width="22" height="22" alt="">
+          <span><span id="selectedTool"></span><span id="toolLine" aria-live="polite"></span></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" id="testHome" data-i18n="testTranslate"></button>
+      </section>
+    </main>
+
+    <footer>
+      <span id="popupVersion"></span>
+      <span data-i18n="footerCopyright"></span>
+      <a id="repoLink" href="https://github.com/xtieume/worktrans" target="_blank" rel="noopener noreferrer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>GitHub</a>
+    </footer>
+  </div>
+
+  <div id="toolsView" class="view" hidden>
+    <header>
+      <button type="button" id="backHome" class="icon-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1 id="toolLabel" data-i18n="engine"></h1>
+    </header>
+
+    <main>
+      <fieldset id="engine" aria-labelledby="toolLabel">
+        <div class="tool-group">
+          <div class="group-head"><h2 data-i18n="engineCli"></h2><span data-i18n="engineCliNote"></span></div>
+          <div class="tiles">
+            <label class="tile"><input type="radio" name="tool" value="claude"><img src="icons/tools/claude.svg" width="18" height="18" alt=""><span data-i18n="cliClaude"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="codex"><img src="icons/tools/codex.svg" width="18" height="18" alt=""><span data-i18n="cliCodex"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="opencode"><img src="icons/tools/opencode.svg" width="18" height="18" alt=""><span data-i18n="cliOpencode"></span></label>
+          </div>
         </div>
-        </fieldset>
-      </details>
-      <fieldset class="choices" id="providerRow" hidden>
-        <legend data-i18n="provider"></legend>
-        <div class="choice-grid">
-          <label><input type="radio" name="zaiProvider" value="zai"><span data-i18n="providerZai"></span></label>
-          <label><input type="radio" name="zaiProvider" value="anthropic"><span data-i18n="providerClaude"></span></label>
-          <label><input type="radio" name="zaiProvider" value="custom"><span data-i18n="providerCustom"></span></label>
+        <div class="tool-group">
+          <div class="group-head"><h2 data-i18n="engineOnline"></h2></div>
+          <div class="tiles">
+            <label class="tile"><input type="radio" name="tool" value="google"><img src="icons/tools/google.svg" width="18" height="18" alt=""><span data-i18n="engineGoogle"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="gemini"><img src="icons/tools/gemini.svg" width="18" height="18" alt=""><span data-i18n="engineGemini"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="openai"><img src="icons/tools/openai.svg" width="18" height="18" alt=""><span data-i18n="engineOpenai"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="zai"><img src="icons/tools/zai.svg" width="18" height="18" alt=""><span data-i18n="engineAnthropic"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="opencode-go"><img src="icons/tools/opencode-go.svg" width="18" height="18" alt=""><span data-i18n="engineOpencodeGo"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="compat"><img src="icons/tools/compat.svg" width="18" height="18" alt=""><span data-i18n="engineOpenaiCompat"></span></label>
+          </div>
         </div>
       </fieldset>
-      <div id="cliOptions" hidden>
-        <label class="failover-toggle"><input type="checkbox" id="cliFailover" role="switch" aria-describedby="failoverHint"><span data-i18n="failoverLabel"></span></label>
-        <fieldset class="choices" id="failoverTargets" hidden>
-          <legend data-i18n="failoverAllow"></legend>
-          <div class="failover-targets">
-            <label><input type="checkbox" name="fallback" value="claude"><span data-i18n="cliClaude"></span></label>
-            <label><input type="checkbox" name="fallback" value="codex"><span data-i18n="cliCodex"></span></label>
-            <label><input type="checkbox" name="fallback" value="opencode"><span data-i18n="cliOpencode"></span></label>
-          </div>
-          <p class="hint" id="failoverHint" data-i18n="failoverHint"></p>
-          <p class="hint" id="failoverStatus" role="status"></p>
-        </fieldset>
-      </div>
-      <ul id="capabilities">
-        <li id="capSummary"></li>
-        <li id="capContext"></li>
-      </ul>
+      <fieldset id="providerRow" hidden>
+        <legend data-i18n="provider"></legend>
+        <div class="tiles">
+          <label class="tile"><input type="radio" name="zaiProvider" value="zai"><span data-i18n="providerZai"></span></label>
+          <label class="tile"><input type="radio" name="zaiProvider" value="anthropic"><span data-i18n="providerClaude"></span></label>
+          <label class="tile"><input type="radio" name="zaiProvider" value="custom"><span data-i18n="providerCustom"></span></label>
+        </div>
+      </fieldset>
 
       <div id="endpoint" hidden>
         <p class="notice" id="notice" hidden></p>
-        <p id="cliHint" hidden></p>
+        <p class="notice" id="cliHint" data-i18n="cliHintOpencode" hidden></p>
         <div id="installCommand" class="install-command" hidden>
           <code id="installCode"></code>
           <button type="button" id="copyInstall" data-i18n="copy"></button>
@@ -140,19 +121,19 @@
           <p class="hint" id="baseUrlHint"></p>
         </div>
         <div class="field" id="keyRow">
-          <div class="label">
+          <div class="field-head">
             <label for="apiKey" data-i18n="apiKey"></label>
             <a id="keyLink" target="_blank" rel="noopener noreferrer"></a>
           </div>
-          <div class="key">
+          <div class="joined">
             <input type="password" id="apiKey" spellcheck="false" autocomplete="off" />
             <button type="button" id="toggleKey" aria-controls="apiKey">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>
             </button>
           </div>
         </div>
-        <div class="fields model-fields">
-          <div class="field grow">
+        <div class="model-fields">
+          <div class="field">
             <label for="model" data-i18n="model"></label>
             <div class="joined">
               <input type="text" id="model" spellcheck="false" autocomplete="off" aria-describedby="modelHint" />
@@ -163,26 +144,35 @@
             <label for="effort" data-i18n="reasoningEffort"></label>
             <select id="effort"></select>
           </div>
-          <div class="field" id="modelListRow" hidden>
-            <label for="modelList" data-i18n="modelList"></label>
-            <select id="modelList"></select>
-          </div>
+        </div>
+        <div class="field" id="modelListRow" hidden>
+          <label for="modelList" data-i18n="modelList"></label>
+          <select id="modelList"></select>
         </div>
         <p class="hint" id="modelHint" hidden></p>
-        <div id="actions">
-          <button type="button" id="testTranslate" class="primary" data-i18n="testTranslate"></button>
-          <p id="apiStatus" role="status" aria-live="polite"></p>
-        </div>
       </div>
-    </section>
-  </main>
-  <footer>
-    <span id="popupVersion"></span>
-    <span data-i18n="footerCopyright"></span>
-    <a id="repoLink" href="https://github.com/xtieume/worktrans" target="_blank" rel="noopener noreferrer">
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.82 1.23.82.72 1.22 1.88.87 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.66 7.66 0 0 1 8 3.85c.68 0 1.36.09 2 .27 1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.21c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
-    </a>
-  </footer>
+
+      <div id="cliOptions" hidden>
+        <label class="failover-toggle"><span data-i18n="failoverLabel"></span><input type="checkbox" id="cliFailover" role="switch" aria-describedby="failoverHint"></label>
+        <fieldset id="failoverTargets" hidden>
+          <legend data-i18n="failoverAllow"></legend>
+          <div class="failover-targets">
+            <label><input type="checkbox" name="fallback" value="claude"><span data-i18n="cliClaude"></span></label>
+            <label><input type="checkbox" name="fallback" value="codex"><span data-i18n="cliCodex"></span></label>
+            <label><input type="checkbox" name="fallback" value="opencode"><span data-i18n="cliOpencode"></span></label>
+          </div>
+          <p class="hint" id="failoverHint" data-i18n="failoverHint"></p>
+          <p class="hint" id="failoverStatus" role="status"></p>
+        </fieldset>
+      </div>
+    </main>
+
+    <footer>
+      <p id="apiStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="testTranslate" class="primary" data-i18n="testTranslate"></button>
+    </footer>
+  </div>
+  <span id="saveStatus" role="status" aria-live="polite"></span>
 </div>
 
   <script src="i18n.js"></script>

@@ -45,7 +45,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 Click the worktrans icon in the Chrome toolbar (or the gear **Settings** button inside the Side Panel). Changes save immediately.
 
-<img src="docs/popup-en.png" width="520" alt="worktrans settings popup">
+<img src="docs/popup-en.png" width="480" alt="worktrans settings popup">
 
 Until you choose manually, the two languages follow the interface language: English translates into English and drafts into Japanese; Vietnamese into Vietnamese and Japanese; Japanese into Japanese and Vietnamese.
 
@@ -90,6 +90,7 @@ node native/install.mjs
 | **Quick translate** | Opens a separate free-translation box. |
 | **Open chat** | Opens the Chrome Side Panel to ask questions, summarize the current page, or explain highlighted text. |
 
+- In the popup, clear **Summaries** to hide the **Summarize** button, or clear **Use conversation context** to stop sending related messages with translations and suggestions.
 - Quoted text inside Chatwork messages is not translated or summarized.
 - Proper nouns (personal, company, and team names) and codes are preserved as written.
 

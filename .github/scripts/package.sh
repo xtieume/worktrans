@@ -7,9 +7,11 @@ version=$(node -p 'JSON.parse(fs.readFileSync("manifest.json", "utf8")).version'
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-mkdir "$stage/icons"
+mkdir -p "$stage/icons/tools" "$stage/fonts"
 cp ./*.js ./*.css ./*.html manifest.json LICENSE "$stage"
 cp icons/*.png "$stage/icons"
+cp icons/tools/*.svg "$stage/icons/tools"
+cp fonts/* "$stage/fonts"
 (cd _locales && find . -name messages.json) | while read -r file; do
   mkdir -p "$stage/_locales/$(dirname "$file")"
   cp "_locales/$file" "$stage/_locales/$file"
@@ -31,6 +33,9 @@ unzip -Z1 "$zip" | node -e '
   })(manifest);
   for (const page of [...refs].filter(name => name.endsWith(".html"))) {
     for (const m of read(page).matchAll(/(?:src|href)="([^":#]+)"/g)) refs.add(m[1]);
+  }
+  for (const css of [...refs].filter(name => name.endsWith(".css"))) {
+    for (const m of read(css).matchAll(/url\("([^":]+)"\)/g)) refs.add(m[1]);
   }
   // Chrome từ chối tải extension khi thiếu bản dịch của default_locale.
   if (manifest.default_locale) refs.add(`_locales/${manifest.default_locale}/messages.json`);

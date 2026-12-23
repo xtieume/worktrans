@@ -12,7 +12,7 @@
   const TRANSLATE_ICON_SVG =
     '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
-  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, zaiDefaultsVersion: 0, langDefaults: false };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, showSummary: true, zaiDefaultsVersion: 0, langDefaults: false };
   let stored = { ...DEFAULTS }; // đúng như trong bộ nhớ, ngôn ngữ có thể là 'auto'
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
@@ -20,12 +20,18 @@
   // dịch xong lưu vào đây theo từng message, để toggle qua lại không phải gọi API lại
   const translateCache = new WeakMap(); // messageEl -> { node, lang }
 
+  // Tắt tóm tắt thì content.css ẩn mọi nút Tóm tắt.
+  function renderSummaryOption() {
+    document.documentElement.toggleAttribute('data-cwt-no-summary', settings.showSummary === false);
+  }
+
   function loadSettings() {
     return new Promise(resolve => {
       chrome.storage.sync.get(DEFAULTS, items => {
         stored = items;
         uiLang = resolveUiLang(stored.uiLang, chrome.i18n.getUILanguage());
         settings = { ...stored, ...resolveLangs(stored, chrome.i18n.getUILanguage()) };
+        renderSummaryOption();
         resolve();
       });
     });
@@ -1189,6 +1195,10 @@
     }
     if (changes.engine) {
       settings.engine = changes.engine.newValue;
+    }
+    if (changes.showSummary) {
+      settings.showSummary = changes.showSummary.newValue;
+      renderSummaryOption();
     }
     if (changes.suggestReplies) {
       settings.suggestReplies = changes.suggestReplies.newValue;
