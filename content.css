@@ -210,6 +210,13 @@
   --cwt-error-bg: #fdecee;
   --cwt-error-line: #e5a3ab;
   --cwt-shadow: 0 14px 36px rgba(21, 28, 41, 0.16), 0 2px 8px rgba(21, 28, 41, 0.08);
+  --wt-select-surface: var(--cwt-surface);
+  --wt-select-raised: var(--cwt-raised);
+  --wt-select-line: var(--cwt-line);
+  --wt-select-text: var(--cwt-text);
+  --wt-select-accent: var(--cwt-accent);
+  --wt-select-chevron: var(--cwt-chevron);
+  --wt-select-shadow: var(--cwt-shadow);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
   color: var(--cwt-text);
   box-sizing: border-box;
@@ -409,25 +416,25 @@
 .cwt-free-dir:hover {
   border-color: color-mix(in srgb, var(--cwt-accent) 45%, transparent);
 }
-.cwt-free-dir:has(.cwt-free-lang-select:focus-visible) {
+.cwt-free-dir:has(.cwt-free-lang-select:focus-visible),
+.cwt-free-dir:has(.cwt-free-lang-select:open) {
   outline: 2px solid var(--cwt-accent);
   outline-offset: 2px;
 }
 .cwt-free-dir[hidden] { display: none; }
-.cwt-free-popover .cwt-free-dir select.cwt-free-lang-select {
-  appearance: none;
+/* Dùng chung .wt-select từ dropdown.css; ở đây chỉ chỉnh kích thước pill gọn trong header Dịch nhanh. */
+.cwt-free-popover .cwt-free-dir select.wt-select.cwt-free-lang-select {
+  --wt-select-pr: 22px;
+  --wt-select-chevron-right: 7px;
+  --wt-select-menu-min: 168px;
+  --wt-select-open-outline: none;
+  display: inline-flex;
   field-sizing: content;
   height: 24px;
-  margin: 0;
-  padding: 0 22px 0 2px;
+  padding-left: 2px;
   border: 0;
   border-radius: 999px;
   background-color: transparent;
-  background-image: var(--cwt-chevron);
-  background-repeat: no-repeat;
-  background-position: right 7px center;
-  box-shadow: none;
-  text-shadow: none;
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -435,65 +442,6 @@
   line-height: 24px;
   cursor: pointer;
   outline: none;
-}
-.cwt-free-popover .cwt-free-dir select.cwt-free-lang-select:is(:hover, :focus, :active) {
-  box-shadow: none;
-}
-/* Menu xổ xuống dùng <select> thật theo đúng style Worktrans (theme.css). */
-@supports (appearance: base-select) {
-  .cwt-free-dir .cwt-free-lang-select,
-  .cwt-free-dir .cwt-free-lang-select::picker(select) {
-    appearance: base-select;
-  }
-  .cwt-free-dir .cwt-free-lang-select {
-    display: inline-flex;
-    align-items: center;
-  }
-  .cwt-free-dir .cwt-free-lang-select::picker-icon {
-    display: none;
-  }
-  .cwt-free-dir .cwt-free-lang-select::picker(select) {
-    min-width: max(anchor-size(width), 168px);
-    max-width: calc(100vw - 24px);
-    max-height: min(260px, stretch);
-    margin: 6px 0;
-    padding: 4px;
-    border: 1px solid var(--cwt-line);
-    border-radius: 12px;
-    background: var(--cwt-surface);
-    color: var(--cwt-text);
-    box-shadow: var(--cwt-shadow);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .cwt-free-dir .cwt-free-lang-select option {
-    min-height: 32px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 10px;
-    border-radius: 8px;
-    outline: none;
-    white-space: nowrap;
-  }
-  .cwt-free-dir .cwt-free-lang-select option:is(:hover, :focus) {
-    background: var(--cwt-raised);
-  }
-  .cwt-free-dir .cwt-free-lang-select option:checked {
-    color: var(--cwt-accent);
-    font-weight: 600;
-  }
-  .cwt-free-dir .cwt-free-lang-select option::checkmark {
-    content: "";
-    order: 1;
-    flex: none;
-    width: 14px;
-    height: 14px;
-    margin-left: auto;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");
-  }
 }
 .cwt-free-close {
   margin-left: auto;

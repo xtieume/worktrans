@@ -13,7 +13,7 @@ Worktrans is a zero-build Chrome MV3 extension (`manifest.json`) supporting Chat
 | `background.js` | Service worker: Chatwork translate/summarize/suggest/quick-translate, Side Panel `chat`, HTTP API transports, local account native messaging + quota failover |
 | `content.js`, `content.css` | Chatwork DOM integration: per-message Translate/Summarize, Suggested Replies, composer draft preview, Quick Translate popover, Send Translation button |
 | `popup.html`, `popup.css`, `popup.js` | Toolbar settings popup (also embeddable inside Side Panel via `?embedded=1`) |
-| `theme.css`, `fonts/`, `icons/tools/` | Shared color tokens, bundled Be Vietnam Pro font (OFL), local color tool logos for popup and Side Panel |
+| `theme.css`, `dropdown.css`, `fonts/`, `icons/tools/` | Shared color tokens, shared `.wt-select` custom dropdown styles (Popup, Side Panel, Chatwork), bundled Be Vietnam Pro font (OFL), local color tool logos |
 | `sidepanel.html`, `sidepanel.css`, `sidepanel.js` | Universal Chrome Side Panel chat: session-only history (`chrome.storage.session`), explicit web context chips, inline settings drawer, live language/theme sync |
 | `i18n.js`, `_locales/` | Single 3-language UI dictionary (`en`, `vi`, `ja`) enforced by `tests/i18n.test.cjs` |
 | `native/` | Chrome Native Messaging host (`host.mjs`) and installer (`install.mjs`) for local accounts (Claude Code, Codex, OpenCode Free) |

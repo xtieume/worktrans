@@ -20,7 +20,7 @@
     {
       "matches": ["*://*.chatwork.com/*"],
       "js": ["i18n.js", "content.js"],
-      "css": ["content.css"],
+      "css": ["dropdown.css", "content.css"],
       "run_at": "document_idle"
     }
   ],

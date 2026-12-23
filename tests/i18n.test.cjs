@@ -97,3 +97,17 @@ test('extension UI runtime scripts never call native browser dialogs (alert/conf
     assert.deepEqual(offenders, [], `${name} must use Worktrans Toast/UI instead of alert/confirm/prompt`);
   }
 });
+
+test('every <select> across Popup, Side Panel, and Chatwork reuses shared .wt-select from dropdown.css', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.ok(manifest.content_scripts[0].css.includes('dropdown.css'), 'manifest content_scripts must load dropdown.css');
+  assert.match(read('popup.html'), /href="dropdown\.css"/, 'popup.html must load dropdown.css');
+  assert.match(read('sidepanel.html'), /href="dropdown\.css"/, 'sidepanel.html must load dropdown.css');
+  for (const name of ['popup.html', 'sidepanel.html', 'content.js']) {
+    const selects = [...read(name).matchAll(/<select\b([^>]*)>/g)];
+    assert.ok(selects.length > 0, `${name} expected at least one <select>`);
+    for (const [, attrs] of selects) {
+      assert.match(attrs, /\bclass="[^"]*\bwt-select\b[^"]*"/, `${name}: <select${attrs}> must carry shared class wt-select`);
+    }
+  }
+});

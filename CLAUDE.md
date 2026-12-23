@@ -41,5 +41,6 @@ Run every Chrome test and screenshot script headless (`--headless=new`; in Playw
 - Drop either extension ID from the local native messaging allowlist (`iemgnccpgjdhpkbdjmkmbaalommbhokm`, `okdeeacflgbkklebnpnhgohkmdifhecf`).
 - Write hardcoded user-facing strings outside `UI_STRINGS` in `i18n.js`, or leave dev/test notes in UI copy or `README*.md`.
 - Call native browser dialogs (`window.alert`, `alert()`, `confirm()`, `prompt()`) in extension UI/runtime code (`content.js`, `popup.js`, `sidepanel.js`); always use a Worktrans-styled Toast or inline design-system UI instead.
+- Use unstyled default browser dropdowns (`<select>` without `.wt-select` from `dropdown.css`) or duplicate dropdown picker CSS in feature stylesheets; every dropdown across Popup, Side Panel, and Chatwork content scripts must reuse the shared `.wt-select` styles in `dropdown.css`.
 - Translate personal, company, or team names literally or into Sino-Vietnamese readings in translation, summary, reply, or chat prompts.
 - Claim UI work is done without inspecting real Chrome screenshots (light, dark, expanded controls, narrow composer).

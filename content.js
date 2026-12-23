@@ -1217,7 +1217,7 @@
     freePopover.innerHTML =
       '<div class="cwt-free-header">' +
         `<span class="cwt-free-title-wrap"><span class="cwt-free-logo">${TRANSLATE_ICON_SVG}</span><span class="cwt-free-title"></span></span>` +
-        '<span class="cwt-free-dir"><span class="cwt-free-dir-arrow" aria-hidden="true">→</span><select class="cwt-free-lang-select cwt-lang-badge"></select></span>' +
+        '<span class="cwt-free-dir"><span class="cwt-free-dir-arrow" aria-hidden="true">→</span><select class="wt-select cwt-free-lang-select"></select></span>' +
         `<button type="button" class="cwt-free-close">${CLOSE_ICON_SVG}</button>` +
       '</div>' +
       '<div class="cwt-free-body">' +

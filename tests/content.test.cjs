@@ -45,6 +45,7 @@ async function fixture(t, html, autoTranslate = false, extra = {}) {
     } };
     window.answerSuggest = (msg, cb) => cb({ ok: true, suggestions: [{ reply: '承知しました。', meaning: 'Tôi đã hiểu.' }, { reply: '<b>＿＿</b>に送ります。', meaning: 'Tôi sẽ gửi vào ＿＿.' }] });
   }, [autoTranslate, extra]);
+  await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
@@ -938,7 +939,8 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
   assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
   assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).boxShadow), 'none');
-  assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').count(), 1);
+  assert.notEqual(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.classList.contains('wt-select')), true);
   assert.equal(await page.locator('.cwt-free-source-label').innerText(), 'Văn bản gốc');
   assert.equal(await page.locator('.cwt-free-empty').innerText(), 'Bản dịch sẽ hiện ở đây…');
   assert.equal(await page.locator('.cwt-free-popover .cwt-compose-copy').isDisabled(), true);
@@ -1067,6 +1069,7 @@ test('remounting composer keeps a single beforetoggle listener on freePopover an
       runtime: { sendMessage(_msg, cb) { cb({ ok: true, translated: 'ok' }); } },
     };
   });
+  await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });

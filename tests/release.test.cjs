@@ -70,7 +70,7 @@ test('the package holds only the extension files, the local account bridge and t
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
     'LICENSE',
     '_locales/en/messages.json', '_locales/ja/messages.json', '_locales/vi/messages.json',
-    'api.js', 'background.js', 'content.css', 'content.js',
+    'api.js', 'background.js', 'content.css', 'content.js', 'dropdown.css',
     'fonts/OFL.txt',
     ...['400', '500', '600', '700'].flatMap(w => ['latin', 'vietnamese'].map(s => `fonts/be-vietnam-pro-${w}-${s}.woff2`)),
     'i18n.js',
