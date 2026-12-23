@@ -29,7 +29,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 - **Suggested replies (off by default, needs an AI engine).** Short reply suggestions in your **Translate my draft into** language, with their meaning in your reading language.
 - **Compose in your language.** Preview the translation as you type, plus a back translation to verify meaning.
 - **Quick translation.** Translate any text in a separate popover, pick the target language right there, and leave the chat box untouched.
-- **Instant after a reload.** Finished translations, summaries and suggested replies are kept on your computer for up to 7 days, so reopening a room needs no second wait or extra requests.
+- **Instant after a reload.** Finished translations, summaries and suggested replies are kept on your computer for up to 7 days, so reopening a room needs no second wait or extra requests. To redo one, hold Shift and click **Show original** or **Summarize**.
 - **Small notices.** When something needs your attention, Worktrans shows a small notice in the corner that never blocks the page.
 - **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, press `Enter` for a new line and `Shift+Enter` to send by default (with an **Enter to send** toggle above the input box), with session-only chat history.
 - **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex, Cursor) with optional **Switch on usage limit** and **Reasoning effort**.
@@ -51,7 +51,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 4. Click **Load unpacked** and select the folder that contains `manifest.json`.
 5. To keep automatic translation off, click the Worktrans icon and turn it off before reloading open Chatwork tabs.
 
-**To update:** overwrite all files in the **same folder** with the new release, click Reload on the Worktrans card in `chrome://extensions`, then reload Chatwork. Do not click **Remove** or load another folder, or your settings will be lost.
+**To update:** overwrite all files in the **same folder** with the new release, click Reload on the Worktrans card in `chrome://extensions`, then reload Chatwork. If you use Local accounts, run `node native/install.mjs` in that folder again. Do not click **Remove** or load another folder, or your settings will be lost.
 
 ## Configuration
 
@@ -140,7 +140,8 @@ Worktrans has no server of its own. Your browser sends text directly to the engi
 - **Suggested replies** only send other people's messages on screen once you turn the switch on.
 - **Side Panel chat:** only sends what you type; webpage text or selections are only included when you explicitly attach them (shown as removable chips). Chat history stays in the current Chrome session (`chrome.storage.session`) only.
 - **Images and files are not sent.**
-- **Finished translations, summaries and suggestions** are stored on your computer (`chrome.storage.local`), up to 500 items for 7 days.
+- **Finished translations, summaries and suggestions** are stored on your computer (`chrome.storage.local`), up to 500 items for 7 days. Text you type in the chat box or Quick translate, and anything in an Incognito window, is not saved.
+- **Cursor CLI** writes its session to a temporary folder; Worktrans deletes that folder after every request.
 - **API keys and settings** are stored in `chrome.storage.sync`; each key is sent only to its matching provider.
 - To stop automatic sending in Chatwork, turn off **Auto-translate** and **Suggested replies**, and set **Translate my draft into** to **Off**.
 

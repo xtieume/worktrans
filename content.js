@@ -46,7 +46,6 @@
         settings = { ...stored, ...resolveLangs(stored, chrome.i18n.getUILanguage()) };
         renderSummaryOption();
         applyWorktransTheme();
-        syncFreeDefaultDirection();
         resolve();
       });
     });
@@ -82,7 +81,7 @@
     const stack = getToastStack();
     stack.dataset.cwtTheme = resolveWorktransTheme();
     const key = `${tone}:${JSON.stringify(messageSpec)}`;
-    const existing = [...stack.children].find(el => el.dataset.cwtToastKey === key);
+    const existing = [...stack.children].find(el => el.dataset.cwtToastKey === key && !el.classList.contains('cwt-toast-leaving'));
     if (existing) {
       existing._cwtResetTimer?.();
       return existing;
@@ -115,14 +114,16 @@
       toast.classList.add('cwt-toast-leaving');
       setTimeout(() => toast.remove(), 180);
     };
+    // Lỗi có thể kèm lệnh cần chép, nên ở lại đến khi bấm đóng và cho bôi đen chữ.
+    const sticky = tone === 'error';
     const resetTimer = () => {
       clearTimeout(timer);
-      if (!dismissed && !toast.matches(':hover, :focus-within')) timer = setTimeout(dismiss, TOAST_DURATION_MS);
+      if (!sticky && !dismissed && !toast.matches(':hover, :focus-within')) timer = setTimeout(dismiss, TOAST_DURATION_MS);
     };
     toast._cwtResetTimer = resetTimer;
     // Giữ nguyên focus ở ô soạn tin khi người dùng bấm đóng Toast.
-    toast.addEventListener('mousedown', e => e.preventDefault());
-    toast.addEventListener('click', dismiss);
+    toast.addEventListener('mousedown', e => { if (!sticky || closeBtn.contains(e.target)) e.preventDefault(); });
+    toast.addEventListener('click', e => { if (!sticky || closeBtn.contains(e.target)) dismiss(); });
     toast.addEventListener('mouseenter', () => clearTimeout(timer));
     toast.addEventListener('mouseleave', resetTimer);
     // Đang dùng bàn phím ở nút đóng thì Toast không tự biến mất; đóng xong trả focus về chỗ cũ.
@@ -168,8 +169,9 @@
     });
   }
 
-  function sendTranslateRequest(text, target, context) {
-    return sendRequest({ type: 'translate', text, target, context });
+  // options: { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không lưu.
+  function sendTranslateRequest(text, target, context, options) {
+    return sendRequest({ type: 'translate', text, target, context, ...options });
   }
 
   // Auto-translate quét cả phòng cùng lúc dễ bắn hàng chục request song song
@@ -396,7 +398,7 @@
 
   // Gọi API (nếu chưa có cache đúng ngôn ngữ). Kiểm tra cache lúc thực sự chạy,
   // vì task trong hàng đợi có thể đã bị bản dịch bấm tay làm trước.
-  async function fetchTranslation(messageEl, pre, target) {
+  async function fetchTranslation(messageEl, pre, target, fresh) {
     if (target !== settings.targetLang) return null;
     const cached = translateCache.get(messageEl);
 
@@ -406,7 +408,7 @@
     if (!text) return null;
     const items = [...header, ...links.values()].map(item => typeof item === 'string' ? item : [item.href, item.label, item.name, !!item.preview]);
     const sourceKey = JSON.stringify([text, context, items]);
-    if (cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return { ...cached, fromCache: true };
+    if (!fresh && cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return { ...cached, fromCache: true };
 
     // chỉ disable/xoay khi request đang chạy, để lúc còn xếp hàng vẫn bấm tay được
     const btn = messageEl.querySelector('.cwt-translate-btn');
@@ -415,7 +417,7 @@
     try {
       res = links.size && !text.replace(LINK_TOKEN, '').trim()
         ? { ok: true, translated: text }
-        : await sendTranslateRequest(text, target, context || undefined);
+        : await sendTranslateRequest(text, target, context || undefined, fresh ? { fresh } : undefined);
     } finally {
       if (btn) setBtnLoading(btn, false);
     }
@@ -431,9 +433,9 @@
     return entry;
   }
 
-  async function translateMessage(messageEl, pre, manual = false) {
+  async function translateMessage(messageEl, pre, manual = false, fresh = false) {
     const target = settings.targetLang;
-    const run = () => fetchTranslation(messageEl, pre, target);
+    const run = () => fetchTranslation(messageEl, pre, target, fresh);
     const cached = await (manual ? run() : enqueue(run));
     if (!cached) return null;
     // người dùng đã bấm "Xem bản gốc" trong lúc task tự động còn chờ thì đừng lật lại
@@ -466,6 +468,8 @@
     const actions = document.createElement('div');
     actions.className = 'cwt-actions';
     messageEl.appendChild(actions);
+    // Shift+bấm là dịch/tóm tắt lại, không phải bôi đen chữ trên trang.
+    actions.addEventListener('mousedown', e => { if (e.shiftKey) e.preventDefault(); });
     if (!pre) {
       actions.appendChild(createSummaryButton(messageEl));
       return;
@@ -484,13 +488,13 @@
       e.stopPropagation();
 
       const state = messageEl.dataset.cwtState || 'original';
-      if (state === 'translated') {
+      if (state === 'translated' && !e.shiftKey) {
         showOriginal(messageEl, pre);
         return;
       }
 
       try {
-        await translateMessage(messageEl, pre, true);
+        await translateMessage(messageEl, pre, true, e.shiftKey);
       } catch (err) {
         showToast(['translateFailedWith', { error: uiErrorParam(err) }], 'error');
       }
@@ -656,7 +660,7 @@
     btn.addEventListener('click', async e => {
       e.preventDefault();
       e.stopPropagation();
-      if (node?.isConnected && !node.hidden) {
+      if (node?.isConnected && !node.hidden && !e.shiftKey) {
         node.hidden = true;
         return;
       }
@@ -665,16 +669,20 @@
       const version = settingsVersion;
       let summary = '';
       let notice = null; // chữ của giao diện, khác với nội dung tóm tắt
+      const again = e.shiftKey && node?.isConnected; // tóm tắt lại mà lỗi thì giữ bản đang có
       if (text) {
-        if (cached?.text === text && cached.version === version) {
+        if (!e.shiftKey && cached?.text === text && cached.version === version) {
           summary = cached.summary;
         } else {
           setBtnLoading(btn, true);
-          const res = await sendRequest({ type: 'summarize', text, target }).finally(() => setBtnLoading(btn, false));
+          const res = await sendRequest({ type: 'summarize', text, target, ...(e.shiftKey && { fresh: true }) }).finally(() => setBtnLoading(btn, false));
           if (version !== settingsVersion || readMessage(messageEl, false).text !== text) return;
           if (res?.ok) {
             summary = restoreLineBreaks(res.translated, text, true);
             cached = { text, version, summary };
+          } else if (again) {
+            showToast(['summaryFailedWith', { error: uiErrorParam(res) }], 'error');
+            return;
           } else {
             notice = ['summaryFailedWith', { error: uiErrorParam(res) }];
           }
@@ -1053,12 +1061,10 @@
 
   function setComposeHeader(container, label, lang = null) {
     const textEl = container.querySelector('.cwt-compose-label-text');
-    const arrowEl = container.querySelector('.cwt-lang-arrow');
     const badgeEl = container.querySelector('.cwt-lang-badge');
     if (label) setUi(textEl, { text: label });
     else setPlainText(textEl, '');
     const key = lang && langLabelKey(lang);
-    if (arrowEl) arrowEl.hidden = !lang;
     badgeEl.hidden = !lang;
     if (key) setUi(badgeEl, { text: [key] });
     else setPlainText(badgeEl, lang || '');
@@ -1103,7 +1109,7 @@
     composeTimer = setTimeout(async () => {
       const seq = ++composeSeq;
       showCompose(textarea, ['translating'], composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
-      const res = await sendTranslateRequest(text, lang, context);
+      const res = await sendTranslateRequest(text, lang, context, { draft: true });
       if (seq !== composeSeq) return; // người dùng đã gõ tiếp
       if (!res || !res.ok) {
         showCompose(textarea, ['translateFailed'], '', 'error', uiErrorParam(res));
@@ -1113,7 +1119,7 @@
       lastComposed = { source, translated: res.translated, tags };
       showCompose(textarea, ['translation'], res.translated, 'done', null, lang);
       showBackTranslation('…');
-      const back = await sendTranslateRequest(res.translated, settings.targetLang);
+      const back = await sendTranslateRequest(res.translated, settings.targetLang, undefined, { draft: true });
       if (seq !== composeSeq) return;
       showBackTranslation(back?.ok ? back.translated : '', back?.ok ? null : uiErrorParam(back));
     }, COMPOSE_DEBOUNCE_MS);
@@ -1176,14 +1182,15 @@
   }
 
   function observeComposerRow(row) {
-    if (!row || observedComposerRow === row) return;
+    if (!row) return;
+    updateComposerButtonCompactness(row); // nút có thể vừa được tạo lại trong cùng một hàng
+    if (observedComposerRow === row) return;
     observedComposerRow = row;
     composerResizeObserver?.disconnect();
     if (typeof ResizeObserver === 'function') {
       composerResizeObserver = new ResizeObserver(() => updateComposerButtonCompactness(row));
       composerResizeObserver.observe(row);
     }
-    updateComposerButtonCompactness(row);
   }
 
   function ensureSendTranslatedButton() {
@@ -1204,20 +1211,13 @@
   let freeBtn = null;
   let freeTargetOverride = ''; // '' = tự động chọn chiều dịch; mã ngôn ngữ = người dùng chọn tay trong dropdown
 
-  function setFreeDirectionBadge(lang) {
+  // Đang để Tự động thì ô chọn vẫn là Tự động và ghi kèm ngôn ngữ vừa dùng, để chọn đúng ngôn ngữ đó vẫn là một thay đổi.
+  function showFreeTarget(autoLang) {
     if (!freePopover) return;
-    const dirWrap = freePopover.querySelector('.cwt-free-dir');
     const select = freePopover.querySelector('.cwt-free-lang-select');
-    const displayLang = lang || settings.replyLang || settings.targetLang || 'ja';
-    dirWrap.hidden = !displayLang;
-    if (select && Object.hasOwn(LANG_LABEL_KEYS, displayLang)) select.value = displayLang;
-  }
-
-  function syncFreeDefaultDirection() {
-    if (!freePopover) return;
-    const input = freePopover.querySelector('.cwt-free-input');
-    if (freeTargetOverride) setFreeDirectionBadge(freeTargetOverride);
-    else if (!input || !input.value.trim()) setFreeDirectionBadge(settings.replyLang || settings.targetLang || null);
+    const key = !freeTargetOverride && langLabelKey(autoLang);
+    setUi(select.options[0], { text: key ? ['quickAutoLang', { lang: { key } }] : ['uiLangAuto'] });
+    select.value = freeTargetOverride;
   }
 
   function getFreePopover() {
@@ -1279,7 +1279,7 @@
     setUi(emptyEl, { text: ['quickOutputPlaceholder'] });
     setUi(copyLabel, { text: ['copy'] });
     setUi(labelText, { text: ['translation'] });
-    syncFreeDefaultDirection();
+    showFreeTarget();
     closeBtn.addEventListener('click', () => freePopover.hidePopover?.());
 
     let timer = 0;
@@ -1302,7 +1302,7 @@
       if (mySeq !== seq) return;
       resultBox.dataset.state = res?.ok ? 'done' : 'error';
       setUi(labelText, { text: res?.ok ? ['translation'] : ['translateFailed'] });
-      setFreeDirectionBadge(res?.ok ? res.target : (freeTargetOverride || settings.replyLang || settings.targetLang || null));
+      showFreeTarget(res?.ok ? res.target : null);
       showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
       copyBtn.disabled = !res?.ok;
     };
@@ -1310,7 +1310,7 @@
       freeTargetOverride = langSelect.value;
       clearTimeout(timer);
       const text = input.value.trim();
-      if (!freeTargetOverride) setFreeDirectionBadge(settings.replyLang || settings.targetLang || null);
+      showFreeTarget();
       if (!text) return;
       const mySeq = ++seq;
       copyBtn.disabled = true;
@@ -1331,7 +1331,7 @@
         emptyEl.hidden = false;
         output.hidden = true;
         setUi(labelText, { text: ['translation'] });
-        setFreeDirectionBadge(freeTargetOverride || settings.replyLang || settings.targetLang || null);
+        showFreeTarget();
         setPlainText(output, '');
         return;
       }
@@ -1349,7 +1349,6 @@
     freePopover.addEventListener('beforetoggle', e => {
       if (e.newState !== 'open' || !freeBtn?.isConnected) return;
       applyWorktransTheme();
-      syncFreeDefaultDirection();
       const r = freeBtn.getBoundingClientRect();
       const popWidth = Math.min(680, window.innerWidth - 24);
       const clampedLeft = Math.max(12, Math.min(r.right - popWidth, window.innerWidth - popWidth - 12));
@@ -1453,7 +1452,6 @@
       settings.popupTheme = changes.popupTheme.newValue || 'auto';
       applyWorktransTheme();
     }
-    if (replyChanged) syncFreeDefaultDirection();
     if (changes.suggestReplies) {
       settings.suggestReplies = changes.suggestReplies.newValue;
     }

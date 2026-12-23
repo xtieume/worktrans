@@ -130,7 +130,7 @@ test('composer translates only the new reply and keeps nested history out of con
   await page.locator('#_chatText').fill('[qt][qtmeta aid=3 time=2]Question[qt]Older[/qt][/qt]\nYes');
   await page.waitForFunction(() => window.requests.length === 2);
   const [request, back] = await requests(page);
-  assert.deepEqual(request, { type: 'translate', text: 'Yes', context: 'Question', target: 'ja' });
+  assert.deepEqual(request, { type: 'translate', text: 'Yes', context: 'Question', target: 'ja', draft: true });
   assert.equal(back.target, 'vi');
   assert.equal(back.text, 'translated');
 });
@@ -751,9 +751,79 @@ test('quick translation shows the language the background chose', async t => {
   await page.fill('.cwt-free-input', 'Mai tôi gửi');
   await page.getByText('明日送ります。').waitFor();
   assert.equal(await page.locator('.cwt-free-label .cwt-compose-label-text').innerText(), 'Bản dịch');
-  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
-  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), '');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tự động · Tiếng Nhật');
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
+
+  // Chọn đúng ngôn ngữ vừa được tự chọn vẫn phải ghim lại, và Tự động không còn ghi kèm ngôn ngữ cũ.
+  await page.locator('.cwt-free-lang-select').selectOption('ja');
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi gửi', target: 'ja' });
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[0].textContent), 'Tự động');
+});
+
+test('the longest automatic target fits the Quick translate header in a narrow window', async t => {
+  const page = await fixture(t, composer);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: true, target: 'zh-CN', translated: '明天见。' });
+  });
+  await page.evaluate(() => document.querySelector('.cwt-free-btn').click());
+  await page.locator('.cwt-free-input').fill('See you');
+  await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
+  const fit = await page.evaluate(() => {
+    const q = s => document.querySelector(s);
+    const [wrap, dir, close] = ['.cwt-free-title-wrap', '.cwt-free-dir', '.cwt-free-close'].map(s => q(s).getBoundingClientRect());
+    const select = q('.cwt-free-lang-select');
+    return { gapLeft: dir.left - wrap.right, gapRight: close.left - dir.right, close: close.width, clipped: select.scrollWidth > select.clientWidth };
+  });
+  assert.ok(fit.gapLeft >= 0 && fit.gapRight >= 0, JSON.stringify(fit));
+  assert.equal(fit.close, 28);
+  assert.equal(fit.clipped, false);
+});
+
+test('Shift+click translates and summarizes again instead of toggling or reusing saved results', async t => {
+  const page = await fixture(t, message(1, 'Yes'));
+  await page.evaluate(() => {
+    let n = 0;
+    chrome.runtime.sendMessage = (msg, cb) => { window.requests.push(msg); cb({ ok: true, translated: `${msg.type} ${++n}` }); };
+  });
+  await translateButton(page).click();
+  await page.getByText('translate 1').waitFor();
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.getByText('translate 2').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').count(), 1);
+  await summarize(page);
+  await page.getByText('summarize 3').waitFor();
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.getByText('summarize 4').waitFor();
+  assert.equal(await page.locator('.cwt-summary-text').count(), 1);
+  await page.evaluate(() => {
+    const ok = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (msg, cb) => { chrome.runtime.sendMessage = ok; cb({ ok: false, errorKey: 'errCliNoHost' }); };
+  });
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-summary-text').innerText(), 'summarize 4');
+  assert.deepEqual((await requests(page)).map(m => [m.type, m.fresh]), [
+    ['translate', undefined], ['translate', true], ['summarize', undefined], ['summarize', true]]);
+});
+
+test('composer buttons recreated in the same row stay compact, and a leaving Toast is not reused', async t => {
+  const page = await fixture(t, `<div style="width:420px">${composer}</div>`);
+  const compact = () => page.locator('.cwt-free-btn').evaluate(el => el.classList.contains('cwt-compact'));
+  await page.waitForFunction(() => document.querySelector('.cwt-free-btn')?.classList.contains('cwt-compact'));
+  await page.evaluate(() => document.querySelectorAll('.cwt-send-translated').forEach(el => el.remove()));
+  await page.locator('.cwt-free-btn').waitFor();
+  assert.equal(await compact(), true);
+
+  await page.locator('.cwt-send-btn').click();
+  const count = await page.evaluate(() => {
+    document.querySelector('.cwt-toast').click();
+    document.querySelector('.cwt-send-btn').click();
+    return document.querySelectorAll('.cwt-toast:not(.cwt-toast-leaving)').length;
+  });
+  assert.equal(count, 1);
 });
 
 test('an invalidated runtime clears stale replies and prevents further sends', async t => {
@@ -918,6 +988,20 @@ test('stale translation and message errors show Worktrans Toast without window.a
   assert.equal(await page.evaluate(() => window.alertCalls), 0);
 });
 
+test('an error Toast stays until closed so its command can be selected and copied', async t => {
+  const page = await fixture(t, message(1, 'Yes'));
+  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' }); });
+  await translateButton(page).click();
+  const text = page.locator('.cwt-toast[data-tone="error"] .cwt-toast-msg');
+  await text.click({ clickCount: 3 });
+  assert.match(await page.evaluate(() => getSelection().toString()), /node native\/install\.mjs/);
+  await page.mouse.move(2, 600);
+  await page.waitForTimeout(4300); // lâu hơn thời gian tự ẩn của thông báo thường
+  assert.equal(await text.count(), 1);
+  await page.locator('.cwt-toast-close').click();
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+});
+
 test('Toast can be closed with the keyboard and does not expire while its button is focused', async t => {
   const page = await fixture(t, `<div id="_chatSendArea"><div><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>
     <textarea id="_chatText">Chưa dịch xong</textarea></div>`, false, { uiLang: 'vi' });
@@ -970,8 +1054,8 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   await page.waitForFunction(() => document.querySelector('.cwt-free-popover').matches(':popover-open'));
   assert.equal(await page.locator('.cwt-free-popover').getAttribute('data-cwt-theme'), 'light');
   assert.equal(await page.locator('.cwt-free-title').innerText(), 'Dịch nhanh');
-  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
-  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), '');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tự động');
   assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).boxShadow), 'none');
   assert.notEqual(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).backgroundImage), 'none');
   assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.classList.contains('wt-select')), true);
@@ -1061,7 +1145,7 @@ test('draft preview and quick translate display a localized language badge inste
   await page.locator('.cwt-free-input').fill('Good morning');
   await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
   assert.equal(await page.locator('.cwt-free-popover .cwt-compose-label-text').innerText(), 'Translation');
-  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Japanese');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Automatic · Japanese');
   assert.ok(await page.locator('.cwt-free-lang-select').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
 });
 

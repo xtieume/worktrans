@@ -362,6 +362,7 @@ function openCliPort() {
 const CLI_ERRORS = {
   'no-host': 'errCliNoHost', 'host-stopped': 'errCliStopped', 'no-cli': 'errCliMissing', 'no-login': 'errCliLogin', limit: 'errCliLimit',
   tool: 'errCliTool', busy: 'errCliBusy', 'too-long': 'errCliTooLong', 'bad-model': 'errCliModel', empty: 'errEmpty',
+  'bad-request': 'errCliOutdated', // cầu nối cài từ bản cũ chưa biết công cụ này
 };
 const CLI_COMMANDS = {
   claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login' },
@@ -400,11 +401,11 @@ async function callCli(settings, op, prompt) {
     }
   });
   if (reply.ok) return reply;
-  if (reply.code === 'timeout') throw new UiError('errTimeout', { provider, seconds: 60 });
+  if (reply.code === 'timeout') throw Object.assign(new UiError('errTimeout', { provider, seconds: Number(reply.detail) || 60 }), { cliCode: 'timeout' });
   const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...getCliCommands(cli), detail: reply.detail || reply.code });
   // Tự gợi ý trả lời phải dừng khi gọi tiếp cũng vô ích.
   err.cliCode = reply.code;
-  err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, tool: 403 }[reply.code];
+  err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, 'bad-request': 401, tool: 403 }[reply.code];
   throw err;
 }
 
@@ -413,13 +414,16 @@ function checkCliReady(config) {
   const cli = ENDPOINTS[getEndpointId(config)]?.cli;
   if (!cli) return Promise.reject(new UiError('errNoResponse'));
   if (!cliReadiness.has(cli)) {
-    const request = callCli(config, 'status').finally(() => cliReadiness.delete(cli));
+    const request = callCli(config, 'status')
+      .then(reply => { cliHungUntil.delete(cli); return reply; })
+      .finally(() => cliReadiness.delete(cli));
     cliReadiness.set(cli, request);
   }
   return cliReadiness.get(cli);
 }
 
 const cliQuotaUntil = new Map();
+const cliHungUntil = new Map(); // công cụ dự phòng bị treo; không tính là hết hạn mức khi nó thành công cụ chính
 const CLI_QUOTA_PAUSE_MS = 5 * 60_000;
 
 async function sendViaCliResult(cfg, prompt) {
@@ -450,8 +454,9 @@ async function sendViaCliResult(cfg, prompt) {
     }
   }
 
+  let notReady = null; // lý do đáng báo hơn "hết hạn mức", ví dụ cầu nối bản cũ
   for (const cli of CLI_PROVIDERS) {
-    if (cli === primary || quotaPaused(cli)) continue;
+    if (cli === primary || quotaPaused(cli) || cliHungUntil.get(cli) > Date.now()) continue;
     const current = await loadSettings();
     if (!current.cliFailover || current.engine !== 'cli' || getEndpointId(current) !== primaryId) break;
     if (!Array.isArray(current.cliFallbacks) || !current.cliFallbacks.includes(cli)) continue;
@@ -459,7 +464,15 @@ async function sendViaCliResult(cfg, prompt) {
     const candidateEndpoint = ENDPOINTS[`cli-${cli}`];
     try {
       await checkCliReady(candidate);
-      if (quotaPaused(cli)) continue;
+    } catch (err) {
+      // Chưa sẵn sàng vì bất kỳ lý do gì thì hỏi công cụ kế tiếp. Bị treo thì tạm bỏ qua để tin sau khỏi chờ lại.
+      if (err.cliCode === 'limit') { pause(cli); continue; }
+      if (err.cliCode === 'timeout') cliHungUntil.set(cli, Date.now() + CLI_QUOTA_PAUSE_MS);
+      if (!['no-cli', 'no-login'].includes(err.cliCode)) notReady = err;
+      continue;
+    }
+    if (quotaPaused(cli)) continue;
+    try {
       const text = (await callCli(candidate, 'run', prompt)).text;
       await report(cli);
       return {
@@ -475,13 +488,19 @@ async function sendViaCliResult(cfg, prompt) {
     }
   }
   await report(null);
+  if (notReady) {
+    notReady.status ??= 429; // công cụ chính vẫn hết hạn mức: gợi ý trả lời phải tạm nghỉ
+    throw notReady;
+  }
   const err = new UiError('errCliFallbackExhausted');
   err.status = 429;
   throw err;
 }
 
 async function sendViaCli(cfg, prompt) {
-  return (await sendViaCliResult(cfg, prompt)).text;
+  const { text, fallbackFrom } = await sendViaCliResult(cfg, prompt);
+  if (fallbackFrom) cfg.usedFallback = true; // kết quả của công cụ dự phòng không được lưu dưới tên công cụ chính
+  return text;
 }
 
 async function listModels(settings) {
@@ -547,12 +566,13 @@ function sendToAi(cfg, prompt, maxRetries) {
 }
 
 // Cache kết quả dịch / tóm tắt / gợi ý trả lời theo chữ ký SHA-256 trong chrome.storage.local
-// (LRU tối đa 500 mục, TTL 7 ngày). Mọi thay đổi nội dung, ngữ cảnh, ngôn ngữ hoặc engine/model đều đổi chữ ký.
+// (LRU tối đa 500 mục, TTL 7 ngày). Mọi thay đổi nội dung, ngữ cảnh, ngôn ngữ, engine/model
+// hoặc phiên bản extension (câu nhắc có thể đã khác) đều đổi chữ ký.
 const RESULT_CACHE_KEY = 'worktransResultCacheV1';
 const RESULT_CACHE_SCHEMA = 1;
 const RESULT_CACHE_MAX = 500;
 const RESULT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const resultCache = new Map(); // hash -> { v, c }
+const resultCache = new Map(); // hash -> { v, c, u }: giá trị, lúc tạo, lần đọc gần nhất
 const resultCacheInFlight = new Map(); // hash -> Promise<value>
 let resultCacheLoaded = null;
 let resultCacheWritePending = false;
@@ -569,8 +589,11 @@ function engineCacheSignature(cfg) {
   return [endpointId, model, effort, baseUrl, hasKey];
 }
 
+// Mỗi lần service worker thức dậy đều dọn mục hết hạn, kể cả khi không dịch thêm gì.
+loadResultCache();
+
 async function hashCacheKey(parts) {
-  const bytes = new TextEncoder().encode(JSON.stringify([RESULT_CACHE_SCHEMA, ...parts]));
+  const bytes = new TextEncoder().encode(JSON.stringify([RESULT_CACHE_SCHEMA, chrome.runtime.getManifest?.().version, ...parts]));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest).subarray(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -587,11 +610,12 @@ function loadResultCache() {
       const raw = stored?.[RESULT_CACHE_KEY];
       if (!raw || typeof raw !== 'object') return;
       const now = Date.now();
-      for (const [key, entry] of Object.entries(raw)) {
-        if (!entry || typeof entry !== 'object' || typeof entry.c !== 'number') continue;
-        if (now - entry.c > RESULT_CACHE_TTL_MS) continue;
-        resultCache.set(key, { v: entry.v, c: entry.c });
-      }
+      // Chrome trả các khóa theo thứ tự tên, nên phải xếp lại theo lần dùng gần nhất.
+      const entries = Object.entries(raw)
+        .filter(([, entry]) => typeof entry?.c === 'number' && now - entry.c <= RESULT_CACHE_TTL_MS)
+        .sort(([, a], [, b]) => (a.u || a.c) - (b.u || b.c));
+      for (const [key, { v, c, u }] of entries) resultCache.set(key, { v, c, u });
+      if (entries.length < Object.keys(raw).length) flushResultCache(); // xóa hẳn mục hết hạn khỏi đĩa
       while (resultCache.size > RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value);
     })();
   }
@@ -603,35 +627,48 @@ function flushResultCache() {
   resultCacheWritePending = true;
   resultCacheWriteChain = resultCacheWriteChain.then(async () => {
     resultCacheWritePending = false;
+    const save = entries => chrome.storage.local.set({ [RESULT_CACHE_KEY]: Object.fromEntries(entries) });
     try {
-      await chrome.storage.local.set({ [RESULT_CACHE_KEY]: Object.fromEntries(resultCache) });
+      await save(resultCache);
     } catch {
-      /* bộ nhớ cục bộ không sẵn sàng: tiếp tục chạy bình thường bằng cache RAM */
+      // Đầy dung lượng: bỏ nửa ít dùng nhất rồi thử lại. Vẫn hỏng thì giữ nguyên cache RAM.
+      const entries = [...resultCache];
+      const half = Math.ceil(entries.length / 2);
+      try {
+        await save(entries.slice(half));
+        for (const [key] of entries.slice(0, half)) resultCache.delete(key);
+      } catch { /* bộ nhớ cục bộ không sẵn sàng */ }
     }
   });
   return resultCacheWriteChain;
 }
 
-async function withResultCache(parts, compute) {
+// fresh: người dùng bấm làm lại nên bỏ qua kết quả đã lưu. canStore: kiểm tra sau khi chạy xong, trả false thì không lưu.
+async function withResultCache(parts, compute, { fresh = false, canStore = () => true } = {}) {
   await loadResultCache();
   const key = await hashCacheKey(parts);
   const now = Date.now();
-  const hit = resultCache.get(key);
+  const hit = !fresh && resultCache.get(key);
   if (hit) {
     if (now - hit.c <= RESULT_CACHE_TTL_MS) {
       resultCache.delete(key);
-      resultCache.set(key, hit);
-      flushResultCache();
+      hit.u = now;
+      resultCache.set(key, hit); // lần đọc này được ghi cùng lần lưu kế tiếp, khỏi ghi lại cả kho mỗi lần đọc
       return { value: cloneCachedValue(hit.v), cached: true };
     }
     resultCache.delete(key);
     flushResultCache();
   }
-  if (resultCacheInFlight.has(key)) {
+  if (!fresh && resultCacheInFlight.has(key)) {
     return { value: cloneCachedValue(await resultCacheInFlight.get(key)), cached: true };
   }
   const pending = (async () => {
     const value = await compute();
+    if (!canStore()) {
+      if (fresh && resultCache.delete(key)) flushResultCache(); // người dùng đã bỏ bản cũ, đừng để nó quay lại
+      return value;
+    }
+    if (resultCacheInFlight.get(key) !== pending) return value; // đã có lượt dịch lại mới hơn, đừng ghi đè nó
     const ts = Date.now();
     for (const [k, entry] of resultCache) {
       if (ts - entry.c > RESULT_CACHE_TTL_MS) resultCache.delete(k);
@@ -639,17 +676,17 @@ async function withResultCache(parts, compute) {
     resultCache.delete(key);
     resultCache.set(key, { v: cloneCachedValue(value), c: ts });
     while (resultCache.size > RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value);
-    await flushResultCache();
+    flushResultCache(); // không chờ ghi đĩa; các kết quả về gần nhau được gộp vào một lần ghi
     return value;
   })().finally(() => {
-    resultCacheInFlight.delete(key);
+    if (resultCacheInFlight.get(key) === pending) resultCacheInFlight.delete(key);
   });
   resultCacheInFlight.set(key, pending);
   return { value: cloneCachedValue(await pending), cached: false };
 }
 
 // Tự chạy cho từng tin nên không thử lại khi bị giới hạn tốc độ. Kiểm tra lại công tắc phòng khi trang còn giữ cấu hình cũ.
-async function handleSuggestWithMeta(text, context) {
+async function handleSuggestWithMeta(text, context, { noStore } = {}) {
   const cfg = await loadSettings();
   if (cfg.useContext === false) context = undefined;
   if (!cfg.suggestReplies || await missingSetup(cfg)) throw new UiError('suggestNeedsAi');
@@ -665,6 +702,7 @@ async function handleSuggestWithMeta(text, context) {
       }
       throw new UiError('errSuggestFormat');
     },
+    { canStore: () => !noStore && !cfg.usedFallback },
   );
   return { suggestions, cached };
 }
@@ -730,8 +768,10 @@ async function handleQuickTranslate(text, explicitTarget) {
 }
 
 // mode 'summarize': tóm tắt thay vì dịch, chỉ engine AI làm được
-async function handleTranslateWithMeta(text, target, context, mode) {
+// fresh: dịch lại, bỏ qua kết quả đã lưu. noStore: chữ đang gõ hoặc cửa sổ ẩn danh, không lưu xuống máy.
+async function handleTranslateWithMeta(text, target, context, mode, { fresh, noStore } = {}) {
   const cfg = await loadSettings();
+  let faulty = false; // vẫn hiện cho người dùng, nhưng lần sau phải dịch lại
   if (cfg.useContext === false) context = undefined;
   const summarize = mode === 'summarize';
   const { value: translated, cached } = await withResultCache(
@@ -765,14 +805,17 @@ async function handleTranslateWithMeta(text, target, context, mode) {
       const prompt = buildPrompt(text, target, context, summarize);
       prompt.system += ` Never add Chinese, Japanese or Korean words that are not in "message".`;
       const again = await send(prompt).catch(() => result);
-      return hasStrayCjk(again, text, target) || wrongScript(again, target) ? result : again;
+      faulty = hasStrayCjk(again, text, target) || wrongScript(again, target);
+      return faulty ? result : again;
     },
+    { fresh, canStore: () => !noStore && !faulty && !cfg.usedFallback },
   );
   return { translated, cached };
 }
 
-async function handleTranslate(text, target, context, mode) {
-  return (await handleTranslateWithMeta(text, target, context, mode)).translated;
+// Dịch nhanh: chữ người dùng tự gõ nên không lưu.
+async function handleTranslate(text, target) {
+  return (await handleTranslateWithMeta(text, target, undefined, 'translate', { noStore: true })).translated;
 }
 
 const CHAT_MAX_CONTEXT_CHARS = 24000;
@@ -859,9 +902,10 @@ async function handleChat(message, history = [], context = null) {
   return { reply, provider: endpoint.provider, model: endpoint.model, fallbackFrom: null };
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'cli-status', 'cli-efforts', 'api-models', 'api-test', 'chat'].includes(msg.type)) return;
 
+  const incognito = sender?.tab?.incognito === true;
   Promise.resolve().then(async () => {
     if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
     if (msg.type === 'cli-efforts') {
@@ -872,13 +916,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === 'cli-status') return checkCliReady(msg.config).then(() => ({ ok: true }));
     if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
     if (msg.type === 'suggest') {
-      const { suggestions, cached } = await handleSuggestWithMeta(msg.text, msg.context);
+      const { suggestions, cached } = await handleSuggestWithMeta(msg.text, msg.context, { noStore: incognito });
       return cached ? { ok: true, suggestions, cached: true } : { ok: true, suggestions };
     }
     if (msg.type === 'quick-translate') return { ok: true, ...await handleQuickTranslate(msg.text, msg.target) };
     if (msg.type === 'chat') return { ok: true, ...await handleChat(msg.message, msg.history, msg.context) };
     if (msg.type === 'api-test') return { ok: true, translated: await testTranslation(msg.config) };
-    const { translated, cached } = await handleTranslateWithMeta(msg.text, msg.target, msg.context, msg.type);
+    const { translated, cached } = await handleTranslateWithMeta(msg.text, msg.target, msg.context, msg.type, { fresh: msg.fresh === true, noStore: msg.draft === true || incognito });
     return cached ? { ok: true, translated, cached: true } : { ok: true, translated };
   })
     .then(sendResponse)

@@ -47,8 +47,8 @@ function loadBackground(config = {}, fetchImpl = async () => { throw new Error('
   vm.runInContext(fs.readFileSync(path.join(root, 'background.js'), 'utf8'), context);
   return {
     context, asked, session, local, install: (details = { reason: 'install' }) => onInstalled(details),
-    send: message => new Promise(resolve => {
-      if (listener(message, {}, resolve) !== true) resolve({ ok: false, error: 'No handler' });
+    send: (message, sender = {}) => new Promise(resolve => {
+      if (listener(message, sender, resolve) !== true) resolve({ ok: false, error: 'No handler' });
     }),
   };
 }
@@ -824,6 +824,55 @@ test('quota fallback requires opt-in and does not rotate after an ordinary failu
   }
 });
 
+test('a bridge from an older version asks for a reinstall, also when it blocks a fallback', async () => {
+  const run = async config => {
+    const app = loadBackground(config, undefined, true, 'vi', request =>
+      ({ ok: false, code: request.cli === 'claude' ? 'limit' : 'bad-request' }));
+    return (await app.send({ type: 'translate', text: 'Fictional message.', target: 'vi' })).errorKey;
+  };
+  assert.equal(await run({ ...fallbackConfig, cliProvider: 'cursor', cliFailover: false }), 'errCliOutdated');
+  const unreadable = loadBackground({ ...fallbackConfig }, undefined, true, 'vi', request => ({ ok: false, code: request.cli === 'claude' ? 'limit' : 'failed' }));
+  const reply = await unreadable.send({ type: 'suggest', text: 'Fictional message.' });
+  assert.deepEqual([reply.errorKey, reply.stop], ['errCliFailed', true]);
+  assert.equal(await run({ ...fallbackConfig, cliFallbacks: ['cursor'] }), 'errCliOutdated');
+});
+
+test('a fallback whose status check hangs is skipped for the next allowed one', async () => {
+  let statusChecks = 0;
+  let hangs = true;
+  const app = loadBackground({ ...fallbackConfig, cliProvider: 'codex', cliFallbacks: ['claude', 'cursor'] }, undefined, true, 'vi', request => {
+    if (request.cli === 'codex') return { ok: false, code: 'limit' };
+    if (request.cli === 'claude') { statusChecks++; return hangs ? { ok: false, code: 'timeout' } : { ok: true }; }
+    return request.op === 'status' ? { ok: true } : { ok: true, text: 'Bản dịch của Cursor.' };
+  });
+  assert.equal((await app.send({ type: 'translate', text: 'Fictional message.', target: 'vi' })).translated, 'Bản dịch của Cursor.');
+  assert.equal((await app.send({ type: 'translate', text: 'Another message.', target: 'vi' })).translated, 'Bản dịch của Cursor.');
+  assert.equal(statusChecks, 1, 'a hanging fallback must not be asked again for every message');
+
+  // Kiểm tra lại thành công thì dùng được ngay, không phải đợi hết 5 phút.
+  assert.equal(vm.runInContext("cliHungUntil.has('claude')", app.context), true);
+  hangs = false;
+  await app.send({ type: 'cli-status', config: { engine: 'cli', cliProvider: 'claude' } });
+  assert.equal(vm.runInContext("cliHungUntil.has('claude')", app.context), false);
+  hangs = true;
+
+  // Chọn công cụ vừa treo làm công cụ chính thì vẫn phải thử nó.
+  vm.runInContext("loadSettings = (load => async () => ({ ...await load(), cliProvider: 'claude', cliFallbacks: ['cursor'] }))(loadSettings)", app.context);
+  assert.equal((await app.send({ type: 'translate', text: 'Third message.', target: 'vi' })).errorKey, 'errTimeout');
+});
+
+test('a fallback that reports its limit during the status check is paused', async () => {
+  let checks = 0;
+  const app = loadBackground({ ...fallbackConfig }, undefined, true, 'vi', request => {
+    if (request.op === 'status') checks++;
+    return { ok: false, code: 'limit' };
+  });
+  for (const text of ['First message.', 'Second message.']) {
+    assert.equal((await app.send({ type: 'translate', text, target: 'vi' })).errorKey, 'errCliFallbackExhausted');
+  }
+  assert.equal(checks, 1);
+});
+
 test('quota fallback never sends content to an unapproved CLI', async () => {
   const calls = [];
   const app = loadBackground({ ...fallbackConfig, cliFallbacks: ['codex'] }, undefined, true, 'vi', request => {
@@ -1422,6 +1471,128 @@ test('TC-CACHE-008: cache enforces 500-entry LRU cap while keeping recently acce
   const stillHot = await third.send({ type: 'translate', text: 'Tin được đọc lại', target: 'vi' });
   assert.equal(stillHot.cached, true);
   assert.equal(getCalls(), 2);
+});
+
+test('TC-CACHE-009: fresh requests replace the saved result; drafts, Quick translate and Incognito are never saved', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const app = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const ask = extra => app.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', ...extra });
+  const saved = () => JSON.stringify(sharedLocal.worktransResultCacheV1 || {});
+
+  await ask({ draft: true });
+  await app.send({ type: 'quick-translate', text: '明日の会議を確認します。', target: 'vi' });
+  const incognito = { tab: { incognito: true } };
+  await app.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi' }, incognito);
+  await app.send({ type: 'suggest', text: '明日の会議を確認します。' }, incognito);
+  assert.equal(getCalls(), 4);
+  assert.equal(saved(), '{}');
+
+  const first = await ask();
+  const again = await ask({ fresh: true });
+  assert.equal(getCalls(), 6);
+  assert.equal(again.cached, undefined);
+  assert.notEqual(again.translated, first.translated);
+  const reused = await ask();
+  assert.equal(reused.cached, true);
+  assert.equal(reused.translated, again.translated);
+});
+
+test('TC-CACHE-011: a fallback tool result is not saved under the main tool', async () => {
+  const sharedLocal = {};
+  let limited = true;
+  const app = loadBackground({ ...fallbackConfig }, undefined, true, 'vi', request => {
+    if (request.op === 'status') return { ok: true };
+    if (request.cli === 'claude') return limited ? { ok: false, code: 'limit' } : { ok: true, text: 'Bản dịch của Claude.' };
+    return { ok: true, text: 'Bản dịch của Codex.' };
+  }, undefined, sharedLocal);
+  const ask = () => app.send({ type: 'translate', text: 'Can you confirm?', target: 'vi' });
+  assert.equal((await ask()).translated, 'Bản dịch của Codex.');
+  limited = false;
+  vm.runInContext('cliQuotaUntil.clear()', app.context);
+  assert.equal((await ask()).translated, 'Bản dịch của Claude.');
+  assert.equal((await ask()).cached, true);
+
+  // Dịch lại bằng công cụ dự phòng: bản cũ của Claude không được quay lại sau khi tải lại trang.
+  limited = true;
+  assert.equal((await app.send({ type: 'translate', text: 'Can you confirm?', target: 'vi', fresh: true })).translated, 'Bản dịch của Codex.');
+  assert.equal((await ask()).cached, undefined);
+});
+
+test('TC-CACHE-012: after a restart the least recently used entry is evicted, whatever order Chrome returns keys in', async () => {
+  const sharedLocal = { worktransResultCacheV1: {} };
+  const now = Date.now();
+  // Khóa xếp theo tên như Chrome: mục mới nhất đứng đầu, mục cũ nhất đứng cuối, mục cũ nhưng vừa đọc đứng kế cuối.
+  for (let i = 0; i < 500; i++) sharedLocal.worktransResultCacheV1[`k${String(i).padStart(3, '0')}`] = { v: 'x', c: now - (i + 1) * 1000 };
+  sharedLocal.worktransResultCacheV1.k498.u = now;
+  const { mockFetch } = makeCacheTestMock();
+  const app = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  await app.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi' });
+  const kept = sharedLocal.worktransResultCacheV1;
+  assert.equal(Object.keys(kept).length, 500);
+  assert.deepEqual(['k000', 'k498', 'k499'].map(k => k in kept), [true, true, false]);
+});
+
+test('TC-CACHE-013: expired results are removed from disk when the service worker starts', async () => {
+  const sharedLocal = { worktransResultCacheV1: { old: { v: 'private', c: Date.now() - 8 * 24 * 60 * 60 * 1000 }, recent: { v: 'x', c: Date.now() } } };
+  loadBackground({ ...cacheBaseCfg }, undefined, true, 'vi', undefined, undefined, sharedLocal);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(Object.keys(sharedLocal.worktransResultCacheV1), ['recent']);
+});
+
+test('TC-CACHE-014: when storage is full the least used half is dropped and the new result is still saved', async () => {
+  const sharedLocal = { worktransResultCacheV1: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`k${i}`, { v: 'x', c: Date.now() - 100_000 + i }])) };
+  const app = loadBackground({ ...cacheBaseCfg }, makeCacheTestMock().mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const { set } = app.context.chrome.storage.local;
+  app.context.chrome.storage.local.set = async items => {
+    if (Object.keys(items.worktransResultCacheV1).length > 6) throw new Error('QuotaExceededError');
+    return set(items);
+  };
+  await app.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi' });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const keys = Object.keys(sharedLocal.worktransResultCacheV1);
+  assert.equal(keys.length, 5);
+  assert.deepEqual([keys.includes('k5'), keys.includes('k6'), keys.includes('k9')], [false, true, true]);
+});
+
+test('TC-CACHE-016: results stay in memory when nothing can be written to disk', async () => {
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const app = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, {});
+  app.context.chrome.storage.local.set = async () => { throw new Error('disk error'); };
+  const texts = ['一つ目の会議です。', '二つ目の会議です。', '三つ目の会議です。', '四つ目の会議です。'];
+  for (const text of [...texts, ...texts]) {
+    await app.send({ type: 'translate', text, target: 'vi' });
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal(getCalls(), 4);
+});
+
+test('TC-CACHE-015: an older request never overwrites a redone one, and a faulty result is not saved', async () => {
+  const answers = [];
+  const app = loadBackground({ ...cacheBaseCfg }, () => new Promise(resolve =>
+    answers.push(content => resolve(success({ choices: [{ message: { content } }] })))), true, 'vi', undefined, undefined, {});
+  const ask = (text, extra) => app.send({ type: 'translate', text, target: 'vi', ...extra });
+  const tick = () => new Promise(resolve => setTimeout(resolve, 20));
+  const slow = ask('明日の会議を確認します。');
+  await tick();
+  const redo = ask('明日の会議を確認します。', { fresh: true });
+  await tick();
+  answers[1]('Bản dịch lại.');
+  await redo;
+  answers[0]('Bản dịch cũ.');
+  await slow;
+  assert.equal((await ask('明日の会議を確認します。')).translated, 'Bản dịch lại.');
+
+  const faulty = ask('Please check the task.');
+  await tick();
+  answers[2]('Hãy kiểm tra tác任务 này.');
+  await tick();
+  answers[3]('Hãy kiểm tra tác任务 này.');
+  assert.match((await faulty).translated, /任务/);
+  const retried = ask('Please check the task.');
+  await tick();
+  answers[4]('Hãy kiểm tra việc này.');
+  assert.equal((await retried).cached, undefined);
 });
 
 test('TC-CACHE-010: missing or failing chrome.storage.local falls back gracefully without breaking translate, summarize, or suggest', async () => {

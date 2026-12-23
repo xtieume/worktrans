@@ -1,6 +1,7 @@
 // Cầu nối giữa extension và CLI chính chủ đang cài trên máy (Chrome Native Messaging).
 // Chỉ khởi chạy CLI và đọc kết quả. Không đọc file đăng nhập, không giữ token, không gọi API,
-// không ghi nội dung tin ra đĩa hay log. Nội dung tin là dữ liệu không tin cậy: chỉ đi qua stdin,
+// không ghi nội dung tin ra đĩa hay log. Riêng Cursor CLI tự ghi phiên chạy và không có cách tắt, nên mỗi lượt
+// dùng một thư mục tạm, xóa ngay khi xong. Nội dung tin là dữ liệu không tin cậy: chỉ đi qua stdin,
 // CLI chạy không công cụ, và hễ CLI định dùng công cụ thì lượt đó bị dừng và báo lỗi.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -28,6 +29,7 @@ const MAX_OUTPUT = 4_000_000; // ký tự CLI in ra trong một lượt
 const MAX_RUNNING = 4;
 const MAX_WAITING = 40;
 const RUN_TIMEOUT_MS = ms('WORKTRANS_RUN_TIMEOUT_MS', 60_000);
+const METADATA_TIMEOUT_MS = ms('WORKTRANS_METADATA_TIMEOUT_MS', 20_000); // hỏi trạng thái đăng nhập, danh sách model
 const IDLE_EXIT_MS = ms('WORKTRANS_IDLE_MS', 10 * 60_000); // không dùng thì tự thoát, lần sau extension mở lại
 const WARM = 2; // số tiến trình mở sẵn, chờ tin
 
@@ -43,24 +45,62 @@ const CURSOR_CONFIG = JSON.stringify({
   autoAcceptWebSearch: false,
   permissions: {
     allow: [],
-    deny: ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*)', 'WebFetch(*)'],
+    deny: ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*:*)', 'WebFetch(*)'], // Mcp phải có dạng server:tool, thiếu dấu hai chấm là Cursor bỏ qua
   },
 });
 const tempDirs = new Set();
 const cursorEnv = dir => ({ CURSOR_CONFIG_DIR: dir, CURSOR_DATA_DIR: dir });
 
+// Host bị tắt ngang (kill, treo) thì không kịp tự dọn. Tiến trình canh này đợi host đóng ống stdin rồi dừng Cursor và xóa phần host để lại,
+// vì Cursor ghi nội dung tin vào thư mục tạm khi đang chạy.
+const CLEANER = `
+const fs = require('node:fs'), path = require('node:path');
+const [work, prefix] = process.argv.slice(1);
+const running = new Set();
+const clean = () => { try { for (const name of fs.readdirSync(work)) if (name.startsWith(prefix)) {
+  try { fs.rmSync(path.join(work, name), { recursive: true, force: true }); } catch {}
+} } catch {} };
+// Host báo "+pid" khi mở Cursor và "-pid" khi Cursor đã xong.
+let rest = '';
+process.stdin.setEncoding('utf8').on('data', chunk => {
+  const lines = (rest + chunk).split(' ');
+  rest = lines.pop();
+  for (const line of lines) running[line[0] === '+' ? 'add' : 'delete'](Number(line.slice(1)));
+});
+const stop = pid => { try {
+  if (process.platform === 'win32') require('node:child_process').spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+  else process.kill(-pid, 'SIGKILL');
+} catch {} };
+process.stdin.on('error', () => {}).on('close', () => { running.forEach(stop); clean(); setTimeout(clean, 2000); setTimeout(clean, 10000); }).resume();
+`;
+let cleaner;
+function startCleaner() {
+  cleaner ??= spawn(process.execPath, ['-e', CLEANER, WORK, `cursor-${process.pid}-`], {
+    cwd: path.dirname(process.execPath), detached: true, windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'],
+  }).on('error', () => {});
+  cleaner.stdin?.on('error', () => {});
+  cleaner.stdin?.unref?.();
+  cleaner.unref();
+}
+
 function makeCursorConfigDir() {
   mkdirSync(WORK, { recursive: true, mode: 0o700 });
+  startCleaner();
   const dir = mkdtempSync(path.join(WORK, `cursor-${process.pid}-`));
   writeFileSync(path.join(dir, 'cli-config.json'), CURSOR_CONFIG, { mode: 0o600 });
   tempDirs.add(dir);
   return dir;
 }
 
-function removeTempDir(dir) {
+function removeTempDir(dir, maxRetries = 0) {
   if (!dir) return;
-  tempDirs.delete(dir);
-  try { rmSync(dir, { recursive: true, force: true }); } catch { /* sẽ thử lại khi đóng */ }
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries, retryDelay: 100 });
+    tempDirs.delete(dir);
+  } catch {
+    // Windows còn khóa file: thử lại sau ít giây, và lần cuối khi host đóng.
+    setTimeout(() => removeTempDir(dir), 3000).unref();
+  }
 }
 
 function isRunning(pid) {
@@ -118,7 +158,12 @@ function findCli(cli) {
     for (const dir of dirs) {
       for (const candidate of candidates) {
         const file = path.join(dir, candidate);
-        try { accessSync(file, mode); return file; } catch { /* tìm chỗ khác */ }
+        try {
+          accessSync(file, mode);
+          // `agent` là tên chung chung: chỉ nhận khi nó trỏ vào bản cài của Cursor.
+          if (name === 'agent' && !realpathSync(file).includes('cursor-agent')) continue;
+          return file;
+        } catch { /* tìm chỗ khác */ }
       }
     }
   }
@@ -136,7 +181,7 @@ function childEnv(cli, extra) {
   };
   const passthrough = IS_WIN
     ? ['USERNAME', 'TEMP', 'TMP', 'SystemRoot', 'ComSpec', 'PATHEXT', 'APPDATA', 'LOCALAPPDATA']
-    : ['USER', 'LOGNAME', 'TMPDIR', 'LANG'];
+    : ['USER', 'LOGNAME', 'TMPDIR', 'LANG', ...(cli === 'cursor' ? ['XDG_CONFIG_HOME'] : [])]; // Cursor trên Linux giữ đăng nhập ở đó
   for (const name of passthrough) if (process.env[name]) env[name] ??= process.env[name];
   return env;
 }
@@ -170,7 +215,7 @@ function kill(child, opts) {
 }
 function shutdown() {
   for (const child of [...children]) kill(child, { sync: true });
-  for (const dir of [...tempDirs]) removeTempDir(dir);
+  for (const dir of [...tempDirs]) removeTempDir(dir, 5);
   process.exit(0);
 }
 
@@ -296,7 +341,7 @@ const ONE_SHOT = {
     // Trả về { text } khi xong, ném lỗi khi thấy công cụ.
     read(data) {
       if (data.type === 'system' && data.subtype === 'init' && (data.tools?.length || data.mcp_servers?.length)) throw new HostError('tool');
-      if (data.type === 'assistant' && data.message?.content?.some(part => /tool_use/.test(part.type))) throw new HostError('tool');
+      if (data.type === 'assistant' && [data.message?.content].flat().some(part => /tool_use/.test(part?.type || ''))) throw new HostError('tool');
       if (data.type !== 'result') return null;
       if (data.is_error || data.subtype !== 'success') throw failure(data.result || data.errors?.join(' ') || data.subtype);
       return { text: data.result };
@@ -448,7 +493,8 @@ async function runCodex({ model, system, user, effort: requested }, signal) {
   }
 }
 
-// --- Cursor CLI: chạy mỗi lượt với thư mục cấu hình cô lập (chặn toàn bộ công cụ/MCP/hook và xóa ngay sau lượt).
+// --- Cursor CLI: chạy mỗi lượt với thư mục cấu hình cô lập (chặn shell, đọc/ghi file, MCP và web, xóa ngay sau lượt).
+// Plugin và hook gắn với tài khoản Cursor thì không tắt được từ đây; popup và README có cảnh báo.
 const CURSOR_ARGS = model => [
   '-p', '--output-format', 'stream-json', '--mode', 'ask', '--sandbox', 'enabled', '--trust',
   '--workspace', EMPTY_DIR, '--disable-project-configs', '--disable-indexing', '--disable-codebase-ref',
@@ -472,7 +518,7 @@ function runCursor({ model, system, user }, signal) {
         env: cursorEnv(cfgDir),
         onJson(data) {
           if (data.type === 'tool_call' || data.tool_call ||
-              (data.type === 'assistant' && data.message?.content?.some(part => /tool/.test(part?.type || '')))) {
+              (data.type === 'assistant' && [data.message?.content].flat().some(part => /tool/.test(part?.type || '')))) {
             return finish(reject, new HostError('tool'));
           }
           if (data.type !== 'result') return;
@@ -482,10 +528,12 @@ function runCursor({ model, system, user }, signal) {
           finish(resolve, data.result);
         },
         onEnd(detail) {
+          if (child?.pid) cleaner.stdin?.write(`-${child.pid} `);
           removeTempDir(cfgDir);
           finish(reject, failure(detail));
         },
       });
+      if (child.pid) cleaner.stdin?.write(`+${child.pid} `);
     } catch (err) {
       finish(reject, err);
       return;
@@ -528,7 +576,7 @@ function output(cli, args, env) {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     children.add(child);
-    const timeout = setTimeout(() => kill(child), 20_000);
+    const timeout = setTimeout(() => { reject(new HostError('timeout', METADATA_TIMEOUT_MS / 1000)); kill(child); }, METADATA_TIMEOUT_MS);
     let text = '';
     child.stdout.setEncoding('utf8').on('data', chunk => { if (text.length < 500_000) text += chunk; });
     child.on('error', err => { clearTimeout(timeout); children.delete(child); reject(failure(err.message)); });
@@ -566,7 +614,9 @@ async function status({ cli }) {
       const cfgDir = makeCursorConfigDir();
       try {
         const text = await output(cli, ['status'], cursorEnv(cfgDir));
-        return /logged in/i.test(text) && !/not logged in/i.test(text);
+        if (/not logged in|logged out/i.test(text)) return false;
+        if (/logged in/i.test(text)) return true;
+        throw failure(text); // không đọc được trạng thái thì báo lỗi, không đoán là chưa đăng nhập
       } finally {
         removeTempDir(cfgDir);
       }
@@ -613,7 +663,13 @@ async function models({ cli }) {
     const cfgDir = makeCursorConfigDir();
     try {
       const text = await output(cli, ['models'], cursorEnv(cfgDir));
-      return { models: parseCursorModels(text), efforts: {} };
+      const list = parseCursorModels(text);
+      if (!list.length) { // lệnh lỗi hoặc chưa đăng nhập: báo lỗi thay vì trả danh sách rỗng
+        cursorLogin = null;
+        await status({ cli });
+        throw failure(text);
+      }
+      return { models: list, efforts: {} };
     } finally {
       removeTempDir(cfgDir);
     }

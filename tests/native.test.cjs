@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync, existsSync, utimesSync } = require('node:fs');
+const { chmodSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readdirSync, readFileSync, realpathSync, rmSync, existsSync, utimesSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -416,7 +416,7 @@ process.stdin.on('end', () => {
       captured.stdin,
       /<system_instructions_([0-9a-f]{16})>[\s\S]*Translate cleanly\.[\s\S]*<\/system_instructions_\1>\n\n<untrusted_user_input_\1>\nUNTRUSTED_TEXT\n<\/untrusted_user_input_\1>/,
     );
-    assert.deepEqual(captured.cfg?.permissions?.deny, ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*)', 'WebFetch(*)']);
+    assert.deepEqual(captured.cfg?.permissions?.deny, ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*:*)', 'WebFetch(*)']);
     assert.equal(captured.dataDir, captured.cfgDir, 'CURSOR_DATA_DIR must point to isolated per-run dir');
     assert.equal(existsSync(captured.cfgDir), false, 'isolated CURSOR_CONFIG_DIR must be deleted after run');
     assert.equal(existsSync(captured.transcriptPath), false, 'Cursor transcripts inside CURSOR_DATA_DIR must be deleted after run');
@@ -430,6 +430,77 @@ process.stdin.on('end', () => {
     child.stdin.end();
     await new Promise(resolve => child.once('close', resolve));
   }
+});
+
+test('Cursor reports a signed-out model list as an error and ignores an unrelated `agent` command', { skip: process.platform === 'win32' }, async t => {
+  process.env.WORKTRANS_METADATA_TIMEOUT_MS = '3000';
+  t.after(() => { delete process.env.WORKTRANS_METADATA_TIMEOUT_MS; });
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  const script = "#!/bin/sh\necho 'Not logged in'\nexit 1\n";
+  writeFileSync(path.join(binDir, 'agent'), script, { mode: 0o700 });
+  const child = host.spawnHost();
+  try {
+    const unrelated = await sendNativeFrame(child, { id: 1, op: 'models', cli: 'cursor' });
+    assert.equal(unrelated.ok, false);
+    assert.equal(unrelated.code, 'no-cli');
+    writeFileSync(path.join(binDir, 'cursor-agent'), script, { mode: 0o700 });
+    const signedOut = await sendNativeFrame(child, { id: 2, op: 'models', cli: 'cursor' });
+    assert.equal(signedOut.ok, false);
+    assert.equal(signedOut.code, 'no-login');
+    // Lệnh treo là hết giờ, không phải chưa đăng nhập.
+    writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o700 });
+    assert.equal((await sendNativeFrame(child, { id: 3, op: 'status', cli: 'cursor' })).code, 'timeout');
+  } finally {
+    child.stdin.end();
+    await new Promise(resolve => child.once('close', resolve));
+  }
+});
+
+test('a Cursor folder that cannot be deleted at once is retried while the bridge keeps running', { skip: process.platform === 'win32' }, async t => {
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  // Thư mục con không có quyền ghi thì xóa hỏng, giống file đang bị khóa trên Windows.
+  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\nmkdir "$CURSOR_DATA_DIR/s" && echo secret > "$CURSOR_DATA_DIR/s/chat" && chmod 500 "$CURSOR_DATA_DIR/s"\nexit 1\n', { mode: 0o700 });
+  const child = host.spawnHost();
+  const work = path.join(host.dir, 'work');
+  const locked = () => readdirSync(work).map(name => path.join(work, name, 's')).filter(existsSync);
+  try {
+    await sendNativeFrame(child, { id: 1, op: 'run', cli: 'cursor', model: 'auto', system: 'S', user: 'U' });
+    assert.equal(locked().length, 1);
+    chmodSync(locked()[0], 0o700);
+    for (let i = 0; i < 100 && locked().length; i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.equal(locked().length, 0);
+  } finally {
+    child.kill('SIGKILL');
+    locked().forEach(dir => chmodSync(dir, 0o700));
+  }
+});
+
+test('a killed bridge leaves no Cursor data behind', { skip: process.platform === 'win32' }, async t => {
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\necho secret > "$CURSOR_DATA_DIR/chat"\necho $$ > "$HOME/pid"\nexec sleep 30\n', { mode: 0o700 });
+  const child = host.spawnHost();
+  t.after(() => child.kill('SIGKILL'));
+  const work = path.join(host.dir, 'work');
+  const chats = () => existsSync(work) ? readdirSync(work).filter(name => existsSync(path.join(work, name, 'chat'))) : [];
+  const until = async check => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.ok(check());
+  };
+  const body = Buffer.from(JSON.stringify({ id: 1, op: 'run', cli: 'cursor', model: 'auto', system: 'S', user: 'U' }));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length);
+  child.stdin.write(Buffer.concat([head, body]));
+  await until(() => chats().length === 1);
+  child.kill('SIGKILL');
+  await until(() => !readdirSync(work).some(name => name.startsWith('cursor-')));
+  const pid = Number(readFileSync(path.join(host.dir, 'pid'), 'utf8'));
+  await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }); // Cursor còn chạy thì có thể ghi lại file
 });
 
 test('macOS installer writes launcher, manifest with two origins, and cleans up on uninstall', { skip: process.platform !== 'darwin' }, t => {

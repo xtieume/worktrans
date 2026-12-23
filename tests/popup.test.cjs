@@ -350,6 +350,7 @@ test('the Cursor warning shows only when messages can reach Cursor', async t => 
   ]) {
     const { page } = await open(t, { stored });
     assert.equal(await page.locator('#cursorWarning').isVisible(), shown, JSON.stringify(stored));
+    assert.equal(await page.locator('#cursorWarning').evaluate(el => el.hidden), !shown); // CSS thu khoảng cách dựa vào thuộc tính này
   }
 });
 

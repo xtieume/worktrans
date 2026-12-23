@@ -29,7 +29,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 - **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Đề xuất các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ, kèm bản dịch ngược để đối chiếu ý.
 - **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, chọn ngôn ngữ đích ngay trên khung, không đụng tới ô chat.
-- **Tải lại là có ngay.** Bản dịch, tóm tắt và gợi ý đã có được lưu trên máy tối đa 7 ngày, nên mở lại phòng chat không phải chờ hay tốn thêm lượt gọi.
+- **Tải lại là có ngay.** Bản dịch, tóm tắt và gợi ý đã có được lưu trên máy tối đa 7 ngày, nên mở lại phòng chat không phải chờ hay tốn thêm lượt gọi. Muốn làm lại, giữ Shift rồi bấm **Xem bản gốc** hoặc **Tóm tắt**.
 - **Thông báo gọn.** Khi có việc cần chú ý, Worktrans hiện thông báo nhỏ ở góc trang, không chặn thao tác.
 - **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, mặc định `Enter` xuống dòng và `Shift+Enter` gửi (có ô tích **Enter để gửi** ngay trên khung nhập), lịch sử tự xóa khi đóng Chrome.
 - **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex, Cursor) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
@@ -51,7 +51,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 4. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn thư mục chứa `manifest.json`.
 5. Nếu không muốn tự động dịch, bấm biểu tượng Worktrans để tắt trước khi tải lại các tab Chatwork.
 
-**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
+**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Nếu dùng tài khoản trên máy, chạy lại `node native/install.mjs` trong thư mục đó. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
 
 ## Cấu hình
 
@@ -140,7 +140,8 @@ Worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp n
 - **Gợi ý trả lời** chỉ gửi tin của người khác trên màn hình khi bạn chủ động bật.
 - **Side Panel chat:** chỉ gửi nội dung bạn nhập; chỉ gửi thêm nội dung trang web hoặc đoạn văn bản khi bạn bấm đính kèm (hiển thị chip rõ ràng và gỡ được trước khi gửi). Lịch sử chat chỉ lưu trong phiên Chrome hiện tại (`chrome.storage.session`).
 - **Ảnh và tệp đính kèm không được gửi đi.**
-- **Kết quả đã dịch, tóm tắt và gợi ý** lưu trên máy bạn (`chrome.storage.local`), tối đa 500 mục và 7 ngày.
+- **Kết quả đã dịch, tóm tắt và gợi ý** lưu trên máy bạn (`chrome.storage.local`), tối đa 500 mục và 7 ngày. Chữ bạn gõ trong ô chat, Dịch nhanh và mọi thứ trong cửa sổ ẩn danh không được lưu.
+- **Cursor CLI** tự ghi phiên chạy ra một thư mục tạm; Worktrans xóa thư mục đó ngay sau mỗi lượt.
 - **API key và cài đặt** lưu trong `chrome.storage.sync`; mỗi key chỉ gửi đúng tới nhà cung cấp tương ứng.
 - Để ngừng mọi gửi tự động trên Chatwork, tắt **Tự động dịch**, tắt **Gợi ý trả lời**, và đặt **Dịch bản nháp sang** thành **Tắt**.
 
