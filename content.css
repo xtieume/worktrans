@@ -166,6 +166,9 @@
   white-space: nowrap;
   line-height: 1;
 }
+.cwt-free-btn {
+  margin-left: 8px;
+}
 .cwt-send-translated.cwt-compact {
   width: 32px;
   margin-right: 6px;
@@ -178,7 +181,7 @@
 /* Ở khung hẹp cạnh Side Panel, nút Gửi bản dịch giữ nguyên chữ rõ ràng, giữ khoảng cách với các nút kế cận và thu gọn nhẹ đệm trong. */
 .cwt-send-btn.cwt-tight {
   margin-right: 6px;
-  padding: 0 8px;
+  padding: 0 7px;
   gap: 4px;
   font-size: 12px;
 }
@@ -199,6 +202,7 @@
   --cwt-on-accent: #ffffff;
   --cwt-bubble: #cbdaf6;
   --cwt-on-bubble: #233862;
+  --cwt-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23233862' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5'/%3E%3C/svg%3E");
   --cwt-notice-bg: #fff8e6;
   --cwt-notice-line: #e0c16c;
   --cwt-notice-ink: #7a5200;
@@ -221,6 +225,7 @@
   --cwt-on-accent: #121a29;
   --cwt-bubble: #2f4470;
   --cwt-on-bubble: #dce6fa;
+  --cwt-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23dce6fa' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5'/%3E%3C/svg%3E");
   --cwt-notice-bg: #2a2414;
   --cwt-notice-line: #7a6326;
   --cwt-notice-ink: #f5d37a;
@@ -388,8 +393,10 @@
 .cwt-free-dir {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 9px;
+  gap: 3px;
+  padding: 0 2px 0 9px;
+  height: 26px;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--cwt-bubble);
   color: var(--cwt-on-bubble);
@@ -397,16 +404,90 @@
   line-height: 16px;
   font-weight: 600;
   white-space: nowrap;
+  transition: border-color 140ms ease, filter 140ms ease;
+}
+.cwt-free-dir:hover {
+  border-color: color-mix(in srgb, var(--cwt-accent) 45%, transparent);
+}
+.cwt-free-dir:has(.cwt-free-lang-select:focus-visible) {
+  outline: 2px solid var(--cwt-accent);
+  outline-offset: 2px;
 }
 .cwt-free-dir[hidden] { display: none; }
-.cwt-free-dir .cwt-lang-badge {
-  padding: 0;
+.cwt-free-dir .cwt-free-lang-select {
+  appearance: none;
+  field-sizing: content;
+  height: 24px;
+  padding: 0 22px 0 2px;
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: var(--cwt-chevron);
+  background-repeat: no-repeat;
+  background-position: right 7px center;
   color: inherit;
+  font: inherit;
   font-size: 12px;
-  line-height: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  cursor: pointer;
+  outline: none;
+}
+/* Menu xổ xuống dùng <select> thật theo đúng style Worktrans (theme.css). */
+@supports (appearance: base-select) {
+  .cwt-free-dir .cwt-free-lang-select,
+  .cwt-free-dir .cwt-free-lang-select::picker(select) {
+    appearance: base-select;
+  }
+  .cwt-free-dir .cwt-free-lang-select {
+    display: inline-flex;
+    align-items: center;
+  }
+  .cwt-free-dir .cwt-free-lang-select::picker-icon {
+    display: none;
+  }
+  .cwt-free-dir .cwt-free-lang-select::picker(select) {
+    min-width: max(anchor-size(width), 168px);
+    max-width: calc(100vw - 24px);
+    max-height: min(260px, stretch);
+    margin: 6px 0;
+    padding: 4px;
+    border: 1px solid var(--cwt-line);
+    border-radius: 12px;
+    background: var(--cwt-surface);
+    color: var(--cwt-text);
+    box-shadow: var(--cwt-shadow);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .cwt-free-dir .cwt-free-lang-select option {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: 8px;
+    outline: none;
+    white-space: nowrap;
+  }
+  .cwt-free-dir .cwt-free-lang-select option:is(:hover, :focus) {
+    background: var(--cwt-raised);
+  }
+  .cwt-free-dir .cwt-free-lang-select option:checked {
+    color: var(--cwt-accent);
+    font-weight: 600;
+  }
+  .cwt-free-dir .cwt-free-lang-select option::checkmark {
+    content: "";
+    order: 1;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");
+  }
 }
 .cwt-free-close {
   margin-left: auto;
@@ -464,20 +545,6 @@
   line-height: 16px;
   color: var(--cwt-muted);
   gap: 5px;
-}
-.cwt-free-popover .cwt-lang-arrow {
-  color: var(--cwt-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.cwt-free-popover .cwt-lang-arrow[hidden] { display: none; }
-.cwt-free-popover .cwt-lang-badge {
-  padding: 1px 8px;
-  border: 0;
-  background: var(--cwt-bubble);
-  color: var(--cwt-on-bubble);
-  font-size: 12px;
-  line-height: 18px;
 }
 /* Ô nhập: viền focus 1 lớp mềm mại chuẩn Worktrans, bỏ hoàn toàn viền kép. */
 .cwt-free-input {

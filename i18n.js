@@ -15,6 +15,7 @@ const UI_STRINGS = {
   quickTranslate: ['Quick translate', 'Dịch nhanh', 'クイック翻訳'],
   quickTranslateTitle: ['Open a box to translate any text', 'Mở khung dịch tự do', '自由に翻訳できる入力欄を開く'],
   quickSource: ['Source text', 'Văn bản gốc', '原文'],
+  quickTargetLang: ['Target language', 'Ngôn ngữ đích', '翻訳先の言語'],
   quickPlaceholder: ['Type something to translate…', 'Gõ gì đó để dịch…', '翻訳したい文章を入力…'],
   quickOutputPlaceholder: ['Translation will appear here…', 'Bản dịch sẽ hiện ở đây…', '訳文がここに表示されます…'],
   close: ['Close', 'Đóng', '閉じる'],

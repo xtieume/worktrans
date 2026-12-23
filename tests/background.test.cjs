@@ -701,6 +701,15 @@ test('quick translation never translates into the language of the text', async (
       assert.equal(target, lang === read ? draft : read, `${ai ? 'AI' : 'Google'} ${read}/${draft}: ${lang}`);
     }
   }
+  // quick-translate với ngôn ngữ đích do người dùng chọn từ dropdown dịch thẳng sang ngôn ngữ đó
+  const explicitApp = loadBackground({ engine: 'google', targetLang: 'vi', replyLang: 'ja', langDefaults: true }, async url => {
+    const u = new URL(url);
+    return success([[[`${u.searchParams.get('tl')}:${u.searchParams.get('q')}`]], null, 'vi']);
+  });
+  const explicitTarget = await explicitApp.send({ type: 'quick-translate', text: 'Chào buổi sáng', target: 'en' });
+  assert.equal(explicitTarget.ok, true);
+  assert.equal(explicitTarget.target, 'en');
+  assert.equal(explicitTarget.translated, 'en:Chào buổi sáng');
 });
 
 test('quick translation asks the engine only when the script does not settle the language', async () => {

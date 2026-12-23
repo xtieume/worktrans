@@ -1190,22 +1190,22 @@
   // Dùng popover native: tự đóng khi bấm ra ngoài / Esc, bấm lại nút thì toggle.
   let freePopover = null;
   let freeBtn = null;
+  let freeTargetOverride = ''; // '' = tự động chọn chiều dịch; mã ngôn ngữ = người dùng chọn tay trong dropdown
 
   function setFreeDirectionBadge(lang) {
     if (!freePopover) return;
     const dirWrap = freePopover.querySelector('.cwt-free-dir');
-    const dirLang = freePopover.querySelector('.cwt-free-dir .cwt-lang-badge');
-    const key = lang && langLabelKey(lang);
-    dirWrap.hidden = !lang;
-    dirLang.hidden = !lang;
-    if (key) setUi(dirLang, { text: [key] });
-    else setPlainText(dirLang, lang || '');
+    const select = freePopover.querySelector('.cwt-free-lang-select');
+    const displayLang = lang || settings.replyLang || settings.targetLang || 'ja';
+    dirWrap.hidden = !displayLang;
+    if (select && Object.hasOwn(LANG_LABEL_KEYS, displayLang)) select.value = displayLang;
   }
 
   function syncFreeDefaultDirection() {
     if (!freePopover) return;
     const input = freePopover.querySelector('.cwt-free-input');
-    if (!input || !input.value.trim()) setFreeDirectionBadge(settings.replyLang || null);
+    if (freeTargetOverride) setFreeDirectionBadge(freeTargetOverride);
+    else if (!input || !input.value.trim()) setFreeDirectionBadge(settings.replyLang || settings.targetLang || null);
   }
 
   function getFreePopover() {
@@ -1217,7 +1217,7 @@
     freePopover.innerHTML =
       '<div class="cwt-free-header">' +
         `<span class="cwt-free-title-wrap"><span class="cwt-free-logo">${TRANSLATE_ICON_SVG}</span><span class="cwt-free-title"></span></span>` +
-        '<span class="cwt-free-dir" hidden><span class="cwt-free-dir-arrow" aria-hidden="true">→</span><span class="cwt-lang-badge" hidden></span></span>' +
+        '<span class="cwt-free-dir"><span class="cwt-free-dir-arrow" aria-hidden="true">→</span><select class="cwt-free-lang-select cwt-lang-badge"></select></span>' +
         `<button type="button" class="cwt-free-close">${CLOSE_ICON_SVG}</button>` +
       '</div>' +
       '<div class="cwt-free-body">' +
@@ -1237,6 +1237,7 @@
         '</div>' +
       '</div>';
     const titleEl = freePopover.querySelector('.cwt-free-title');
+    const langSelect = freePopover.querySelector('.cwt-free-lang-select');
     const closeBtn = freePopover.querySelector('.cwt-free-close');
     const sourceLabel = freePopover.querySelector('.cwt-free-source-label');
     const input = freePopover.querySelector('.cwt-free-input');
@@ -1246,6 +1247,19 @@
     const output = freePopover.querySelector('.cwt-free-output');
     const copyBtn = freePopover.querySelector('.cwt-compose-copy');
     const copyLabel = freePopover.querySelector('.cwt-copy-label');
+
+    // Điền danh sách ngôn ngữ đích (Tự động + toàn bộ ngôn ngữ Worktrans hỗ trợ).
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    setUi(autoOpt, { text: ['uiLangAuto'] });
+    langSelect.appendChild(autoOpt);
+    for (const [code, key] of Object.entries(LANG_LABEL_KEYS)) {
+      const opt = document.createElement('option');
+      opt.value = code;
+      setUi(opt, { text: [key] });
+      langSelect.appendChild(opt);
+    }
+    setUi(langSelect, { label: ['quickTargetLang'], title: ['quickTargetLang'] });
     setUi(titleEl, { text: ['quickTranslate'] });
     setUi(closeBtn, { title: ['close'], label: ['close'] });
     setUi(sourceLabel, { text: ['quickSource'] });
@@ -1264,6 +1278,33 @@
       delete copyBtn.dataset.copied;
       setUi(copyLabel, { text: ['copy'] });
     };
+    const runQuickTranslate = async (text, mySeq) => {
+      resultBox.dataset.state = 'loading';
+      emptyEl.hidden = true;
+      output.hidden = false;
+      setUi(output, { text: ['translating'] });
+      setUi(labelText, { text: ['translating'] });
+      // Nếu người dùng chọn tay ngôn ngữ đích thì gửi kèm target; ngược lại để background tự chọn chiều dịch.
+      const payload = freeTargetOverride ? { type: 'quick-translate', text, target: freeTargetOverride } : { type: 'quick-translate', text };
+      const res = await sendRequest(payload);
+      if (mySeq !== seq) return;
+      resultBox.dataset.state = res?.ok ? 'done' : 'error';
+      setUi(labelText, { text: res?.ok ? ['translation'] : ['translateFailed'] });
+      setFreeDirectionBadge(res?.ok ? res.target : (freeTargetOverride || settings.replyLang || settings.targetLang || null));
+      showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
+      copyBtn.disabled = !res?.ok;
+    };
+    langSelect.addEventListener('change', () => {
+      freeTargetOverride = langSelect.value;
+      clearTimeout(timer);
+      const text = input.value.trim();
+      if (!freeTargetOverride) setFreeDirectionBadge(settings.replyLang || settings.targetLang || null);
+      if (!text) return;
+      const mySeq = ++seq;
+      copyBtn.disabled = true;
+      resetCopyLabel();
+      runQuickTranslate(text, mySeq);
+    });
     input.addEventListener('input', () => {
       // tự cao theo nội dung; trần max-height (40vh) do CSS chặn, quá thì cuộn
       input.style.height = 'auto';
@@ -1278,25 +1319,11 @@
         emptyEl.hidden = false;
         output.hidden = true;
         setUi(labelText, { text: ['translation'] });
-        setFreeDirectionBadge(settings.replyLang || null);
+        setFreeDirectionBadge(freeTargetOverride || settings.replyLang || settings.targetLang || null);
         setPlainText(output, '');
         return;
       }
-      timer = setTimeout(async () => {
-        resultBox.dataset.state = 'loading';
-        emptyEl.hidden = true;
-        output.hidden = false;
-        setUi(output, { text: ['translating'] });
-        setUi(labelText, { text: ['translating'] });
-        // Chiều dịch do background chọn, vì có khi phải hỏi công cụ dịch.
-        const res = await sendRequest({ type: 'quick-translate', text });
-        if (mySeq !== seq) return;
-        resultBox.dataset.state = res?.ok ? 'done' : 'error';
-        setUi(labelText, { text: res?.ok ? ['translation'] : ['translateFailed'] });
-        setFreeDirectionBadge(res?.ok ? res.target : (settings.replyLang || null));
-        showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
-        copyBtn.disabled = !res?.ok;
-      }, COMPOSE_DEBOUNCE_MS);
+      timer = setTimeout(() => runQuickTranslate(text, mySeq), COMPOSE_DEBOUNCE_MS);
     });
     copyBtn.addEventListener('click', async () => {
       if (copyBtn.disabled) return;

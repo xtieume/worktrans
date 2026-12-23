@@ -586,8 +586,11 @@ function sameText(a, b) {
   return plain(a) === plain(b);
 }
 
-// Dịch nhanh: đoạn đang ở ngôn ngữ đọc thì dịch sang ngôn ngữ của bản nháp, còn lại dịch sang ngôn ngữ đọc.
-async function handleQuickTranslate(text) {
+// Dịch nhanh: nếu người dùng đã chọn ngôn ngữ đích thì dùng thẳng; ngược lại tự chọn theo ngôn ngữ đọc/bản nháp.
+async function handleQuickTranslate(text, explicitTarget) {
+  if (explicitTarget && Object.hasOwn(LANG_LABEL_KEYS, explicitTarget)) {
+    return { target: explicitTarget, translated: await handleTranslate(text, explicitTarget) };
+  }
   const cfg = await loadSettings();
   const { targetLang: read, replyLang } = resolveLangs(cfg, chrome.i18n.getUILanguage());
   const draft = replyLang && replyLang !== read ? replyLang : otherLang(read); // ô bản nháp đang Tắt hoặc trùng
@@ -751,7 +754,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === 'cli-status') return checkCliReady(msg.config).then(() => ({ ok: true }));
     if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
     if (msg.type === 'suggest') return { ok: true, suggestions: await handleSuggest(msg.text, msg.context) };
-    if (msg.type === 'quick-translate') return { ok: true, ...await handleQuickTranslate(msg.text) };
+    if (msg.type === 'quick-translate') return { ok: true, ...await handleQuickTranslate(msg.text, msg.target) };
     if (msg.type === 'chat') return { ok: true, ...await handleChat(msg.message, msg.history, msg.context) };
     const translated = msg.type === 'api-test'
       ? await testTranslation(msg.config)

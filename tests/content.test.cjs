@@ -750,7 +750,8 @@ test('quick translation shows the language the background chose', async t => {
   await page.fill('.cwt-free-input', 'Mai tôi gửi');
   await page.getByText('明日送ります。').waitFor();
   assert.equal(await page.locator('.cwt-free-label .cwt-compose-label-text').innerText(), 'Bản dịch');
-  assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').innerText(), 'Tiếng Nhật');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
 });
 
@@ -836,12 +837,14 @@ test('composer action buttons keep Send translation label visible while Quick tr
     const sendInfo = info(sendTrans);
     const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const overlaps = [freeInfo.rect, sendInfo.rect].some(r => hit(r, enter) || hit(r, send)) || hit(freeInfo.rect, sendInfo.rect);
+    const gapFromEnter = Math.round(freeInfo.rect.left - enter.right);
     const gapBetweenButtons = Math.round(sendInfo.rect.left - freeInfo.rect.right);
     const gapToSend = Math.round(send.left - sendInfo.rect.right);
-    return { freeInfo, sendInfo, sendH: Math.round(send.height), overlaps, gapBetweenButtons, gapToSend };
+    return { freeInfo, sendInfo, sendH: Math.round(send.height), overlaps, gapFromEnter, gapBetweenButtons, gapToSend };
   });
   assert.equal(narrow.overlaps, false);
-  // Luôn có khoảng cách rõ ràng giữa 2 nút và với nút Send, cùng chiều cao khớp nút Send
+  // Luôn có khoảng cách rõ ràng giữa Press Enter, 2 nút và nút Send, cùng chiều cao khớp nút Send
+  assert.ok(narrow.gapFromEnter >= 6, `gap between Press Enter and Quick translate (${narrow.gapFromEnter}px)`);
   assert.ok(narrow.gapBetweenButtons >= 5, `gap between Quick and Send translation (${narrow.gapBetweenButtons}px)`);
   assert.ok(narrow.gapToSend >= 5, `gap between Send translation and Send (${narrow.gapToSend}px)`);
   // Nút Dịch nhanh thu gọn thành icon vuông khớp chiều cao nút Send
@@ -932,7 +935,8 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   await page.waitForFunction(() => document.querySelector('.cwt-free-popover').matches(':popover-open'));
   assert.equal(await page.locator('.cwt-free-popover').getAttribute('data-cwt-theme'), 'light');
   assert.equal(await page.locator('.cwt-free-title').innerText(), 'Dịch nhanh');
-  assert.equal(await page.locator('.cwt-free-dir .cwt-lang-badge').innerText(), 'Tiếng Nhật');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tiếng Nhật');
   assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').count(), 1);
   assert.equal(await page.locator('.cwt-free-source-label').innerText(), 'Văn bản gốc');
   assert.equal(await page.locator('.cwt-free-empty').innerText(), 'Bản dịch sẽ hiện ở đây…');
@@ -962,6 +966,24 @@ test('redesigned freePopover renders header, direction badge, empty hint, single
   await copyBtn.click();
   assert.equal(await page.evaluate(() => window.copiedText), '明日確認します。');
   assert.equal(await copyBtn.innerText(), 'Đã sao chép');
+
+  // Chọn ngôn ngữ đích khác trực tiếp từ dropdown -> gửi kèm target và dịch lại ngay, không đóng popover
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      cb({ ok: true, target: msg.target || 'ja', translated: msg.target === 'en' ? 'I will confirm tomorrow.' : '明日確認します。' });
+    };
+  });
+  await page.locator('.cwt-free-lang-select').selectOption('en');
+  await page.getByText('I will confirm tomorrow.').waitFor();
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'en');
+  assert.equal(await page.evaluate(() => document.querySelector('.cwt-free-popover').matches(':popover-open')), true);
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi xác nhận', target: 'en' });
+
+  // Chọn lại Tự động -> bỏ target cố định và dịch lại theo chiều tự động
+  await page.locator('.cwt-free-lang-select').selectOption('');
+  await page.getByText('明日確認します。').waitFor();
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi xác nhận' });
 
   // Đóng bằng nút ×
   await page.locator('.cwt-free-close').click();
@@ -1002,8 +1024,8 @@ test('draft preview and quick translate display a localized language badge inste
   await page.locator('.cwt-free-input').fill('Good morning');
   await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
   assert.equal(await page.locator('.cwt-free-popover .cwt-compose-label-text').innerText(), 'Translation');
-  assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').innerText(), 'Japanese');
-  assert.ok(await page.locator('.cwt-free-popover .cwt-lang-badge').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Japanese');
+  assert.ok(await page.locator('.cwt-free-lang-select').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
 });
 
 test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {
