@@ -245,6 +245,11 @@ const UI_STRINGS = {
   cliClaude: ['Claude Code', 'Claude Code', 'Claude Code'],
   cliCodex: ['Codex', 'Codex', 'Codex'],
   cliCursor: ['Cursor', 'Cursor', 'Cursor'],
+  cursorWarning: [
+    'Plugins, hooks or MCP servers turned on in your Cursor account may be able to read what you send.',
+    'Nếu tài khoản Cursor có bật plugin, hook hoặc MCP, chúng có thể đọc được nội dung bạn gửi.',
+    'Cursor でプラグイン・フック・MCP を有効にしていると、送信内容が読み取られる可能性があります。',
+  ],
   engineOpencodeGo: ['OpenCode Go', 'OpenCode Go', 'OpenCode Go'],
   engineAnthropic: ['Anthropic API', 'Anthropic API', 'Anthropic 互換'],
   engineOpenaiCompat: ['OpenAI Custom', 'OpenAI tùy chỉnh', 'OpenAI 互換'],

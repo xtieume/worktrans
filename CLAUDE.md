@@ -7,7 +7,8 @@ Chrome Manifest V3 extension (plain JavaScript, no build step): translates and s
 - Feature or behavior change: skill `implement-extension-change`.
 - End-user copy, i18n, or UI/UX polish: skill `polish-copy-and-ui`.
 - "Done" gate (automated tests + real Chrome verification + visual screenshot review): skill `verify-worktrans`.
-- `.claude/` is the single source of truth for rules and skills; `.agents/skills` symlinks to `.claude/skills` for non-Claude agents (see `AGENTS.md`).
+- Review gate before every push: skill `code-review` or `code-review-expert`, then `scripts/harness approve <report>` (see `00-project-overview`). Run `scripts/harness setup` once per clone.
+- `.claude/` is the single source of truth for rules and skills; run `scripts/harness sync-agents` after editing `.claude/rules/` to update `.cursor/rules/`; `.agents/skills` symlinks to `.claude/skills` for non-Claude agents (see `AGENTS.md`).
 
 ## Path-scoped rules
 
@@ -37,6 +38,7 @@ Run every Chrome test and screenshot script headless (`--headless=new`; in Playw
 ## Never
 
 - Open a visible Chrome window for tests or screenshots; always use `--headless=new`.
+- Push a commit without an approved review, or bypass the pre-push hook (`--no-verify`, changing `core.hooksPath`).
 - Push to `origin`, modify `main`/`origin/main`, or publish a release without explicit owner approval.
 - Drop either extension ID from the local native messaging allowlist (`iemgnccpgjdhpkbdjmkmbaalommbhokm`, `okdeeacflgbkklebnpnhgohkmdifhecf`).
 - Write hardcoded user-facing strings outside `UI_STRINGS` in `i18n.js`, or leave dev/test notes in UI copy or `README*.md`.

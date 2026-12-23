@@ -105,6 +105,9 @@ Use accounts already signed in on your computer (**Claude Code**, **Codex**, **C
 
 If you move the extension folder, run step 3 again.
 
+> [!WARNING]
+> **Cursor:** if your Cursor account has plugins, hooks or MCP servers turned on, they may be able to read what you send. Turn them off, or choose another account, before you use Worktrans with private content.
+
 > [!NOTE]
 > **Local accounts** currently supports **macOS** (tested directly) and **Windows** (verified in automated CI, not yet tested directly on a physical machine); **Linux** is not supported yet.
 

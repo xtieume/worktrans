@@ -334,6 +334,10 @@
   background: var(--cwt-raised);
   color: var(--cwt-text);
 }
+.cwt-toast-close:focus-visible {
+  outline: 2px solid var(--cwt-accent);
+  outline-offset: 1px;
+}
 .cwt-toast-close svg {
   width: 14px;
   height: 14px;
@@ -466,8 +470,11 @@
   height: 15px;
   display: block;
 }
+.cwt-free-header { flex: none; }
 .cwt-free-body {
   display: grid;
+  min-height: 0;
+  overflow-y: auto;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .cwt-free-pane {

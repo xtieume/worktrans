@@ -317,6 +317,7 @@ const LAYOUTS = {
   gemini: { engine: 'gemini', geminiApiKey: 'k', zaiDefaultsVersion: 3 },
   openai: { engine: 'openai', openaiApiKey: 'k', zaiDefaultsVersion: 3 },
   'Claude Code': { engine: 'cli', cliProvider: 'claude', zaiDefaultsVersion: 3 },
+  Cursor: { engine: 'cli', cliProvider: 'cursor', zaiDefaultsVersion: 3 },
   'missing key': { engine: 'zai', zaiDefaultsVersion: 3 },
   'everything automatic': { ...ZAI, suggestReplies: true },
 };
@@ -337,6 +338,20 @@ for (const [name, stored] of Object.entries(LAYOUTS)) {
     }
   });
 }
+
+test('the Cursor warning shows only when messages can reach Cursor', async t => {
+  const cli = { engine: 'cli', cliProvider: 'claude', zaiDefaultsVersion: 3 };
+  for (const [stored, shown] of [
+    [{ ...cli, cliProvider: 'cursor' }, true],
+    [cli, false],
+    [{ ...cli, cliFallbacks: ['cursor'] }, false],
+    [{ ...cli, cliFailover: true, cliFallbacks: ['cursor'] }, true],
+    [{ engine: 'google', cliProvider: 'cursor', zaiDefaultsVersion: 3 }, false],
+  ]) {
+    const { page } = await open(t, { stored });
+    assert.equal(await page.locator('#cursorWarning').isVisible(), shown, JSON.stringify(stored));
+  }
+});
 
 test('a saved OpenAI model that is being retired is kept and explained', async t => {
   const { page, app } = await open(t, { stored: { engine: 'openai', openaiApiKey: 'k', openaiModel: 'gpt-4o-mini' } });

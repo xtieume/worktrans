@@ -105,6 +105,9 @@ Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude C
 
 Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 3.
 
+> [!WARNING]
+> **Cursor:** nếu tài khoản Cursor có bật plugin, hook hoặc MCP, chúng có thể đọc được nội dung bạn gửi. Hãy tắt chúng hoặc chọn tài khoản khác trước khi dùng với nội dung riêng tư.
+
 > [!NOTE]
 > Tính năng **Tài khoản trên máy** hiện hỗ trợ **macOS** (đã kiểm thử trực tiếp) và **Windows** (được kiểm tra tự động qua CI, chưa kiểm thử trực tiếp trên máy thật); **Linux** chưa được hỗ trợ.
 

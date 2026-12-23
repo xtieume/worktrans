@@ -160,6 +160,7 @@ async function render() {
   $('cliOptions').hidden = settings.engine !== 'cli';
   $('cliFailover').checked = settings.cliFailover;
   $('failoverTargets').hidden = !settings.cliFailover;
+  $('cursorWarning').hidden = settings.cliProvider !== 'cursor' && !(settings.cliFailover && settings.cliFallbacks?.includes('cursor'));
   renderFailoverStatus();
   for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
   const missing = await missingSetup(settings);

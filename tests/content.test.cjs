@@ -918,6 +918,40 @@ test('stale translation and message errors show Worktrans Toast without window.a
   assert.equal(await page.evaluate(() => window.alertCalls), 0);
 });
 
+test('Toast can be closed with the keyboard and does not expire while its button is focused', async t => {
+  const page = await fixture(t, `<div id="_chatSendArea"><div><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>
+    <textarea id="_chatText">Chưa dịch xong</textarea></div>`, false, { uiLang: 'vi' });
+  await page.locator('#_chatText').focus();
+  await page.evaluate(() => document.querySelector('.cwt-send-btn').click());
+  const close = page.locator('.cwt-toast-close');
+  await close.waitFor();
+  for (let i = 0; i < 6 && !await close.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert.equal(await close.evaluate(el => el === document.activeElement), true);
+  assert.notEqual(await close.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await page.waitForTimeout(4300); // lâu hơn thời gian tự ẩn
+  assert.equal(await close.count(), 1);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
+});
+
+test('Quick Translate stays inside a short, narrow window with long text', async t => {
+  const page = await fixture(t, `<div style="position:fixed;bottom:0;left:0;right:0" id="_chatSendArea"><div style="display:flex"><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>
+    <textarea id="_chatText"></textarea></div>`, false, { uiLang: 'vi', replyLang: 'ja' });
+  await page.setViewportSize({ width: 480, height: 420 });
+  const long = 'Một dòng khá dài để dịch.\n'.repeat(40);
+  await page.evaluate(text => { chrome.runtime.sendMessage = (_msg, cb) => cb({ ok: true, translated: text, target: 'ja' }); }, long);
+  await page.locator('.cwt-free-btn').click();
+  await page.locator('.cwt-free-input').fill(long);
+  await page.waitForFunction(() => document.querySelector('.cwt-free-result-box').dataset.state === 'done');
+  await page.waitForTimeout(250);
+  const box = await page.locator('.cwt-free-popover').boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 420, JSON.stringify(box));
+  await page.locator('.cwt-free-result-box').scrollIntoViewIfNeeded();
+  const result = await page.locator('.cwt-free-result-box').boundingBox();
+  assert.ok(result.y < box.y + box.height && result.y + result.height > box.y, JSON.stringify(result));
+});
+
 test('redesigned freePopover renders header, direction badge, empty hint, single focus border, theme sync, copy, and close', async t => {
   const page = await fixture(t, composer, false, { uiLang: 'vi', targetLang: 'vi', replyLang: 'ja', popupTheme: 'light', autoTranslate: false });
   await page.evaluate(() => {

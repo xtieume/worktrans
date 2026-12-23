@@ -98,7 +98,7 @@
     toast.innerHTML =
       `<span class="cwt-toast-icon">${tone === 'error' ? TOAST_ERROR_ICON_SVG : TOAST_INFO_ICON_SVG}</span>` +
       '<span class="cwt-toast-msg"></span>' +
-      `<button type="button" class="cwt-toast-close" tabindex="-1">${CLOSE_ICON_SVG}</button>`;
+      `<button type="button" class="cwt-toast-close">${CLOSE_ICON_SVG}</button>`;
     const msgEl = toast.querySelector('.cwt-toast-msg');
     const closeBtn = toast.querySelector('.cwt-toast-close');
     setUi(msgEl, { text: messageSpec });
@@ -106,16 +106,18 @@
 
     let timer = 0;
     let dismissed = false;
+    let focusBefore = null;
     const dismiss = () => {
       if (dismissed) return;
       dismissed = true;
       clearTimeout(timer);
+      if (toast.contains(document.activeElement)) focusBefore?.focus();
       toast.classList.add('cwt-toast-leaving');
       setTimeout(() => toast.remove(), 180);
     };
     const resetTimer = () => {
       clearTimeout(timer);
-      if (!dismissed) timer = setTimeout(dismiss, TOAST_DURATION_MS);
+      if (!dismissed && !toast.matches(':hover, :focus-within')) timer = setTimeout(dismiss, TOAST_DURATION_MS);
     };
     toast._cwtResetTimer = resetTimer;
     // Giữ nguyên focus ở ô soạn tin khi người dùng bấm đóng Toast.
@@ -123,6 +125,12 @@
     toast.addEventListener('click', dismiss);
     toast.addEventListener('mouseenter', () => clearTimeout(timer));
     toast.addEventListener('mouseleave', resetTimer);
+    // Đang dùng bàn phím ở nút đóng thì Toast không tự biến mất; đóng xong trả focus về chỗ cũ.
+    toast.addEventListener('focusin', e => {
+      clearTimeout(timer);
+      if (!toast.contains(e.relatedTarget)) focusBefore = e.relatedTarget;
+    });
+    toast.addEventListener('focusout', () => setTimeout(resetTimer));
 
     stack.appendChild(toast);
     resetTimer();
@@ -1349,10 +1357,14 @@
       freePopover.style.right = `${right}px`;
       if (r.top >= 280 || r.top >= window.innerHeight - r.bottom) {
         freePopover.style.top = 'auto';
-        freePopover.style.bottom = `${Math.max(12, Math.round(window.innerHeight - r.top + 8))}px`;
+        const bottom = Math.max(12, Math.round(window.innerHeight - r.top + 8));
+        freePopover.style.bottom = `${bottom}px`;
+        freePopover.style.maxHeight = `${window.innerHeight - bottom - 12}px`;
       } else {
         freePopover.style.bottom = 'auto';
-        freePopover.style.top = `${Math.max(12, Math.round(r.bottom + 8))}px`;
+        const top = Math.max(12, Math.round(r.bottom + 8));
+        freePopover.style.top = `${top}px`;
+        freePopover.style.maxHeight = `${window.innerHeight - top - 12}px`;
       }
     });
     freePopover.addEventListener('toggle', e => {

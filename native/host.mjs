@@ -4,7 +4,7 @@
 // CLI chạy không công cụ, và hễ CLI định dùng công cụ thì lượt đó bị dừng và báo lỗi.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +51,7 @@ const cursorEnv = dir => ({ CURSOR_CONFIG_DIR: dir, CURSOR_DATA_DIR: dir });
 
 function makeCursorConfigDir() {
   mkdirSync(WORK, { recursive: true, mode: 0o700 });
-  const dir = mkdtempSync(path.join(WORK, 'cursor-'));
+  const dir = mkdtempSync(path.join(WORK, `cursor-${process.pid}-`));
   writeFileSync(path.join(dir, 'cli-config.json'), CURSOR_CONFIG, { mode: 0o600 });
   tempDirs.add(dir);
   return dir;
@@ -63,12 +63,24 @@ function removeTempDir(dir) {
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* sẽ thử lại khi đóng */ }
 }
 
+function isRunning(pid) {
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
+}
+
+// Profile Chrome khác có thể đang chạy một host riêng trên cùng thư mục, nên chỉ xóa phần của host đã tắt.
+// Mỗi lượt chỉ kéo dài tối đa RUN_TIMEOUT_MS; thư mục cũ hơn hẳn thì là đồ sót lại dù pid đã bị dùng lại.
 function cleanStaleCursorDirs() {
-  try {
-    for (const entry of readdirSync(WORK)) {
-      if (entry.startsWith('cursor-')) removeTempDir(path.join(WORK, entry));
-    }
-  } catch { /* thư mục chưa tồn tại */ }
+  let entries = [];
+  try { entries = readdirSync(WORK); } catch { /* thư mục chưa tồn tại */ }
+  for (const entry of entries) {
+    if (!entry.startsWith('cursor-')) continue;
+    const dir = path.join(WORK, entry);
+    const pid = Number(entry.match(/^cursor-(\d+)-/)?.[1]);
+    try {
+      const old = Date.now() - statSync(dir).mtimeMs > RUN_TIMEOUT_MS + 60 * 60_000;
+      if (old || (pid && (pid === process.pid || !isRunning(pid)))) removeTempDir(dir);
+    } catch { /* host khác vừa xóa */ }
+  }
 }
 
 class HostError extends Error {

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync, existsSync } = require('node:fs');
+const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync, existsSync, utimesSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -321,6 +321,25 @@ test('a fake instruction stays on stdin and a Claude tool event blocks the resul
   });
   assert.equal(reply.code, 'tool');
   assert.equal(existsSync(sentinel), false);
+});
+
+test('startup removes leftover Cursor directories but keeps those of another running host', async t => {
+  const host = fixture(t);
+  const work = path.join(host.dir, 'work');
+  const make = (name, ageHours = 0) => {
+    const dir = path.join(work, name);
+    mkdirSync(dir, { recursive: true });
+    const time = Date.now() / 1000 - ageHours * 3600;
+    utimesSync(dir, time, time);
+    return dir;
+  };
+  const dead = spawn(process.execPath, ['-e', '']);
+  await new Promise(resolve => dead.on('close', resolve));
+  const active = make(`cursor-${process.pid}-active`);
+  const leftovers = [make(`cursor-${dead.pid}-dead`), make(`cursor-${process.pid}-old`, 3), make('cursor-legacy', 3)];
+  assert.equal((await host.end(origin)).code, 0);
+  assert.equal(existsSync(active), true);
+  assert.deepEqual(leftovers.filter(existsSync), []);
 });
 
 test('Cursor CLI isolates config dir, lists models, translates via stdin, cleans temp dirs, and aborts on tool_call', async t => {
