@@ -80,7 +80,7 @@ Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao 
 
 Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**, **OpenCode Free**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ các tài khoản được phép nhận nội dung thay thế.
 
-Để kết nối Chrome với tài khoản trên máy, chạy một lần tại thư mục extension:
+Để kết nối Chrome với tài khoản trên máy, cài [Node.js](https://nodejs.org) 22 trở lên, rồi chạy một lần tại thư mục extension:
 
 ```sh
 node native/install.mjs

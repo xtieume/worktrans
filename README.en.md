@@ -80,7 +80,7 @@ Until you choose manually, the two languages follow the interface language: Engl
 
 Use accounts already signed in on your computer (**Claude Code**, **Codex**, **OpenCode Free**) without an API key. You can also enable **Switch on usage limit** and explicitly choose which local accounts are allowed as fallbacks.
 
-To connect Chrome with your local accounts, run once inside the extension folder:
+To connect Chrome with your local accounts, install [Node.js](https://nodejs.org) 22 or later, then run once inside the extension folder:
 
 ```sh
 node native/install.mjs

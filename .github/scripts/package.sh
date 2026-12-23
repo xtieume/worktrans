@@ -7,11 +7,12 @@ version=$(node -p 'JSON.parse(fs.readFileSync("manifest.json", "utf8")).version'
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-mkdir -p "$stage/icons/tools" "$stage/fonts"
+mkdir -p "$stage/icons/tools" "$stage/fonts" "$stage/native"
 cp ./*.js ./*.css ./*.html manifest.json LICENSE "$stage"
 cp icons/*.png "$stage/icons"
 cp icons/tools/*.svg "$stage/icons/tools"
 cp fonts/* "$stage/fonts"
+cp native/host.mjs native/install.mjs "$stage/native"
 (cd _locales && find . -name messages.json) | while read -r file; do
   mkdir -p "$stage/_locales/$(dirname "$file")"
   cp "_locales/$file" "$stage/_locales/$file"
