@@ -13,9 +13,9 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, Dịch nhanh, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
 
-[Xem video có âm thanh (24 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-vi.mp4)
+[Xem video có âm thanh (32 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-vi.mp4)
 
 </div>
 
@@ -28,13 +28,19 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 - **Tóm tắt tin nhắn.** Hiện tóm tắt ngắn ngay dưới tin, kèm ảnh đính kèm.
 - **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Đề xuất các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ, kèm bản dịch ngược để đối chiếu ý.
-- **Dịch nhanh.** Dịch nhanh đoạn chữ bất kỳ trong khung riêng, không đụng tới ô chat.
+- **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, chọn ngôn ngữ đích ngay trên khung, không đụng tới ô chat.
+- **Tải lại là có ngay.** Bản dịch, tóm tắt và gợi ý đã có được lưu trên máy tối đa 7 ngày, nên mở lại phòng chat không phải chờ hay tốn thêm lượt gọi.
+- **Thông báo gọn.** Khi có việc cần chú ý, Worktrans hiện thông báo nhỏ ở góc trang, không chặn thao tác.
 - **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, mặc định `Enter` xuống dòng và `Shift+Enter` gửi (có ô tích **Enter để gửi** ngay trên khung nhập), lịch sử tự xóa khi đóng Chrome.
 - **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex, Cursor) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
 - **Giao diện sáng/tối & 7 ngôn ngữ dịch.** Dịch Việt, Anh, Nhật, Trung (giản thể), Hàn, Pháp và Thái. Giao diện hỗ trợ Tiếng Việt, English và 日本語.
 
 <p align="center">
   <img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
+</p>
+
+<p align="center">
+  <img src="docs/quick-vi.png" width="640" alt="Khung Dịch nhanh với menu chọn ngôn ngữ đích">
 </p>
 
 ## Cài đặt
@@ -87,7 +93,7 @@ Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude C
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
-   | Cursor | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
+   | Cursor (Cursor CLI) | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Mở Terminal tại thư mục extension đã nạp vào Chrome, chạy một lần:
 
@@ -110,7 +116,7 @@ Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 
 | **Tóm tắt** | Hiện hoặc ẩn tóm tắt ngay dưới tin nhắn. |
 | **Một câu gợi ý** | Chèn câu gợi ý vào sau bản nháp trong ô chat, không tự gửi. Bạn tự điền chỗ `＿＿`. |
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
-| **Dịch nhanh** | Mở khung dịch tự do. |
+| **Dịch nhanh** | Mở khung dịch tự do. Bấm tên ngôn ngữ trên khung để đổi ngôn ngữ đích. |
 | **Mở chat** | Mở Chrome Side Panel để hỏi đáp, tóm tắt trang hoặc giải thích đoạn đang bôi đen. |
 
 <p align="center">
@@ -131,6 +137,7 @@ Worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp n
 - **Gợi ý trả lời** chỉ gửi tin của người khác trên màn hình khi bạn chủ động bật.
 - **Side Panel chat:** chỉ gửi nội dung bạn nhập; chỉ gửi thêm nội dung trang web hoặc đoạn văn bản khi bạn bấm đính kèm (hiển thị chip rõ ràng và gỡ được trước khi gửi). Lịch sử chat chỉ lưu trong phiên Chrome hiện tại (`chrome.storage.session`).
 - **Ảnh và tệp đính kèm không được gửi đi.**
+- **Kết quả đã dịch, tóm tắt và gợi ý** lưu trên máy bạn (`chrome.storage.local`), tối đa 500 mục và 7 ngày.
 - **API key và cài đặt** lưu trong `chrome.storage.sync`; mỗi key chỉ gửi đúng tới nhà cung cấp tương ứng.
 - Để ngừng mọi gửi tự động trên Chatwork, tắt **Tự động dịch**, tắt **Gợi ý trả lời**, và đặt **Dịch bản nháp sang** thành **Tắt**.
 

@@ -13,9 +13,9 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、クイック翻訳、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
 
-[音声付きの動画を見る（24 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-ja.mp4)
+[音声付きの動画を見る（32 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-ja.mp4)
 
 </div>
 
@@ -28,13 +28,19 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 - **要約：** メッセージの下に短い要約を添付画像と一緒に表示します。
 - **返信の候補（初期設定はオフ、AI エンジンが必要）：** 他の人のメッセージの下に、下書き言語での返信案と自分の言語での意味を表示します。
 - **自分の言語で下書き：** 入力中に訳文と逆翻訳を確認できます。
-- **クイック翻訳：** チャット入力欄とは別のパネルで、好きな文章をすぐに翻訳できます。
+- **クイック翻訳：** チャット入力欄とは別のパネルで、好きな文章をすぐに翻訳できます。翻訳先の言語もその場で選べます。
+- **再読み込みしてもすぐ表示：** 一度作成した訳文・要約・返信の候補はパソコンに最長 7 日間保存されるため、チャットを開き直しても待ち時間や追加のリクエストはかかりません。
+- **小さな通知：** お知らせは画面の隅に小さく表示され、操作の妨げになりません。
 - **Chrome サイドパネルチャット：** どの Web ページからでも設定済みの AI とチャット可能。必要なときだけ**選択テキスト**や**このページ**を添付でき、初期設定は `Enter` で改行・`Shift+Enter` で送信（入力欄の上にある **Enter で送信** チェックで切替可能）、履歴は Chrome セッション内だけに保持されます。
 - **選べる AI エンジン：** **オンライン / API**（Google 翻訳、Gemini、OpenAI、Anthropic 互換、OpenCode Go、OpenAI 互換）と**ローカルアカウント**（Claude Code、Codex、Cursor）に対応。**利用上限で自動切替**や**推論レベル**も設定できます。
 - **ライト/ダーク切替と 7 言語対応：** ベトナム語・英語・日本語・中国語（簡体字）・韓国語・フランス語・タイ語の翻訳に対応。表示言語は日本語・英語・ベトナム語から選べます。
 
 <p align="center">
   <img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する Worktrans">
+</p>
+
+<p align="center">
+  <img src="docs/quick-ja.png" width="640" alt="翻訳先の言語を選べるクイック翻訳パネル">
 </p>
 
 ## インストール
@@ -87,7 +93,7 @@ Chrome ツールバーの Worktrans アイコン（またはサイドパネル�
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
-   | Cursor | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
+   | Cursor (Cursor CLI) | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Chrome に読み込んだ拡張機能フォルダーをターミナルで開き、一度だけ実行します。
 
@@ -110,7 +116,7 @@ Chrome ツールバーの Worktrans アイコン（またはサイドパネル�
 | **要約** | メッセージの下に要約を表示・非表示にします。 |
 | **返信候補** | 入力欄の下書きの後ろへ追加します（自動送信しません）。`＿＿` は自分で埋めます。 |
 | **翻訳して送信** | 下書きを訳文に置き換えて**すぐに送信**します。 |
-| **クイック翻訳** | 翻訳専用の入力パネルを開きます。 |
+| **クイック翻訳** | 翻訳専用の入力パネルを開きます。パネル上の言語名を押すと、翻訳先の言語を変更できます。 |
 | **チャット** | Chrome サイドパネルを開き、質問・ページ要約・選択箇所の解説を行えます。 |
 
 <p align="center">
@@ -131,6 +137,7 @@ Worktrans に独自サーバーはありません。文章はブラウザーか�
 - **返信の候補：** オフが初期設定です。オンにした場合のみ画面上の他者のメッセージを送信します。
 - **サイドパネルチャット：** 入力した内容のみ送信します。ページ本文や選択テキストは添付したときだけ送信され、送信前にいつでも外せます。会話履歴は現在の Chrome セッション内（`chrome.storage.session`）のみに保存されます。
 - **画像や添付ファイルは送信されません。**
+- **訳文・要約・返信の候補**はお使いのパソコン（`chrome.storage.local`）に最大 500 件、7 日間保存されます。
 - **API キーと設定**は `chrome.storage.sync` に保存され、各キーは対応するプロバイダー以外には送信されません。
 - Chatwork の自動送信をすべて止めるには、**自動で翻訳**と**返信の候補**をオフにし、**下書きの翻訳先**を**オフ**にしてください。
 
