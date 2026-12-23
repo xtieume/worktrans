@@ -13,9 +13,9 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 8 công cụ và chat AI ở thanh bên"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, Dịch nhanh, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
 
-[Xem video có âm thanh (24 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4)
+[Xem video có âm thanh (32 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@5fc5a59d7078ae9c77ac488f2d959a7a5baf3662/docs/worktrans-demo-vi.mp4)
 
 </div>
 
@@ -28,13 +28,19 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 - **Tóm tắt tin nhắn.** Hiện tóm tắt ngắn ngay dưới tin, kèm ảnh đính kèm.
 - **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Đề xuất các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ, kèm bản dịch ngược để đối chiếu ý.
-- **Dịch nhanh.** Dịch nhanh đoạn chữ bất kỳ trong khung riêng, không đụng tới ô chat.
-- **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, lịch sử tự xóa khi đóng Chrome.
-- **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
+- **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, chọn ngôn ngữ đích ngay trên khung, không đụng tới ô chat.
+- **Tải lại là có ngay.** Bản dịch, tóm tắt và gợi ý đã có được lưu trên máy tối đa 7 ngày, nên mở lại phòng chat không phải chờ hay tốn thêm lượt gọi. Muốn làm lại, giữ Shift rồi bấm **Xem bản gốc** hoặc **Tóm tắt**.
+- **Thông báo gọn.** Khi có việc cần chú ý, Worktrans hiện thông báo nhỏ ở góc trang, không chặn thao tác.
+- **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, mặc định `Enter` xuống dòng và `Shift+Enter` gửi (có ô tích **Enter để gửi** ngay trên khung nhập), lịch sử tự xóa khi đóng Chrome.
+- **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex, Cursor) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
 - **Giao diện sáng/tối & 7 ngôn ngữ dịch.** Dịch Việt, Anh, Nhật, Trung (giản thể), Hàn, Pháp và Thái. Giao diện hỗ trợ Tiếng Việt, English và 日本語.
 
 <p align="center">
   <img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
+</p>
+
+<p align="center">
+  <img src="docs/quick-vi.png" width="640" alt="Khung Dịch nhanh với menu chọn ngôn ngữ đích">
 </p>
 
 ## Cài đặt
@@ -45,7 +51,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 4. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn thư mục chứa `manifest.json`.
 5. Nếu không muốn tự động dịch, bấm biểu tượng Worktrans để tắt trước khi tải lại các tab Chatwork.
 
-**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
+**Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Nếu dùng tài khoản trên máy, chạy lại `node native/install.mjs` trong thư mục đó. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
 
 ## Cấu hình
 
@@ -78,15 +84,16 @@ Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao 
 
 ### Tài khoản trên máy
 
-Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ tài khoản còn lại có được phép nhận nội dung thay thế hay không.
+Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**, **Cursor**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ các tài khoản khác có được phép nhận nội dung thay thế hay không.
 
 1. Cài [Node.js](https://nodejs.org) 22 trở lên.
 2. Cài ít nhất một công cụ rồi đăng nhập trong Terminal (macOS) hoặc PowerShell / Command Prompt (Windows):
 
-   | Công cụ | Cài (macOS & Windows) | Đăng nhập |
+   | Công cụ | Cài đặt | Đăng nhập |
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
+   | Cursor (Cursor CLI) | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Mở Terminal tại thư mục extension đã nạp vào Chrome, chạy một lần:
 
@@ -97,6 +104,9 @@ Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude C
 4. Mở popup Worktrans, bấm vào công cụ đang dùng, chọn tài khoản ở mục **Tài khoản trên máy** rồi bấm **Dịch thử**.
 
 Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 3.
+
+> [!WARNING]
+> **Cursor:** nếu tài khoản Cursor có bật plugin, hook hoặc MCP, chúng có thể đọc được nội dung bạn gửi. Hãy tắt chúng hoặc chọn tài khoản khác trước khi dùng với nội dung riêng tư.
 
 > [!NOTE]
 > Tính năng **Tài khoản trên máy** hiện hỗ trợ **macOS** (đã kiểm thử trực tiếp) và **Windows** (được kiểm tra tự động qua CI, chưa kiểm thử trực tiếp trên máy thật); **Linux** chưa được hỗ trợ.
@@ -109,7 +119,7 @@ Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 
 | **Tóm tắt** | Hiện hoặc ẩn tóm tắt ngay dưới tin nhắn. |
 | **Một câu gợi ý** | Chèn câu gợi ý vào sau bản nháp trong ô chat, không tự gửi. Bạn tự điền chỗ `＿＿`. |
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
-| **Dịch nhanh** | Mở khung dịch tự do. |
+| **Dịch nhanh** | Mở khung dịch tự do. Bấm tên ngôn ngữ trên khung để đổi ngôn ngữ đích. |
 | **Mở chat** | Mở Chrome Side Panel để hỏi đáp, tóm tắt trang hoặc giải thích đoạn đang bôi đen. |
 
 <p align="center">
@@ -130,6 +140,8 @@ Worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp n
 - **Gợi ý trả lời** chỉ gửi tin của người khác trên màn hình khi bạn chủ động bật.
 - **Side Panel chat:** chỉ gửi nội dung bạn nhập; chỉ gửi thêm nội dung trang web hoặc đoạn văn bản khi bạn bấm đính kèm (hiển thị chip rõ ràng và gỡ được trước khi gửi). Lịch sử chat chỉ lưu trong phiên Chrome hiện tại (`chrome.storage.session`).
 - **Ảnh và tệp đính kèm không được gửi đi.**
+- **Kết quả đã dịch, tóm tắt và gợi ý** lưu trên máy bạn (`chrome.storage.local`), tối đa 500 mục và 7 ngày. Chữ bạn gõ trong ô chat, Dịch nhanh và mọi thứ trong cửa sổ ẩn danh không được lưu.
+- **Cursor CLI** tự ghi phiên chạy ra một thư mục tạm; Worktrans xóa thư mục đó ngay sau mỗi lượt.
 - **API key và cài đặt** lưu trong `chrome.storage.sync`; mỗi key chỉ gửi đúng tới nhà cung cấp tương ứng.
 - Để ngừng mọi gửi tự động trên Chatwork, tắt **Tự động dịch**, tắt **Gợi ý trả lời**, và đặt **Dịch bản nháp sang** thành **Tắt**.
 

@@ -16,6 +16,7 @@ Do not report work as finished until every applicable gate below passes with evi
          - Chatwork flow (translate, summarize, suggest replies, narrow composer buttons without wrap/overlap, chrome://extensions Reload with 0 uncaught errors)
 - [ ] 4. Visual inspection: read EVERY captured PNG screenshot and check borders, icons, dropdowns, alignment, contrast, and zero clipping
 - [ ] 5. Git & bridge hygiene: main and origin/main untouched, no unrequested push/publish, native allowlist preserves both extension IDs
+- [ ] 6. Review gate: the exact commit being pushed has an approved code-review / code-review-expert report (`scripts/harness check`)
 ```
 
 If any visual defect appears in step 4, fix it, re-run tests, re-capture, and re-inspect before reporting done.

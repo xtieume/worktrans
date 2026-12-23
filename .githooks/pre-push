@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Enable once per clone: scripts/harness setup
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+while read -r _ sha remote_ref _; do
+  if [[ $remote_ref == refs/heads/main ]]; then
+    echo "Push blocked: main only changes through a pull request." >&2
+    exit 1
+  fi
+  [[ $sha =~ ^0+$ ]] && continue # deleting another remote branch
+  "$root/scripts/harness" check "$sha"
+done

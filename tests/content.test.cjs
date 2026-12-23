@@ -45,6 +45,7 @@ async function fixture(t, html, autoTranslate = false, extra = {}) {
     } };
     window.answerSuggest = (msg, cb) => cb({ ok: true, suggestions: [{ reply: '承知しました。', meaning: 'Tôi đã hiểu.' }, { reply: '<b>＿＿</b>に送ります。', meaning: 'Tôi sẽ gửi vào ＿＿.' }] });
   }, [autoTranslate, extra]);
+  await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
@@ -129,7 +130,7 @@ test('composer translates only the new reply and keeps nested history out of con
   await page.locator('#_chatText').fill('[qt][qtmeta aid=3 time=2]Question[qt]Older[/qt][/qt]\nYes');
   await page.waitForFunction(() => window.requests.length === 2);
   const [request, back] = await requests(page);
-  assert.deepEqual(request, { type: 'translate', text: 'Yes', context: 'Question', target: 'ja' });
+  assert.deepEqual(request, { type: 'translate', text: 'Yes', context: 'Question', target: 'ja', draft: true });
   assert.equal(back.target, 'vi');
   assert.equal(back.text, 'translated');
 });
@@ -542,7 +543,7 @@ test('changing the interface language relabels everything on screen without any 
   await page.evaluate(() => window.changeSettings({ uiLang: { newValue: 'ja' } }));
   const japanese = await visible();
   assert.equal(japanese.length, vietnamese.length);
-  for (const text of ['原文を表示', '翻訳', '要約', 'クイック翻訳', '訳文を送信', 'コピー', '元のメッセージの添付画像', '翻訳したい文章を入力…',
+  for (const text of ['原文を表示', '翻訳', '要約', 'クイック翻訳', '翻訳して送信', 'コピー', '元のメッセージの添付画像', '翻訳したい文章を入力…',
     '要約できませんでした：Z.AI の API キーを入力してください。', '翻訳できませんでした']) assert.ok(japanese.includes(text), text);
   // Không còn chữ tiếng Việt nào sót lại ngoài bảng.
   assert.deepEqual(japanese.filter(text => /[à-ỹđ]/i.test(text)), []);
@@ -749,8 +750,125 @@ test('quick translation shows the language the background chose', async t => {
   await page.locator('.cwt-free-btn').click();
   await page.fill('.cwt-free-input', 'Mai tôi gửi');
   await page.getByText('明日送ります。').waitFor();
-  assert.match(await page.locator('.cwt-free-label').innerText(), /ja/);
+  assert.equal(await page.locator('.cwt-free-label .cwt-compose-label-text').innerText(), 'Bản dịch');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), '');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tự động · Tiếng Nhật');
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
+
+  // Chọn đúng ngôn ngữ vừa được tự chọn vẫn phải ghim lại, và Tự động không còn ghi kèm ngôn ngữ cũ.
+  await page.locator('.cwt-free-lang-select').selectOption('ja');
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi gửi', target: 'ja' });
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'ja');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[0].textContent), 'Tự động');
+});
+
+test('the longest automatic target fits the Quick translate header in a narrow window', async t => {
+  const page = await fixture(t, composer);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: true, target: 'zh-CN', translated: '明天见。' });
+  });
+  await page.evaluate(() => document.querySelector('.cwt-free-btn').click());
+  await page.locator('.cwt-free-input').fill('See you');
+  await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
+  const fit = await page.evaluate(() => {
+    const q = s => document.querySelector(s);
+    const [wrap, dir, close] = ['.cwt-free-title-wrap', '.cwt-free-dir', '.cwt-free-close'].map(s => q(s).getBoundingClientRect());
+    const select = q('.cwt-free-lang-select');
+    return { gapLeft: dir.left - wrap.right, gapRight: close.left - dir.right, close: close.width, clipped: select.scrollWidth > select.clientWidth };
+  });
+  assert.ok(fit.gapLeft >= 0 && fit.gapRight >= 0, JSON.stringify(fit));
+  assert.equal(fit.close, 28);
+  assert.equal(fit.clipped, false);
+});
+
+test('Shift+click translates and summarizes again instead of toggling or reusing saved results', async t => {
+  const page = await fixture(t, message(1, 'Yes'));
+  await page.evaluate(() => {
+    let n = 0;
+    chrome.runtime.sendMessage = (msg, cb) => { window.requests.push(msg); cb({ ok: true, translated: `${msg.type} ${++n}` }); };
+  });
+  await translateButton(page).click();
+  await page.getByText('translate 1').waitFor();
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.getByText('translate 2').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').count(), 1);
+  await summarize(page);
+  await page.getByText('summarize 3').waitFor();
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.getByText('summarize 4').waitFor();
+  assert.equal(await page.locator('.cwt-summary-text').count(), 1);
+  await page.evaluate(() => {
+    const ok = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (msg, cb) => { chrome.runtime.sendMessage = ok; cb({ ok: false, errorKey: 'errCliNoHost' }); };
+  });
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-summary-text').innerText(), 'summarize 4');
+  assert.deepEqual((await requests(page)).map(m => [m.type, m.fresh]), [
+    ['translate', undefined], ['translate', true], ['summarize', undefined], ['summarize', true]]);
+});
+
+test('a failed redo does not leave the old translation or summary on an edited message', async t => {
+  const page = await fixture(t, message(1, 'Meet at 3'));
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  // Tin không đổi thì dịch lại hỏng vẫn giữ bản dịch đang có.
+  await page.evaluate(() => {
+    const ok = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (msg, cb) => { chrome.runtime.sendMessage = ok; cb({ ok: false, errorKey: 'errCliNoHost' }); };
+  });
+  // Nút Preview và khối tệp do Chatwork thêm sau không phải là sửa tin.
+  await page.evaluate(() => document.querySelector('._message pre').insertAdjacentHTML('beforeend', '<a data-url="https://a.example">Preview</a><a class="_filePreviewButton" href="#f">file.png</a>'));
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast-close').click();
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), true);
+  await summarize(page);
+  await page.getByText('- summary').waitFor();
+  await page.evaluate(() => {
+    const pre = document.querySelector('._message pre');
+    const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) n.data = n.data.replace('Meet at 3', 'Meet at 5');
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' });
+  });
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), false);
+  assert.equal(await page.locator('._message pre').isVisible(), true);
+  await page.locator('.cwt-summary-btn').click({ modifiers: ['Shift'] });
+  await page.waitForFunction(() => !document.querySelector('.cwt-summary-text').textContent.includes('- summary'));
+});
+
+test('a failed redo drops a translation whose link was edited', async t => {
+  const page = await fixture(t, message(1, 'See <a href="https://a.example/old">doc</a> now'));
+  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: true, translated: msg.text }); });
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  await page.evaluate(() => {
+    document.querySelector('._message pre a').href = 'https://a.example/new';
+    chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' });
+  });
+  await translateButton(page).click({ modifiers: ['Shift'] });
+  await page.locator('.cwt-toast[data-tone="error"]').waitFor();
+  assert.equal(await page.locator('.cwt-translated-text').isVisible(), false);
+});
+
+test('composer buttons recreated in the same row stay compact, and a leaving Toast is not reused', async t => {
+  const page = await fixture(t, `<div style="width:420px">${composer}</div>`);
+  const compact = () => page.locator('.cwt-free-btn').evaluate(el => el.classList.contains('cwt-compact'));
+  await page.waitForFunction(() => document.querySelector('.cwt-free-btn')?.classList.contains('cwt-compact'));
+  await page.evaluate(() => document.querySelectorAll('.cwt-send-translated').forEach(el => el.remove()));
+  await page.locator('.cwt-free-btn').waitFor();
+  assert.equal(await compact(), true);
+
+  await page.locator('.cwt-send-btn').click();
+  const count = await page.evaluate(() => {
+    document.querySelector('.cwt-toast').click();
+    document.querySelector('.cwt-send-btn').click();
+    return document.querySelectorAll('.cwt-toast:not(.cwt-toast-leaving)').length;
+  });
+  assert.equal(count, 1);
 });
 
 test('an invalidated runtime clears stale replies and prevents further sends', async t => {
@@ -775,11 +893,12 @@ test('an invalidated runtime clears stale replies and prevents further sends', a
   assert.deepEqual((await requests(page)).map(({ type }) => type), ['can-suggest', 'suggest']);
 });
 
-test('composer action buttons stay single-line and collapse cleanly to icons in a narrow Chatwork bar', async t => {
+test('composer action buttons keep Send translation label visible while Quick translate compacts in a narrow Chatwork bar', async t => {
+  // Mô phỏng thanh soạn tin Chatwork thật: không có CSS gap trên hàng flex, nút Send cao 32px
   const narrowComposer = `
-    <div id="composerBar" style="display:flex;align-items:center;gap:8px;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
+    <div id="composerBar" style="display:flex;align-items:center;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
       <label id="enterOpt" style="margin-right:auto;white-space:nowrap;font-size:12px;"><input type="checkbox"> Press Enter to send</label>
-      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:28px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
+      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:32px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
     </div>
     <textarea id="_chatText"></textarea>
   `;
@@ -787,48 +906,292 @@ test('composer action buttons stay single-line and collapse cleanly to icons in 
   await page.locator('.cwt-free-btn').waitFor();
 
   const wide = await page.evaluate(() => {
+    const sendH = Math.round(document.getElementById('sendBtn').getBoundingClientRect().height);
     const btns = [...document.querySelectorAll('.cwt-send-translated')];
-    return btns.map(b => ({
-      compact: b.classList.contains('cwt-compact'),
-      height: Math.round(b.getBoundingClientRect().height),
-      nowrap: getComputedStyle(b).whiteSpace,
-      hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
-      labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
-    }));
+    return {
+      sendH,
+      btns: btns.map(b => ({
+        compact: b.classList.contains('cwt-compact'),
+        height: Math.round(b.getBoundingClientRect().height),
+        nowrap: getComputedStyle(b).whiteSpace,
+        hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
+        labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
+        text: b.querySelector('.cwt-btn-label').textContent,
+      })),
+    };
   });
-  assert.equal(wide.length, 2);
-  for (const item of wide) {
+  assert.equal(wide.btns.length, 2);
+  for (const item of wide.btns) {
     assert.equal(item.compact, false);
-    assert.ok(item.height <= 32, `wide height ${item.height}`);
+    assert.equal(item.height, wide.sendH, `wide height ${item.height} must match Send ${wide.sendH}`);
     assert.equal(item.nowrap, 'nowrap');
     assert.equal(item.hasIcon, true);
     assert.equal(item.labelVisible, true);
   }
+  assert.equal(wide.btns[1].text, 'Gửi bản dịch');
 
   // Narrow composer bar (simulating Chrome Side Panel open beside Chatwork)
   await page.evaluate(() => { document.getElementById('composerBar').style.width = '360px'; });
-  await page.waitForFunction(() => [...document.querySelectorAll('.cwt-send-translated')].every(b => b.classList.contains('cwt-compact')));
+  await page.waitForFunction(() => document.querySelector('.cwt-free-btn').classList.contains('cwt-compact'));
   const narrow = await page.evaluate(() => {
     const enter = document.getElementById('enterOpt').getBoundingClientRect();
     const send = document.getElementById('sendBtn').getBoundingClientRect();
-    const btns = [...document.querySelectorAll('.cwt-send-translated')].map(b => ({
+    const free = document.querySelector('.cwt-free-btn');
+    const sendTrans = document.querySelector('.cwt-send-btn');
+    const info = b => ({
       rect: b.getBoundingClientRect(),
+      compact: b.classList.contains('cwt-compact'),
+      tight: b.classList.contains('cwt-tight'),
       labelHidden: getComputedStyle(b.querySelector('.cwt-btn-label')).display === 'none',
+      labelText: b.querySelector('.cwt-btn-label').textContent,
+      fontSize: parseFloat(getComputedStyle(b).fontSize),
+      nowrap: getComputedStyle(b).whiteSpace,
       title: b.title,
       ariaLabel: b.ariaLabel,
-    }));
-    const overlaps = btns.some(b =>
-      (b.rect.left < enter.right && b.rect.right > enter.left && b.rect.top < enter.bottom && b.rect.bottom > enter.top) ||
-      (b.rect.left < send.right && b.rect.right > send.left && b.rect.top < send.bottom && b.rect.bottom > send.top)
-    );
-    return { btns, overlaps };
+    });
+    const freeInfo = info(free);
+    const sendInfo = info(sendTrans);
+    const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const overlaps = [freeInfo.rect, sendInfo.rect].some(r => hit(r, enter) || hit(r, send)) || hit(freeInfo.rect, sendInfo.rect);
+    const gapFromEnter = Math.round(freeInfo.rect.left - enter.right);
+    const gapBetweenButtons = Math.round(sendInfo.rect.left - freeInfo.rect.right);
+    const gapToSend = Math.round(send.left - sendInfo.rect.right);
+    return { freeInfo, sendInfo, sendH: Math.round(send.height), overlaps, gapFromEnter, gapBetweenButtons, gapToSend };
   });
   assert.equal(narrow.overlaps, false);
-  for (const b of narrow.btns) {
-    assert.equal(b.labelHidden, true);
-    assert.ok(b.rect.height <= 32, `narrow height ${b.rect.height}`);
-    assert.ok(b.title.length > 0 && b.ariaLabel.length > 0);
-  }
+  // Luôn có khoảng cách rõ ràng giữa Press Enter, 2 nút và nút Send, cùng chiều cao khớp nút Send
+  assert.ok(narrow.gapFromEnter >= 6, `gap between Press Enter and Quick translate (${narrow.gapFromEnter}px)`);
+  assert.ok(narrow.gapBetweenButtons >= 5, `gap between Quick and Send translation (${narrow.gapBetweenButtons}px)`);
+  assert.ok(narrow.gapToSend >= 5, `gap between Send translation and Send (${narrow.gapToSend}px)`);
+  // Nút Dịch nhanh thu gọn thành icon vuông khớp chiều cao nút Send
+  assert.equal(narrow.freeInfo.compact, true);
+  assert.equal(narrow.freeInfo.labelHidden, true);
+  assert.equal(Math.round(narrow.freeInfo.rect.height), narrow.sendH);
+  assert.ok(narrow.freeInfo.title.length > 0 && narrow.freeInfo.ariaLabel.length > 0);
+  // Kiểm tra nút Send không tràn ra ngoài mép phải của thanh 360px
+  const barRight = await page.evaluate(() => document.getElementById('composerBar').getBoundingClientRect().right);
+  const sendRight = await page.evaluate(() => document.getElementById('sendBtn').getBoundingClientRect().right);
+  assert.ok(sendRight <= barRight, `Send button overflowed composer bar (${sendRight} > ${barRight})`);
+  assert.equal(narrow.sendInfo.compact, false);
+  assert.equal(narrow.sendInfo.tight, true);
+  assert.equal(narrow.sendInfo.labelHidden, false);
+  assert.equal(narrow.sendInfo.labelText, 'Gửi bản dịch');
+  assert.equal(narrow.sendInfo.nowrap, 'nowrap');
+  assert.ok(narrow.sendInfo.fontSize >= 12, `send fontSize ${narrow.sendInfo.fontSize}`);
+  assert.equal(Math.round(narrow.sendInfo.rect.height), narrow.sendH);
+
+  // Đổi sang tiếng Anh và tiếng Nhật: chữ trên nút Gửi bản dịch vẫn hiện đúng và rõ ràng
+  await page.evaluate(() => window.changeSettings({ uiLang: { oldValue: 'vi', newValue: 'en' } }));
+  assert.equal(await page.locator('.cwt-send-btn .cwt-btn-label').innerText(), 'Send translation');
+  await page.evaluate(() => window.changeSettings({ uiLang: { oldValue: 'en', newValue: 'ja' } }));
+  assert.equal(await page.locator('.cwt-send-btn .cwt-btn-label').innerText(), '翻訳して送信');
+});
+
+test('stale translation and message errors show Worktrans Toast without window.alert or stealing focus', async t => {
+  const html = `
+    <div id="_chatSendArea">
+      <div style="display:flex;align-items:center;">
+        <div><div><button data-testid="timeline_send-message-button">Send</button></div></div>
+      </div>
+      <textarea id="_chatText">Chưa dịch xong</textarea>
+    </div>
+    ${message(1, '確認お願いします。')}
+  `;
+  const page = await fixture(t, html, false, { uiLang: 'vi', popupTheme: 'light', autoTranslate: false });
+  await page.evaluate(() => {
+    window.alertCalls = 0;
+    window.alert = () => { window.alertCalls++; };
+    chrome.runtime.sendMessage = (_msg, cb) => cb({ ok: false, errorKey: 'errNetwork', errorParams: { provider: 'OpenAI' } });
+  });
+
+  // Bấm Gửi bản dịch khi chưa có bản dịch khớp -> hiện Toast, không gọi alert, Toast không cướp focus
+  await page.locator('.cwt-send-btn').click();
+  const toast = page.locator('.cwt-toast[data-tone="notice"]');
+  await toast.waitFor();
+  assert.equal(await page.evaluate(() => window.alertCalls), 0);
+  assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('.cwt-toast-stack'))), false);
+  assert.equal(await page.locator('.cwt-toast-stack').getAttribute('data-cwt-theme'), 'light');
+  assert.match(await toast.innerText(), /Bản dịch chưa cập nhật/);
+
+  // Focus lại ô chat rồi bấm vào Toast để đóng ngay -> vẫn giữ nguyên focus ở ô chat
+  await page.locator('#_chatText').focus();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), '_chatText');
+
+  // Đồng bộ theme tối trực tiếp
+  await page.evaluate(() => window.changeSettings({ popupTheme: { oldValue: 'light', newValue: 'dark' } }));
+  assert.equal(await page.locator('.cwt-toast-stack').getAttribute('data-cwt-theme'), 'dark');
+
+  await toast.click();
+  await page.waitForFunction(() => document.querySelectorAll('.cwt-toast').length === 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), '_chatText');
+
+  // Lỗi dịch tin nhắn cũng hiện Toast dạng error và không gọi alert
+  await translateButton(page).click();
+  const errToast = page.locator('.cwt-toast[data-tone="error"]');
+  await errToast.waitFor();
+  assert.equal(await errToast.getAttribute('role'), 'alert');
+  assert.equal(await page.evaluate(() => window.alertCalls), 0);
+});
+
+test('an error Toast stays until closed so its command can be selected and copied', async t => {
+  const page = await fixture(t, message(1, 'Yes'));
+  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' }); });
+  await translateButton(page).click();
+  const text = page.locator('.cwt-toast[data-tone="error"] .cwt-toast-msg');
+  await text.click({ clickCount: 3 });
+  assert.match(await page.evaluate(() => getSelection().toString()), /node native\/install\.mjs/);
+  await page.mouse.move(2, 600);
+  await page.waitForTimeout(4300); // lâu hơn thời gian tự ẩn của thông báo thường
+  assert.equal(await text.count(), 1);
+  await page.locator('.cwt-toast-close').click();
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+});
+
+test('Toast can be closed with the keyboard and does not expire while its button is focused', async t => {
+  const page = await fixture(t, `<div id="_chatSendArea"><div><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>
+    <textarea id="_chatText">Chưa dịch xong</textarea></div>`, false, { uiLang: 'vi' });
+  await page.locator('#_chatText').focus();
+  await page.evaluate(() => document.querySelector('.cwt-send-btn').click());
+  const close = page.locator('.cwt-toast-close');
+  await close.waitFor();
+  for (let i = 0; i < 6 && !await close.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert.equal(await close.evaluate(el => el === document.activeElement), true);
+  assert.notEqual(await close.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await page.waitForTimeout(4300); // lâu hơn thời gian tự ẩn
+  assert.equal(await close.count(), 1);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.cwt-toast'));
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
+});
+
+test('Quick Translate stays inside a short, narrow window with long text', async t => {
+  const page = await fixture(t, `<div style="position:fixed;bottom:0;left:0;right:0" id="_chatSendArea"><div style="display:flex"><div><div><button data-testid="timeline_send-message-button">Send</button></div></div></div>
+    <textarea id="_chatText"></textarea></div>`, false, { uiLang: 'vi', replyLang: 'ja' });
+  await page.setViewportSize({ width: 480, height: 420 });
+  const long = 'Một dòng khá dài để dịch.\n'.repeat(40);
+  await page.evaluate(text => { chrome.runtime.sendMessage = (_msg, cb) => cb({ ok: true, translated: text, target: 'ja' }); }, long);
+  await page.locator('.cwt-free-btn').click();
+  await page.locator('.cwt-free-input').fill(long);
+  await page.waitForFunction(() => document.querySelector('.cwt-free-result-box').dataset.state === 'done');
+  await page.waitForTimeout(250);
+  const box = await page.locator('.cwt-free-popover').boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 420, JSON.stringify(box));
+  await page.locator('.cwt-free-result-box').scrollIntoViewIfNeeded();
+  const result = await page.locator('.cwt-free-result-box').boundingBox();
+  assert.ok(result.y < box.y + box.height && result.y + result.height > box.y, JSON.stringify(result));
+});
+
+test('redesigned freePopover renders header, direction badge, empty hint, single focus border, theme sync, copy, and close', async t => {
+  const page = await fixture(t, composer, false, { uiLang: 'vi', targetLang: 'vi', replyLang: 'ja', popupTheme: 'light', autoTranslate: false });
+  await page.evaluate(() => {
+    window.copiedText = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { window.copiedText = text; } },
+    });
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      cb({ ok: true, target: 'ja', translated: '明日確認します。' });
+    };
+  });
+
+  await page.locator('.cwt-free-btn').click();
+  await page.waitForFunction(() => document.querySelector('.cwt-free-popover').matches(':popover-open'));
+  assert.equal(await page.locator('.cwt-free-popover').getAttribute('data-cwt-theme'), 'light');
+  assert.equal(await page.locator('.cwt-free-title').innerText(), 'Dịch nhanh');
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), '');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Tự động');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).boxShadow), 'none');
+  assert.notEqual(await page.locator('.cwt-free-lang-select').evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.classList.contains('wt-select')), true);
+  assert.equal(await page.locator('.cwt-free-source-label').innerText(), 'Văn bản gốc');
+  assert.equal(await page.locator('.cwt-free-empty').innerText(), 'Bản dịch sẽ hiện ở đây…');
+  assert.equal(await page.locator('.cwt-free-popover .cwt-compose-copy').isDisabled(), true);
+
+  // Đợi sự kiện toggle (bất đồng bộ theo đặc tả Popover API) đưa focus vào ô nhập, rồi kiểm tra không có outline kép
+  await page.waitForFunction(() => document.activeElement?.classList.contains('cwt-free-input'));
+  const focusStyle = await page.locator('.cwt-free-input').evaluate(el => {
+    const s = getComputedStyle(el);
+    return { active: document.activeElement === el, outlineStyle: s.outlineStyle, boxShadow: s.boxShadow };
+  });
+  assert.equal(focusStyle.active, true);
+  assert.equal(focusStyle.outlineStyle, 'none');
+  assert.notEqual(focusStyle.boxShadow, 'none');
+
+  // Chuyển theme tối trực tiếp
+  await page.evaluate(() => window.changeSettings({ popupTheme: { oldValue: 'light', newValue: 'dark' } }));
+  assert.equal(await page.locator('.cwt-free-popover').getAttribute('data-cwt-theme'), 'dark');
+
+  // Gõ để dịch -> hiện kết quả, bật nút Sao chép, bấm Sao chép có phản hồi "Đã sao chép"
+  await page.locator('.cwt-free-input').fill('Mai tôi xác nhận');
+  await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
+  assert.equal(await page.locator('.cwt-free-output').innerText(), '明日確認します。');
+  assert.equal(await page.locator('.cwt-free-empty').isVisible(), false);
+  const copyBtn = page.locator('.cwt-free-popover .cwt-compose-copy');
+  assert.equal(await copyBtn.isDisabled(), false);
+  await copyBtn.click();
+  assert.equal(await page.evaluate(() => window.copiedText), '明日確認します。');
+  assert.equal(await copyBtn.innerText(), 'Đã sao chép');
+
+  // Chọn ngôn ngữ đích khác trực tiếp từ dropdown -> gửi kèm target và dịch lại ngay, không đóng popover
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      cb({ ok: true, target: msg.target || 'ja', translated: msg.target === 'en' ? 'I will confirm tomorrow.' : '明日確認します。' });
+    };
+  });
+  await page.locator('.cwt-free-lang-select').selectOption('en');
+  await page.getByText('I will confirm tomorrow.').waitFor();
+  assert.equal(await page.locator('.cwt-free-lang-select').inputValue(), 'en');
+  assert.equal(await page.evaluate(() => document.querySelector('.cwt-free-popover').matches(':popover-open')), true);
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi xác nhận', target: 'en' });
+
+  // Chọn lại Tự động -> bỏ target cố định và dịch lại theo chiều tự động
+  await page.locator('.cwt-free-lang-select').selectOption('');
+  await page.getByText('明日確認します。').waitFor();
+  assert.deepEqual((await requests(page)).at(-1), { type: 'quick-translate', text: 'Mai tôi xác nhận' });
+
+  // Đóng bằng nút ×
+  await page.locator('.cwt-free-close').click();
+  await page.waitForFunction(() => !document.querySelector('.cwt-free-popover').matches(':popover-open'));
+});
+
+test('draft preview and quick translate display a localized language badge instead of raw language code', async t => {
+  const html = `
+    <div id="_chatSendArea">
+      <div style="display:flex;align-items:center;">
+        <div><div><button data-testid="timeline_send-message-button">Send</button></div></div>
+      </div>
+      <textarea id="_chatText"></textarea>
+    </div>
+  `;
+  const page = await fixture(t, html, false, { uiLang: 'vi', targetLang: 'vi', replyLang: 'ja', autoTranslate: false });
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      if (msg.type === 'quick-translate') return cb({ ok: true, target: 'ja', translated: 'おはようございます。' });
+      return cb({ ok: true, translated: msg.target === 'ja' ? 'ありがとうございます。' : 'Cảm ơn bạn.' });
+    };
+  });
+  await page.locator('#_chatText').fill('Cảm ơn bạn.');
+  await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-compose-label-text').innerText(), 'Bản dịch');
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-lang-badge').innerText(), 'Tiếng Nhật');
+  assert.ok(await page.locator('.cwt-compose-panel .cwt-lang-badge').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
+  assert.doesNotMatch(await page.locator('.cwt-compose-panel .cwt-compose-label').innerText(), /\(ja\)/i);
+
+  // Đổi sang giao diện tiếng Anh -> badge tự chuyển sang "Japanese"
+  await page.evaluate(() => window.changeSettings({ uiLang: { oldValue: 'vi', newValue: 'en' } }));
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-compose-label-text').innerText(), 'Translation');
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-lang-badge').innerText(), 'Japanese');
+
+  // Dịch nhanh cũng hiển thị badge ngôn ngữ trong header
+  await page.locator('.cwt-free-btn').click();
+  await page.locator('.cwt-free-input').fill('Good morning');
+  await page.locator('.cwt-free-result-box[data-state="done"]').waitFor();
+  assert.equal(await page.locator('.cwt-free-popover .cwt-compose-label-text').innerText(), 'Translation');
+  assert.equal(await page.locator('.cwt-free-lang-select').evaluate(el => el.options[el.selectedIndex].textContent), 'Automatic · Japanese');
+  assert.ok(await page.locator('.cwt-free-lang-select').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 12));
 });
 
 test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {
@@ -869,6 +1232,7 @@ test('remounting composer keeps a single beforetoggle listener on freePopover an
       runtime: { sendMessage(_msg, cb) { cb({ ok: true, translated: 'ok' }); } },
     };
   });
+  await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
   await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
   await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
@@ -902,4 +1266,92 @@ test('remounting composer keeps a single beforetoggle listener on freePopover an
   });
   await translateButton(page).click();
   await page.waitForFunction(n => window.resizeDisconnects > n, beforeDisconnects);
+});
+
+test('TC-CACHE-009: cached auto-translations skip rate-limit drain delay while uncached calls retain spacing', async t => {
+  const runBatch = async (count, cachedFlag) => {
+    const html = Array.from({ length: count }, (_, i) => message(i + 1, `確認お願いします ${i + 1}。`)).join('');
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
+      await page.evaluate(isCached => {
+        window.chrome = {
+          i18n: { getUILanguage: () => 'vi' },
+          storage: {
+            sync: { get: (d, cb) => cb({ ...d, uiLang: 'vi', targetLang: 'vi', engine: 'zai', autoTranslate: true }) },
+            onChanged: { addListener() {} },
+          },
+          runtime: {
+            sendMessage(msg, cb) {
+              cb(isCached ? { ok: true, translated: `Đã dịch: ${msg.text}`, cached: true } : { ok: true, translated: `Đã dịch: ${msg.text}` });
+            },
+          },
+        };
+      }, cachedFlag);
+      await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
+      await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+      await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
+      const started = Date.now();
+      await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
+      await page.waitForFunction(n => document.querySelectorAll('.cwt-translated-text').length === n, count);
+      return Date.now() - started;
+    } finally {
+      await page.close();
+    }
+  };
+  // 4 tin từ cache phải hiện tức thì (< 600ms); 3 tin chưa cache phải giữ nhịp 500ms (>= 900ms).
+  const cachedMs = await runBatch(4, true);
+  assert.ok(cachedMs < 600, `cached auto-translate took ${cachedMs}ms instead of skipping 500ms gaps`);
+  const uncachedMs = await runBatch(3, false);
+  assert.ok(uncachedMs >= 900, `uncached auto-translate took ${uncachedMs}ms instead of keeping 500ms rate-limit gap`);
+});
+
+test('translated message renders flat and flush-left without border-left while keeping summary and quote intact', async t => {
+  const html = `
+    <style>
+      .cw-msg { padding: 12px 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+      .cw-body { padding-left: 44px; }
+      .cw-name { margin: 0 0 2px; font-size: 13px; font-weight: 700; }
+      .cw-pre { margin: 0; padding: 0; font-size: 14px; line-height: 1.5; font-family: inherit; }
+      .quoteText { border-left: 2px solid #999; padding-left: 8px; }
+    </style>
+    <div class="_message cw-msg" data-mid="1">
+      <div class="cw-body">
+        <p class="cw-name">Nguyen Van A</p>
+        <pre class="cw-pre"><span class="_replyMessage chatTimeLineReply" data-mid="99">RE</span><span>Tanakaさん</span>
+お疲れさまです。
+進捗をご共有します。
+<div class="quoteText">元の引用テキスト</div></pre>
+      </div>
+    </div>`;
+  const page = await fixture(t, html);
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  await summarize(page, 1);
+  await page.locator('.cwt-summary-text').waitFor();
+
+  const style = await page.evaluate(() => {
+    const name = document.querySelector('.cw-name');
+    const tr = document.querySelector('.cwt-translated-text');
+    const sum = document.querySelector('.cwt-summary-text');
+    const quote = document.querySelector('.quoteText');
+    const trStyle = getComputedStyle(tr);
+    const sumStyle = getComputedStyle(sum);
+    return {
+      borderLeftWidth: trStyle.borderLeftWidth,
+      borderLeftStyle: trStyle.borderLeftStyle,
+      paddingLeft: trStyle.paddingLeft,
+      marginTop: trStyle.marginTop,
+      leftDelta: Math.abs(tr.getBoundingClientRect().left - name.getBoundingClientRect().left),
+      summaryBorderLeftWidth: sumStyle.borderLeftWidth,
+      quoteExists: !!quote,
+    };
+  });
+  assert.equal(style.borderLeftWidth, '0px');
+  assert.equal(style.borderLeftStyle, 'none');
+  assert.equal(style.paddingLeft, '0px');
+  assert.equal(style.marginTop, '0px');
+  assert.ok(style.leftDelta < 0.5, `expected flush-left alignment with sender name, delta=${style.leftDelta}`);
+  assert.equal(style.summaryBorderLeftWidth, '3px');
+  assert.equal(style.quoteExists, true);
 });

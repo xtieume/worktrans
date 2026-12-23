@@ -2,10 +2,9 @@
 
 `CLAUDE.md` is the single source of project instructions; read it first. This file only notes what non-Claude agents must do manually.
 
-- Path-scoped rules in `.claude/rules/` are not auto-loaded for you. Before editing files, read `00-project-overview.md` and every rule matching the files you touch:
-  - `popup.*`, `sidepanel.*`, `content.*` -> `.claude/rules/01-extension-ui.md`
-  - `i18n.js`, `background.js`, `README*.md`, `_locales/**` -> `.claude/rules/02-i18n-and-prompts.md`
-  - `native/**`, `.github/**`, `tests/**` -> `.claude/rules/03-native-and-ci.md`
+- Rules in `.claude/rules/` are the single source. Cursor reads the generated copies in `.cursor/rules/`; never edit those by hand. Other agents: before editing files, read `00-project-overview.md` and every rule whose `paths` list matches the files you touch.
+- After editing `.claude/rules/`, run `scripts/harness sync-agents` and commit both. Run `scripts/harness setup` once per clone to enable the pre-push hook.
 - Skills live in `.claude/skills/<name>/SKILL.md` and are reachable via `.agents/skills/<name>/SKILL.md`.
 - Never push, publish, or touch `main`/`origin/main` unless the owner explicitly asks.
+- Before any push, review the commit with the `code-review` or `code-review-expert` skill and record it with `scripts/harness approve <report>`; the pre-push hook blocks anything else.
 - "Done" follows `.claude/skills/verify-worktrans/SKILL.md`: automated tests green, isolated real Chrome checks passing, and every captured screenshot visually inspected.

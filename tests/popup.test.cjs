@@ -317,6 +317,7 @@ const LAYOUTS = {
   gemini: { engine: 'gemini', geminiApiKey: 'k', zaiDefaultsVersion: 3 },
   openai: { engine: 'openai', openaiApiKey: 'k', zaiDefaultsVersion: 3 },
   'Claude Code': { engine: 'cli', cliProvider: 'claude', zaiDefaultsVersion: 3 },
+  Cursor: { engine: 'cli', cliProvider: 'cursor', zaiDefaultsVersion: 3 },
   'missing key': { engine: 'zai', zaiDefaultsVersion: 3 },
   'everything automatic': { ...ZAI, suggestReplies: true },
 };
@@ -337,6 +338,21 @@ for (const [name, stored] of Object.entries(LAYOUTS)) {
     }
   });
 }
+
+test('the Cursor warning shows only when messages can reach Cursor', async t => {
+  const cli = { engine: 'cli', cliProvider: 'claude', zaiDefaultsVersion: 3 };
+  for (const [stored, shown] of [
+    [{ ...cli, cliProvider: 'cursor' }, true],
+    [cli, false],
+    [{ ...cli, cliFallbacks: ['cursor'] }, false],
+    [{ ...cli, cliFailover: true, cliFallbacks: ['cursor'] }, true],
+    [{ engine: 'google', cliProvider: 'cursor', zaiDefaultsVersion: 3 }, false],
+  ]) {
+    const { page } = await open(t, { stored });
+    assert.equal(await page.locator('#cursorWarning').isVisible(), shown, JSON.stringify(stored));
+    assert.equal(await page.locator('#cursorWarning').evaluate(el => el.hidden), !shown); // CSS thu khoảng cách dựa vào thuộc tính này
+  }
+});
 
 test('a saved OpenAI model that is being retired is kept and explained', async t => {
   const { page, app } = await open(t, { stored: { engine: 'openai', openaiApiKey: 'k', openaiModel: 'gpt-4o-mini' } });
@@ -508,16 +524,16 @@ test('every tool has a local color logo and a one-line name, local accounts firs
       const label = tile.querySelector('span');
       return { value: tile.querySelector('input').value, src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, height: tile.offsetHeight, fits: label.scrollWidth <= tile.clientWidth - 14 };
     }));
-    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
+    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'cursor', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
     for (const tile of tiles) assert.deepEqual(tile, { value: tile.value, src: `icons/tools/${tile.value}.svg`, loaded: true, height: 52, fits: true }, lang);
-    // Hai thẻ Tài khoản trên máy chia đôi đều chiều ngang
-    const localWidths = await page.locator('#engine .tiles-2 .tile').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
-    assert.equal(localWidths.length, 2);
-    assert.ok(Math.abs(localWidths[0] - localWidths[1]) <= 1 && localWidths[0] > 150, `${lang} local tile widths: ${localWidths}`);
-    await chooseEngine(page, 'codex');
+    // Ba thẻ Tài khoản trên máy chia đều chiều ngang thành 3 cột
+    const localWidths = await page.locator('#engine .tool-group:first-child .tiles .tile').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
+    assert.equal(localWidths.length, 3);
+    assert.ok(Math.max(...localWidths) - Math.min(...localWidths) <= 1 && localWidths[0] > 100, `${lang} local tile widths: ${localWidths}`);
+    await chooseEngine(page, 'cursor');
     await go(page, 'home');
-    await page.locator('#selectedToolIcon[src="icons/tools/codex.svg"]').waitFor();
-    assert.equal(await text(page, 'selectedTool'), 'Codex');
+    await page.locator('#selectedToolIcon[src="icons/tools/cursor.svg"]').waitFor();
+    assert.equal(await text(page, 'selectedTool'), 'Cursor');
   }
 });
 

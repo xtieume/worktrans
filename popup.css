@@ -125,7 +125,6 @@ button:disabled { opacity: .6; }
 .group-head h2 { font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
 .group-head span { font-size: 12px; line-height: 18px; color: var(--muted); }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tile {
   position: relative;
   height: 52px;
@@ -190,6 +189,9 @@ button:disabled { opacity: .6; }
 
 #cliOptions { display: flex; flex-direction: column; gap: 6px; }
 .failover-toggle { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; }
+/* Popup cao cố định: thu khoảng cách để cảnh báo hai dòng vừa mà không phải cuộn. */
+#cursorWarning { margin-top: -6px; }
+#toolsView > main:has(#cursorWarning:not([hidden])) { gap: 5px; }
 #failoverTargets legend { padding: 0 0 6px; font-size: 12px; color: var(--muted); }
 .failover-targets { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .failover-targets label { min-height: 30px; display: flex; align-items: center; gap: 8px; font-size: 12px; }

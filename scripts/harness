@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Review gate before every push, and rule sync for other agents.
+#   scripts/harness setup              enable the pre-push hook (once per clone)
+#   scripts/harness approve <report>   record an approved review for HEAD
+#   scripts/harness sync-agents [--check]   generate .cursor/rules from .claude/rules
+#   scripts/harness check [sha]        exit 0 only when that commit has an approved review
+set -euo pipefail
+[[ ${1:-} == approve && -f ${2:-} ]] && report="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+cd "$(git rev-parse --show-toplevel)"
+store="$(git rev-parse --path-format=absolute --git-common-dir)/worktrans-reviews"
+
+case "${1:-}" in
+  setup)
+    git config core.hooksPath .githooks
+    echo "pre-push hook enabled" ;;
+  approve)
+    : "${report:?no such report. Usage: scripts/harness approve <report.md>}"
+    [[ -z $(git status --porcelain) ]] || { echo "Commit everything first: the approval is tied to one commit." >&2; exit 1; }
+    node scripts/sync-agents.mjs --check
+    sha=$(git rev-parse HEAD)
+    grep -qx "Commit: $sha" "$report" || { echo "The report needs the line 'Commit: $sha'." >&2; exit 1; }
+    [[ $(grep '^Verdict: ' "$report") == "Verdict: APPROVE" ]] || { echo "The report needs exactly one verdict line: 'Verdict: APPROVE'." >&2; exit 1; }
+    mkdir -p "$store"
+    cp "$report" "$store/$sha.md"
+    echo "approved $sha" ;;
+  check)
+    sha=$(git rev-parse "${2:-HEAD}^{commit}")
+    [[ -f $store/$sha.md ]] || {
+      echo "Push blocked: no approved review for $sha." >&2
+      echo "Run the code-review or code-review-expert skill, fix the findings, then: scripts/harness approve <report.md>" >&2
+      exit 1
+    } ;;
+  sync-agents) node scripts/sync-agents.mjs "${@:2}" ;;
+  *) sed -n '2,6p' scripts/harness; exit 2 ;;
+esac

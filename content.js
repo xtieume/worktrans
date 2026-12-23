@@ -12,13 +12,26 @@
   const TRANSLATE_ICON_SVG =
     '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
-  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, showSummary: true, zaiDefaultsVersion: 0, langDefaults: false };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, showSummary: true, popupTheme: 'auto', zaiDefaultsVersion: 0, langDefaults: false };
   let stored = { ...DEFAULTS }; // đúng như trong bộ nhớ, ngôn ngữ có thể là 'auto'
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
 
   // dịch xong lưu vào đây theo từng message, để toggle qua lại không phải gọi API lại
   const translateCache = new WeakMap(); // messageEl -> { node, lang }
+
+  // Đồng bộ sáng/tối với cài đặt Worktrans (theme.css) cho Toast và khung Dịch tự do.
+  const darkMedia = window.matchMedia?.('(prefers-color-scheme: dark)');
+  function resolveWorktransTheme() {
+    if (settings.popupTheme === 'light' || settings.popupTheme === 'dark') return settings.popupTheme;
+    return darkMedia?.matches ? 'dark' : 'light';
+  }
+  function applyWorktransTheme() {
+    const theme = resolveWorktransTheme();
+    if (toastStack) toastStack.dataset.cwtTheme = theme;
+    if (freePopover) freePopover.dataset.cwtTheme = theme;
+  }
+  darkMedia?.addEventListener?.('change', applyWorktransTheme);
 
   // Tắt tóm tắt thì content.css ẩn mọi nút Tóm tắt.
   function renderSummaryOption() {
@@ -32,9 +45,97 @@
         uiLang = resolveUiLang(stored.uiLang, chrome.i18n.getUILanguage());
         settings = { ...stored, ...resolveLangs(stored, chrome.i18n.getUILanguage()) };
         renderSummaryOption();
+        applyWorktransTheme();
         resolve();
       });
     });
+  }
+
+  // Toast nổi chuẩn design system Worktrans: không chặn thao tác, không cướp focus, tự ẩn sau ~3.8s.
+  const TOAST_DURATION_MS = 3800;
+  const TOAST_MAX = 3;
+  const TOAST_INFO_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".7" fill="currentColor" stroke="none"/></svg>';
+  const TOAST_ERROR_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>';
+  const CLOSE_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const COPY_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  let toastStack = null;
+
+  function getToastStack() {
+    if (toastStack && toastStack.isConnected) return toastStack;
+    toastStack = document.createElement('div');
+    toastStack.className = 'cwt-toast-stack';
+    toastStack.dataset.cwtTheme = resolveWorktransTheme();
+    document.body.appendChild(toastStack);
+    return toastStack;
+  }
+
+  function showToast(messageSpec, tone = 'notice') {
+    const stack = getToastStack();
+    stack.dataset.cwtTheme = resolveWorktransTheme();
+    const key = `${tone}:${JSON.stringify(messageSpec)}`;
+    const existing = [...stack.children].find(el => el.dataset.cwtToastKey === key && !el.classList.contains('cwt-toast-leaving'));
+    if (existing) {
+      existing._cwtResetTimer?.();
+      return existing;
+    }
+    while (stack.children.length >= TOAST_MAX) stack.firstElementChild?.remove();
+
+    const toast = document.createElement('div');
+    toast.className = 'cwt-toast';
+    toast.dataset.tone = tone;
+    toast.dataset.cwtToastKey = key;
+    toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite');
+    toast.innerHTML =
+      `<span class="cwt-toast-icon">${tone === 'error' ? TOAST_ERROR_ICON_SVG : TOAST_INFO_ICON_SVG}</span>` +
+      '<span class="cwt-toast-msg"></span>' +
+      `<button type="button" class="cwt-toast-close">${CLOSE_ICON_SVG}</button>`;
+    const msgEl = toast.querySelector('.cwt-toast-msg');
+    const closeBtn = toast.querySelector('.cwt-toast-close');
+    setUi(msgEl, { text: messageSpec });
+    setUi(closeBtn, { title: ['close'], label: ['close'] });
+
+    let timer = 0;
+    let dismissed = false;
+    let focusBefore = null;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      clearTimeout(timer);
+      if (toast.contains(document.activeElement)) focusBefore?.focus();
+      toast.classList.add('cwt-toast-leaving');
+      setTimeout(() => toast.remove(), 180);
+    };
+    // Lỗi có thể kèm lệnh cần chép, nên ở lại đến khi bấm đóng và cho bôi đen chữ.
+    const sticky = tone === 'error';
+    const resetTimer = () => {
+      clearTimeout(timer);
+      if (!sticky && !dismissed && !toast.matches(':hover, :focus-within')) timer = setTimeout(dismiss, TOAST_DURATION_MS);
+    };
+    toast._cwtResetTimer = resetTimer;
+    // Giữ nguyên focus ở ô soạn tin khi người dùng bấm đóng Toast.
+    toast.addEventListener('mousedown', e => { if (!sticky || closeBtn.contains(e.target)) e.preventDefault(); });
+    toast.addEventListener('click', e => { if (!sticky || closeBtn.contains(e.target)) dismiss(); });
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', resetTimer);
+    // Đang dùng bàn phím ở nút đóng thì Toast không tự biến mất; đóng xong trả focus về chỗ cũ.
+    toast.addEventListener('focusin', e => {
+      clearTimeout(timer);
+      if (!toast.contains(e.relatedTarget)) focusBefore = e.relatedTarget;
+    });
+    toast.addEventListener('focusout', () => setTimeout(resetTimer));
+
+    stack.appendChild(toast);
+    resetTimer();
+    return toast;
   }
 
   let contextInvalidated = false;
@@ -68,8 +169,9 @@
     });
   }
 
-  function sendTranslateRequest(text, target, context) {
-    return sendRequest({ type: 'translate', text, target, context });
+  // options: { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không đọc cũng không lưu.
+  function sendTranslateRequest(text, target, context, options) {
+    return sendRequest({ type: 'translate', text, target, context, ...options });
   }
 
   // Auto-translate quét cả phòng cùng lúc dễ bắn hàng chục request song song
@@ -93,12 +195,16 @@
     await null; // đợi scan đẩy hết cả lượt vào stack rồi mới bắt đầu lấy từ cuối
     while (pending.length) {
       const { fn, resolve, reject } = pending.pop();
+      let fromCache = false;
       try {
-        resolve(await fn());
+        const result = await fn();
+        fromCache = Boolean(result?.fromCache);
+        resolve(result);
       } catch (err) {
         reject(err);
       }
-      const gap = ['zai', 'compat'].includes(settings.engine) ? ENDPOINT_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0;
+      // Kết quả lấy từ cache không gọi API nên bỏ qua độ trễ chống rate-limit để hiện tức thì khi reload.
+      const gap = fromCache ? 0 : (['zai', 'compat'].includes(settings.engine) ? ENDPOINT_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0);
       if (gap) await new Promise(r => setTimeout(r, gap));
     }
     draining = false;
@@ -290,19 +396,27 @@
     if (btn) setBtnState(btn, state);
   }
 
+  // Chữ và link gốc của chính tin này, để biết tin đã bị sửa. Bỏ nút Preview và khối tệp vì Chatwork có thể thêm chúng sau.
+  function rawContent(messageEl) {
+    const pre = messageEl.querySelector(TEXT_SELECTOR)?.cloneNode(true);
+    pre?.querySelectorAll(`button, a[data-url]:not([href]), ${FILE_SELECTOR}`).forEach(el => el.remove());
+    return pre && JSON.stringify([pre.textContent, [...pre.querySelectorAll('a[href]')].map(a => a.getAttribute('href'))]);
+  }
+
   // Gọi API (nếu chưa có cache đúng ngôn ngữ). Kiểm tra cache lúc thực sự chạy,
   // vì task trong hàng đợi có thể đã bị bản dịch bấm tay làm trước.
-  async function fetchTranslation(messageEl, pre, target) {
+  async function fetchTranslation(messageEl, pre, target, fresh) {
     if (target !== settings.targetLang) return null;
     const cached = translateCache.get(messageEl);
 
     // Chỉ có ảnh thì không dịch nhãn tải file và không ẩn preview gốc.
     const { text, links, context, header } = prepareTranslation(messageEl);
+    const raw = rawContent(messageEl);
     const version = settingsVersion;
     if (!text) return null;
     const items = [...header, ...links.values()].map(item => typeof item === 'string' ? item : [item.href, item.label, item.name, !!item.preview]);
     const sourceKey = JSON.stringify([text, context, items]);
-    if (cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return cached;
+    if (!fresh && cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return { ...cached, fromCache: true };
 
     // chỉ disable/xoay khi request đang chạy, để lúc còn xếp hàng vẫn bấm tay được
     const btn = messageEl.querySelector('.cwt-translate-btn');
@@ -311,7 +425,7 @@
     try {
       res = links.size && !text.replace(LINK_TOKEN, '').trim()
         ? { ok: true, translated: text }
-        : await sendTranslateRequest(text, target, context || undefined);
+        : await sendTranslateRequest(text, target, context || undefined, fresh ? { fresh } : undefined);
     } finally {
       if (btn) setBtnLoading(btn, false);
     }
@@ -322,14 +436,14 @@
     const node = buildTranslatedNode(pre, restoreLinkLines(restoreLineBreaks(res.translated, text), text), links, header);
     node.style.display = 'none';
     pre.insertAdjacentElement('beforebegin', node);
-    const entry = { node, lang: target, sourceKey };
+    const entry = { node, lang: target, sourceKey, raw, fromCache: Boolean(res.cached) };
     translateCache.set(messageEl, entry);
     return entry;
   }
 
-  async function translateMessage(messageEl, pre, manual = false) {
+  async function translateMessage(messageEl, pre, manual = false, fresh = false) {
     const target = settings.targetLang;
-    const run = () => fetchTranslation(messageEl, pre, target);
+    const run = () => fetchTranslation(messageEl, pre, target, fresh);
     const cached = await (manual ? run() : enqueue(run));
     if (!cached) return null;
     // người dùng đã bấm "Xem bản gốc" trong lúc task tự động còn chờ thì đừng lật lại
@@ -362,6 +476,8 @@
     const actions = document.createElement('div');
     actions.className = 'cwt-actions';
     messageEl.appendChild(actions);
+    // Shift+bấm là dịch/tóm tắt lại, không phải bôi đen chữ trên trang.
+    actions.addEventListener('mousedown', e => { if (e.shiftKey) e.preventDefault(); });
     if (!pre) {
       actions.appendChild(createSummaryButton(messageEl));
       return;
@@ -380,15 +496,18 @@
       e.stopPropagation();
 
       const state = messageEl.dataset.cwtState || 'original';
-      if (state === 'translated') {
+      if (state === 'translated' && !e.shiftKey) {
         showOriginal(messageEl, pre);
         return;
       }
 
       try {
-        await translateMessage(messageEl, pre, true);
+        await translateMessage(messageEl, pre, true, e.shiftKey);
       } catch (err) {
-        alert(uiText('translateFailedWith', { error: uiErrorParam(err) }));
+        showToast(['translateFailedWith', { error: uiErrorParam(err) }], 'error');
+        // Tin đã bị sửa mà dịch lại hỏng: đừng để bản dịch của nội dung cũ nằm lại.
+        const shown = translateCache.get(messageEl);
+        if (shown && messageEl.dataset.cwtState === 'translated' && shown.raw !== rawContent(messageEl)) showOriginal(messageEl, pre);
       }
     });
 
@@ -552,7 +671,7 @@
     btn.addEventListener('click', async e => {
       e.preventDefault();
       e.stopPropagation();
-      if (node?.isConnected && !node.hidden) {
+      if (node?.isConnected && !node.hidden && !e.shiftKey) {
         node.hidden = true;
         return;
       }
@@ -561,16 +680,20 @@
       const version = settingsVersion;
       let summary = '';
       let notice = null; // chữ của giao diện, khác với nội dung tóm tắt
+      const again = e.shiftKey && node?.isConnected && cached?.text === text; // tóm tắt lại mà lỗi thì giữ bản đang có, trừ khi tin đã bị sửa
       if (text) {
-        if (cached?.text === text && cached.version === version) {
+        if (!e.shiftKey && cached?.text === text && cached.version === version) {
           summary = cached.summary;
         } else {
           setBtnLoading(btn, true);
-          const res = await sendRequest({ type: 'summarize', text, target }).finally(() => setBtnLoading(btn, false));
+          const res = await sendRequest({ type: 'summarize', text, target, ...(e.shiftKey && { fresh: true }) }).finally(() => setBtnLoading(btn, false));
           if (version !== settingsVersion || readMessage(messageEl, false).text !== text) return;
           if (res?.ok) {
             summary = restoreLineBreaks(res.translated, text, true);
             cached = { text, version, summary };
+          } else if (again) {
+            showToast(['summaryFailedWith', { error: uiErrorParam(res) }], 'error');
+            return;
           } else {
             notice = ['summaryFailedWith', { error: uiErrorParam(res) }];
           }
@@ -798,7 +921,7 @@
   function insertReply(text) {
     const ta = document.getElementById(COMPOSER_ID);
     if (!ta || ta.disabled || ta.readOnly) {
-      alert(uiText('composerMissing'));
+      showToast(['composerMissing'], 'notice');
       return;
     }
     clearTimeout(composeTimer);
@@ -930,7 +1053,7 @@
     composePanel = document.createElement('div');
     composePanel.className = 'cwt-compose-panel';
     composePanel.innerHTML =
-      '<div class="cwt-compose-head"><span class="cwt-compose-label"></span>' +
+      '<div class="cwt-compose-head"><span class="cwt-compose-label"><span class="cwt-compose-label-text"></span><span class="cwt-lang-badge" hidden></span></span>' +
       '<button type="button" class="cwt-compose-copy"></button></div>' +
       '<div class="cwt-compose-text"></div>' +
       '<div class="cwt-compose-back" hidden><span class="cwt-compose-back-label"></span> <span class="cwt-compose-back-text"></span></div>';
@@ -947,12 +1070,23 @@
     return composePanel;
   }
 
+  function setComposeHeader(container, label, lang = null) {
+    const textEl = container.querySelector('.cwt-compose-label-text');
+    const badgeEl = container.querySelector('.cwt-lang-badge');
+    if (label) setUi(textEl, { text: label });
+    else setPlainText(textEl, '');
+    const key = lang && langLabelKey(lang);
+    badgeEl.hidden = !lang;
+    if (key) setUi(badgeEl, { text: [key] });
+    else setPlainText(badgeEl, lang || '');
+  }
+
   // label: [khóa, tham số] trong bảng chữ. error: tham số lỗi, thay cho text khi dịch hỏng.
-  function showCompose(textarea, label, text, state, error) {
+  function showCompose(textarea, label, text, state, error, lang = null) {
     const panel = getComposePanel(textarea);
     panel.hidden = false;
     panel.dataset.state = state;
-    setUi(panel.querySelector('.cwt-compose-label'), { text: label });
+    setComposeHeader(panel.querySelector('.cwt-compose-label'), label, lang);
     showResult(panel.querySelector('.cwt-compose-text'), text, error);
     panel.querySelector('.cwt-compose-copy').disabled = state !== 'done';
   }
@@ -986,7 +1120,7 @@
     composeTimer = setTimeout(async () => {
       const seq = ++composeSeq;
       showCompose(textarea, ['translating'], composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
-      const res = await sendTranslateRequest(text, lang, context);
+      const res = await sendTranslateRequest(text, lang, context, { draft: true });
       if (seq !== composeSeq) return; // người dùng đã gõ tiếp
       if (!res || !res.ok) {
         showCompose(textarea, ['translateFailed'], '', 'error', uiErrorParam(res));
@@ -994,9 +1128,9 @@
         return;
       }
       lastComposed = { source, translated: res.translated, tags };
-      showCompose(textarea, ['translationIn', { lang }], res.translated, 'done');
+      showCompose(textarea, ['translation'], res.translated, 'done', null, lang);
       showBackTranslation('…');
-      const back = await sendTranslateRequest(res.translated, settings.targetLang);
+      const back = await sendTranslateRequest(res.translated, settings.targetLang, undefined, { draft: true });
       if (seq !== composeSeq) return;
       showBackTranslation(back?.ok ? back.translated : '', back?.ok ? null : uiErrorParam(back));
     }, COMPOSE_DEBOUNCE_MS);
@@ -1032,28 +1166,48 @@
 
   function updateComposerButtonCompactness(row) {
     if (!row || !row.isConnected) return;
-    const buttons = row.querySelectorAll('.cwt-send-translated');
-    if (!buttons.length) return;
     const width = row.getBoundingClientRect().width;
-    const compact = width > 0 && width < COMPOSER_COMPACT_WIDTH;
-    buttons.forEach(btn => btn.classList.toggle('cwt-compact', compact));
+    const narrow = width > 0 && width < COMPOSER_COMPACT_WIDTH;
+    const sendBtn = row.querySelector(SEND_BTN_SELECTOR);
+    const sendHeight = sendBtn ? Math.round(sendBtn.getBoundingClientRect().height) : 0;
+    const matchedHeight = sendHeight >= 24 && sendHeight <= 40 ? sendHeight : 0;
+    // Chỉ nút Dịch nhanh thu gọn thành icon khi khung hẹp; nút "Gửi bản dịch" luôn giữ nguyên chữ rõ ràng.
+    row.querySelectorAll('.cwt-free-btn').forEach(btn => {
+      btn.classList.toggle('cwt-compact', narrow);
+      if (matchedHeight) {
+        btn.style.height = `${matchedHeight}px`;
+        btn.style.minHeight = `${matchedHeight}px`;
+        btn.style.width = narrow ? `${matchedHeight}px` : '';
+      } else if (!narrow) {
+        btn.style.width = '';
+      }
+    });
+    row.querySelectorAll('.cwt-send-btn').forEach(btn => {
+      btn.classList.remove('cwt-compact');
+      btn.classList.toggle('cwt-tight', narrow);
+      if (matchedHeight) {
+        btn.style.height = `${matchedHeight}px`;
+        btn.style.minHeight = `${matchedHeight}px`;
+      }
+    });
   }
 
   function observeComposerRow(row) {
-    if (!row || observedComposerRow === row) return;
+    if (!row) return;
+    updateComposerButtonCompactness(row); // nút có thể vừa được tạo lại trong cùng một hàng
+    if (observedComposerRow === row) return;
     observedComposerRow = row;
     composerResizeObserver?.disconnect();
     if (typeof ResizeObserver === 'function') {
       composerResizeObserver = new ResizeObserver(() => updateComposerButtonCompactness(row));
       composerResizeObserver.observe(row);
     }
-    updateComposerButtonCompactness(row);
   }
 
   function ensureSendTranslatedButton() {
     const sendBtn = document.querySelector(SEND_BTN_SELECTOR);
     if (!sendBtn || document.querySelector('.cwt-send-translated')) return;
-    const btn = buildComposerActionButton('cwt-send-translated', SEND_TRANS_ICON_SVG, 'sendTranslation', 'sendTranslationTitle');
+    const btn = buildComposerActionButton('cwt-send-translated cwt-send-btn', SEND_TRANS_ICON_SVG, 'sendTranslation', 'sendTranslationTitle');
     btn.addEventListener('click', sendTranslated);
     // flex row > [checkbox Enter, <div> > wrapper(nút Gửi + dropdown)]: chèn cạnh <div> ngoài cùng để nằm cùng hàng
     const group = sendBtn.parentElement.parentElement || sendBtn.parentElement;
@@ -1062,29 +1216,118 @@
     observeComposerRow(group.parentElement);
   }
 
-  // Nút "Dịch nhanh": popover nhỏ để gõ dịch tự do, không đụng tới ô chat.
+  // Nút "Dịch nhanh": popover chuẩn design system Worktrans để gõ dịch tự do, không đụng tới ô chat.
   // Dùng popover native: tự đóng khi bấm ra ngoài / Esc, bấm lại nút thì toggle.
   let freePopover = null;
   let freeBtn = null;
+  let freeTargetOverride = ''; // '' = tự động chọn chiều dịch; mã ngôn ngữ = người dùng chọn tay trong dropdown
+
+  // Đang để Tự động thì ô chọn vẫn là Tự động và ghi kèm ngôn ngữ vừa dùng, để chọn đúng ngôn ngữ đó vẫn là một thay đổi.
+  function showFreeTarget(autoLang) {
+    if (!freePopover) return;
+    const select = freePopover.querySelector('.cwt-free-lang-select');
+    const key = !freeTargetOverride && langLabelKey(autoLang);
+    setUi(select.options[0], { text: key ? ['quickAutoLang', { lang: { key } }] : ['uiLangAuto'] });
+    select.value = freeTargetOverride;
+  }
 
   function getFreePopover() {
     if (freePopover) return freePopover;
     freePopover = document.createElement('div');
     freePopover.className = 'cwt-free-popover';
     freePopover.popover = 'auto';
+    freePopover.dataset.cwtTheme = resolveWorktransTheme();
     freePopover.innerHTML =
-      '<textarea class="cwt-free-input"></textarea>' +
-      '<div class="cwt-free-right"><div class="cwt-compose-head"><span class="cwt-free-label"></span>' +
-      '<button type="button" class="cwt-compose-copy" disabled></button></div>' +
-      '<div class="cwt-free-output"></div></div>';
+      '<div class="cwt-free-header">' +
+        `<span class="cwt-free-title-wrap"><span class="cwt-free-logo">${TRANSLATE_ICON_SVG}</span><span class="cwt-free-title"></span></span>` +
+        '<span class="cwt-free-dir"><span class="cwt-free-dir-arrow" aria-hidden="true">→</span><select class="wt-select cwt-free-lang-select"></select></span>' +
+        `<button type="button" class="cwt-free-close">${CLOSE_ICON_SVG}</button>` +
+      '</div>' +
+      '<div class="cwt-free-body">' +
+        '<div class="cwt-free-pane cwt-free-source">' +
+          '<div class="cwt-free-pane-head"><span class="cwt-free-source-label"></span></div>' +
+          '<textarea class="cwt-free-input"></textarea>' +
+        '</div>' +
+        '<div class="cwt-free-pane cwt-free-right">' +
+          '<div class="cwt-free-pane-head">' +
+            '<span class="cwt-free-label"><span class="cwt-compose-label-text"></span></span>' +
+            `<button type="button" class="cwt-compose-copy" disabled><span class="cwt-copy-icon">${COPY_ICON_SVG}</span><span class="cwt-copy-label"></span></button>` +
+          '</div>' +
+          '<div class="cwt-free-result-box" data-state="empty">' +
+            '<div class="cwt-free-empty"></div>' +
+            '<div class="cwt-free-output" hidden></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    const titleEl = freePopover.querySelector('.cwt-free-title');
+    const langSelect = freePopover.querySelector('.cwt-free-lang-select');
+    const closeBtn = freePopover.querySelector('.cwt-free-close');
+    const sourceLabel = freePopover.querySelector('.cwt-free-source-label');
     const input = freePopover.querySelector('.cwt-free-input');
-    const label = freePopover.querySelector('.cwt-free-label');
+    const labelText = freePopover.querySelector('.cwt-free-label .cwt-compose-label-text');
+    const resultBox = freePopover.querySelector('.cwt-free-result-box');
+    const emptyEl = freePopover.querySelector('.cwt-free-empty');
     const output = freePopover.querySelector('.cwt-free-output');
     const copyBtn = freePopover.querySelector('.cwt-compose-copy');
+    const copyLabel = freePopover.querySelector('.cwt-copy-label');
+
+    // Điền danh sách ngôn ngữ đích (Tự động + toàn bộ ngôn ngữ Worktrans hỗ trợ).
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    setUi(autoOpt, { text: ['uiLangAuto'] });
+    langSelect.appendChild(autoOpt);
+    for (const [code, key] of Object.entries(LANG_LABEL_KEYS)) {
+      const opt = document.createElement('option');
+      opt.value = code;
+      setUi(opt, { text: [key] });
+      langSelect.appendChild(opt);
+    }
+    setUi(langSelect, { label: ['quickTargetLang'], title: ['quickTargetLang'] });
+    setUi(titleEl, { text: ['quickTranslate'] });
+    setUi(closeBtn, { title: ['close'], label: ['close'] });
+    setUi(sourceLabel, { text: ['quickSource'] });
     setUi(input, { placeholder: ['quickPlaceholder'], label: ['quickPlaceholder'] });
-    setUi(copyBtn, { text: ['copy'] });
+    setUi(emptyEl, { text: ['quickOutputPlaceholder'] });
+    setUi(copyLabel, { text: ['copy'] });
+    setUi(labelText, { text: ['translation'] });
+    showFreeTarget();
+    closeBtn.addEventListener('click', () => freePopover.hidePopover?.());
+
     let timer = 0;
     let seq = 0;
+    let copyTimer = 0;
+    const resetCopyLabel = () => {
+      clearTimeout(copyTimer);
+      delete copyBtn.dataset.copied;
+      setUi(copyLabel, { text: ['copy'] });
+    };
+    const runQuickTranslate = async (text, mySeq) => {
+      resultBox.dataset.state = 'loading';
+      emptyEl.hidden = true;
+      output.hidden = false;
+      setUi(output, { text: ['translating'] });
+      setUi(labelText, { text: ['translating'] });
+      // Nếu người dùng chọn tay ngôn ngữ đích thì gửi kèm target; ngược lại để background tự chọn chiều dịch.
+      const payload = freeTargetOverride ? { type: 'quick-translate', text, target: freeTargetOverride } : { type: 'quick-translate', text };
+      const res = await sendRequest(payload);
+      if (mySeq !== seq) return;
+      resultBox.dataset.state = res?.ok ? 'done' : 'error';
+      setUi(labelText, { text: res?.ok ? ['translation'] : ['translateFailed'] });
+      showFreeTarget(res?.ok ? res.target : null);
+      showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
+      copyBtn.disabled = !res?.ok;
+    };
+    langSelect.addEventListener('change', () => {
+      freeTargetOverride = langSelect.value;
+      clearTimeout(timer);
+      const text = input.value.trim();
+      showFreeTarget();
+      if (!text) return;
+      const mySeq = ++seq;
+      copyBtn.disabled = true;
+      resetCopyLabel();
+      runQuickTranslate(text, mySeq);
+    });
     input.addEventListener('input', () => {
       // tự cao theo nội dung; trần max-height (40vh) do CSS chặn, quá thì cuộn
       input.style.height = 'auto';
@@ -1093,32 +1336,46 @@
       const text = input.value.trim();
       const mySeq = ++seq;
       copyBtn.disabled = true;
+      resetCopyLabel();
       if (!text) {
-        setPlainText(label, '');
+        resultBox.dataset.state = 'empty';
+        emptyEl.hidden = false;
+        output.hidden = true;
+        setUi(labelText, { text: ['translation'] });
+        showFreeTarget();
         setPlainText(output, '');
         return;
       }
-      timer = setTimeout(async () => {
-        setUi(label, { text: ['translating'] });
-        // Chiều dịch do background chọn, vì có khi phải hỏi công cụ dịch.
-        const res = await sendRequest({ type: 'quick-translate', text });
-        if (mySeq !== seq) return;
-        setUi(label, { text: res?.ok ? ['translationIn', { lang: res.target }] : ['translateFailed'] });
-        showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
-        copyBtn.disabled = !res?.ok;
-      }, COMPOSE_DEBOUNCE_MS);
+      timer = setTimeout(() => runQuickTranslate(text, mySeq), COMPOSE_DEBOUNCE_MS);
     });
     copyBtn.addEventListener('click', async () => {
+      if (copyBtn.disabled) return;
       await navigator.clipboard.writeText(output.textContent);
-      setUi(copyBtn, { text: ['copied'] });
-      setTimeout(() => setUi(copyBtn, { text: ['copy'] }), 1200);
+      copyBtn.dataset.copied = 'true';
+      setUi(copyLabel, { text: ['copied'] });
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(resetCopyLabel, 1200);
     });
-    // mở ngay phía trên nút, căn mép phải theo nút
+    // mở ngay phía trên nút (hoặc phía dưới nếu gần mép trên), luôn giữ gọn trong viewport
     freePopover.addEventListener('beforetoggle', e => {
       if (e.newState !== 'open' || !freeBtn?.isConnected) return;
+      applyWorktransTheme();
       const r = freeBtn.getBoundingClientRect();
-      freePopover.style.bottom = `${window.innerHeight - r.top + 8}px`;
-      freePopover.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+      const popWidth = Math.min(680, window.innerWidth - 24);
+      const clampedLeft = Math.max(12, Math.min(r.right - popWidth, window.innerWidth - popWidth - 12));
+      const right = Math.max(12, Math.round(window.innerWidth - (clampedLeft + popWidth)));
+      freePopover.style.right = `${right}px`;
+      if (r.top >= 280 || r.top >= window.innerHeight - r.bottom) {
+        freePopover.style.top = 'auto';
+        const bottom = Math.max(12, Math.round(window.innerHeight - r.top + 8));
+        freePopover.style.bottom = `${bottom}px`;
+        freePopover.style.maxHeight = `${window.innerHeight - bottom - 12}px`;
+      } else {
+        freePopover.style.bottom = 'auto';
+        const top = Math.max(12, Math.round(r.bottom + 8));
+        freePopover.style.top = `${top}px`;
+        freePopover.style.maxHeight = `${window.innerHeight - top - 12}px`;
+      }
     });
     freePopover.addEventListener('toggle', e => {
       if (e.newState === 'open') input.focus();
@@ -1139,7 +1396,7 @@
     const ta = document.getElementById(COMPOSER_ID);
     // chỉ gửi khi bản dịch khớp đúng nội dung hiện tại, tránh gửi bản dịch cũ lúc vừa gõ thêm
     if (!ta || !lastComposed || lastComposed.source !== ta.value) {
-      alert(uiText('staleTranslation'));
+      showToast(['staleTranslation'], 'notice');
       return;
     }
     setComposerValue(ta, lastComposed.tags + lastComposed.translated);
@@ -1202,6 +1459,10 @@
       settings.showSummary = changes.showSummary.newValue;
       renderSummaryOption();
     }
+    if (changes.popupTheme) {
+      settings.popupTheme = changes.popupTheme.newValue || 'auto';
+      applyWorktransTheme();
+    }
     if (changes.suggestReplies) {
       settings.suggestReplies = changes.suggestReplies.newValue;
     }
@@ -1216,6 +1477,7 @@
       'claudeApiEffort',
       'cliClaudeModel',
       'cliCodexModel',
+      'cliCursorModel',
       'opencodeGoApiKey',
       'opencodeGoModel',
       'geminiApiKey',

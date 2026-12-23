@@ -133,9 +133,10 @@ const contextName = kind => ({ key: kind === 'page' ? 'chatContextPage' : 'chatC
 function renderContextChips() {
   $('attachSelection').setAttribute('aria-pressed', String(attachedContext?.kind === 'selection'));
   $('attachPage').setAttribute('aria-pressed', String(attachedContext?.kind === 'page'));
+  $('enterToSend').checked = Boolean(settings.chatEnterToSend);
   setUi($('composerHint'), { text: attachedContext
     ? ['chatHintAttached', { context: contextName(attachedContext.kind), preview: attachedContext.preview }]
-    : ['chatHintManual'] });
+    : [settings.chatEnterToSend ? 'chatHintManual' : 'chatHintShiftEnter'] });
 }
 
 function renderControls() {
@@ -583,8 +584,17 @@ $('chatInput').addEventListener('input', () => {
   renderControls();
 });
 
+$('enterToSend').addEventListener('change', async () => {
+  const chatEnterToSend = $('enterToSend').checked;
+  settings.chatEnterToSend = chatEnterToSend;
+  renderContextChips();
+  await chrome.storage.sync.set({ chatEnterToSend }).catch(() => {});
+});
+
 $('chatInput').addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  const shouldSend = settings.chatEnterToSend ? !event.shiftKey : event.shiftKey;
+  if (shouldSend) {
     event.preventDefault();
     sendChat();
   }

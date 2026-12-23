@@ -7,20 +7,32 @@ const UI_STRINGS = {
   translate: ['Translate', 'Dịch', '翻訳'],
   translateTitle: ['Translate this message', 'Dịch tin nhắn này', 'このメッセージを翻訳'],
   showOriginal: ['Show original', 'Xem bản gốc', '原文を表示'],
-  showOriginalTitle: ['Show the original message', 'Xem tin nhắn gốc', '元のメッセージを表示'],
+  showOriginalTitle: ['Show the original message. Shift+click to translate again', 'Xem tin nhắn gốc. Shift+bấm để dịch lại', '元のメッセージを表示。Shift+クリックで翻訳し直す'],
   summarize: ['Summarize', 'Tóm tắt', '要約'],
-  summarizeTitle: ['Summarize this message', 'Tóm tắt tin nhắn này', 'このメッセージを要約'],
+  summarizeTitle: ['Summarize this message. Shift+click to summarize again', 'Tóm tắt tin nhắn này. Shift+bấm để tóm tắt lại', 'このメッセージを要約。Shift+クリックで要約し直す'],
   summaryEmpty: ['There is nothing new to summarize.', 'Không có nội dung mới để tóm tắt.', '要約する新しい内容がありません。'],
   summaryImageAlt: ['Image attached to the original message', 'Ảnh đính kèm trong tin nhắn gốc', '元のメッセージの添付画像'],
   quickTranslate: ['Quick translate', 'Dịch nhanh', 'クイック翻訳'],
   quickTranslateTitle: ['Open a box to translate any text', 'Mở khung dịch tự do', '自由に翻訳できる入力欄を開く'],
+  quickSource: ['Source text', 'Văn bản gốc', '原文'],
+  quickTargetLang: ['Target language', 'Ngôn ngữ đích', '翻訳先の言語'],
+  quickAutoLang: ['Automatic · {lang}', 'Tự động · {lang}', '自動 · {lang}'],
   quickPlaceholder: ['Type something to translate…', 'Gõ gì đó để dịch…', '翻訳したい文章を入力…'],
-  sendTranslation: ['Send translation', 'Gửi bản dịch', '訳文を送信'],
+  quickOutputPlaceholder: ['Translation will appear here…', 'Bản dịch sẽ hiện ở đây…', '訳文がここに表示されます…'],
+  close: ['Close', 'Đóng', '閉じる'],
+  sendTranslation: ['Send translation', 'Gửi bản dịch', '翻訳して送信'],
   sendTranslationTitle: ['Send the translation now instead of your draft', 'Gửi ngay bản dịch thay cho nội dung đang gõ', '下書きの代わりに訳文をすぐに送信'],
   copy: ['Copy', 'Sao chép', 'コピー'],
   copied: ['Copied', 'Đã sao chép', 'コピーしました'],
   translating: ['Translating…', 'Đang dịch…', '翻訳中…'],
-  translationIn: ['Translation ({lang})', 'Bản dịch ({lang})', '訳文（{lang}）'],
+  translation: ['Translation', 'Bản dịch', '訳文'],
+  lang_vi: ['Vietnamese', 'Tiếng Việt', 'ベトナム語'],
+  lang_en: ['English', 'Tiếng Anh', '英語'],
+  lang_ja: ['Japanese', 'Tiếng Nhật', '日本語'],
+  lang_zh_CN: ['Chinese (Simplified)', 'Tiếng Trung (Giản thể)', '中国語（簡体字）'],
+  lang_ko: ['Korean', 'Tiếng Hàn', '韓国語'],
+  lang_fr: ['French', 'Tiếng Pháp', 'フランス語'],
+  lang_th: ['Thai', 'Tiếng Thái', 'タイ語'],
   backTranslation: ['Back translation:', 'Dịch ngược:', '逆翻訳：'],
   backTranslationError: ['(error: {error})', '(lỗi: {error})', '（エラー：{error}）'],
   translateFailed: ['Translation failed', 'Dịch thất bại', '翻訳できませんでした'],
@@ -134,6 +146,11 @@ const UI_STRINGS = {
     'Cầu nối trên máy đã dừng. Hãy thử lại, hoặc chạy lại: node native/install.mjs',
     'ローカルブリッジが停止しました。もう一度試すか、node native/install.mjs を再実行してください。',
   ],
+  errCliOutdated: [
+    'The local bridge is from an older version. In Terminal, open the extension folder and run: node native/install.mjs',
+    'Cầu nối trên máy là bản cũ. Mở Terminal tại thư mục extension và chạy lại: node native/install.mjs',
+    'ローカルブリッジが古いバージョンです。ターミナルで拡張機能フォルダーを開き、node native/install.mjs を再実行してください。',
+  ],
   errCliMissing: [
     'Install {provider} on this computer.',
     'Máy này chưa cài {provider}.',
@@ -219,9 +236,9 @@ const UI_STRINGS = {
   failoverLabel: ['Switch on usage limit', 'Tự chuyển khi hết hạn mức', '利用上限で自動切替'],
   failoverAllow: ['Allow these local accounts to receive messages', 'Cho phép các tài khoản sau nhận tin', '送信を許可するローカルアカウント'],
   failoverHint: [
-    'When the selected account hits a limit, switch to the other checked account (Claude Code or Codex).',
-    'Khi tài khoản đang dùng hết hạn mức, tự chuyển sang tài khoản còn lại nếu đã tích chọn (Claude Code hoặc Codex).',
-    '使用中のアカウントが上限に達したら、選択済みのもう一方のアカウント（Claude Code または Codex）へ切り替えます。',
+    'When the selected account hits a limit, switch to another checked account (Claude Code, Codex or Cursor).',
+    'Khi tài khoản đang dùng hết hạn mức, tự chuyển sang tài khoản khác nếu đã tích chọn (Claude Code, Codex hoặc Cursor).',
+    '使用中のアカウントが上限に達したら、選択済みの別アカウント（Claude Code、Codex、Cursor）へ切り替えます。',
   ],
   failoverSwitched: ['Usage limit reached. Sending via {provider}.', 'Đã hết hạn mức. Đang gửi qua {provider}.', '利用上限に達しました。{provider} で送信します。'],
   errCliFallbackExhausted: [
@@ -233,6 +250,12 @@ const UI_STRINGS = {
   engineCli: ['Local accounts', 'Tài khoản trên máy', 'ローカルアカウント'],
   cliClaude: ['Claude Code', 'Claude Code', 'Claude Code'],
   cliCodex: ['Codex', 'Codex', 'Codex'],
+  cliCursor: ['Cursor', 'Cursor', 'Cursor'],
+  cursorWarning: [
+    'Plugins, hooks or MCP servers turned on in your Cursor account may be able to read what you send.',
+    'Nếu tài khoản Cursor có bật plugin, hook hoặc MCP, chúng có thể đọc được nội dung bạn gửi.',
+    'Cursor でプラグイン・フック・MCP を有効にしていると、送信内容が読み取られる可能性があります。',
+  ],
   engineOpencodeGo: ['OpenCode Go', 'OpenCode Go', 'OpenCode Go'],
   engineAnthropic: ['Anthropic API', 'Anthropic API', 'Anthropic 互換'],
   engineOpenaiCompat: ['OpenAI Custom', 'OpenAI tùy chỉnh', 'OpenAI 互換'],
@@ -337,6 +360,8 @@ const UI_STRINGS = {
   chatInputPlaceholder: ['Ask anything…', 'Nhập câu hỏi…', '質問を入力…'],
   chatInputLabel: ['Chat message', 'Tin nhắn chat', 'チャットメッセージ'],
   chatSend: ['Send message', 'Gửi tin nhắn', 'メッセージを送信'],
+  chatEnterToSend: ['Enter to send', 'Enter để gửi', 'Enter で送信'],
+  chatHintShiftEnter: ['Shift+Enter to send · Enter for new line', 'Shift+Enter gửi · Enter xuống dòng', 'Shift+Enter で送信・Enter で改行'],
   chatHintManual: ['Enter to send · Shift+Enter for new line', 'Enter gửi · Shift+Enter xuống dòng', 'Enter で送信・Shift+Enter で改行'],
   chatHintAttached: ['With {context}: {preview}', 'Kèm {context}: {preview}', '{context}を添付：{preview}'],
   chatTurnContext: ['With {context}', 'Kèm {context}', '{context}を添付'],
@@ -385,6 +410,20 @@ function resolveLangs(settings, browserLang) {
 
 function otherLang(lang) {
   return lang === 'ja' ? 'vi' : 'ja';
+}
+
+const LANG_LABEL_KEYS = {
+  vi: 'lang_vi',
+  en: 'lang_en',
+  ja: 'lang_ja',
+  'zh-CN': 'lang_zh_CN',
+  ko: 'lang_ko',
+  fr: 'lang_fr',
+  th: 'lang_th',
+};
+
+function langLabelKey(code) {
+  return LANG_LABEL_KEYS[code] || null;
 }
 
 // params có thể lồng một chuỗi khác dạng { key, params } để cũng được dịch theo ngôn ngữ giao diện.

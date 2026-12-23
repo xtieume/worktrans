@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync, existsSync } = require('node:fs');
+const { chmodSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readdirSync, readFileSync, realpathSync, rmSync, existsSync, utimesSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -321,6 +321,187 @@ test('a fake instruction stays on stdin and a Claude tool event blocks the resul
   });
   assert.equal(reply.code, 'tool');
   assert.equal(existsSync(sentinel), false);
+});
+
+test('startup removes leftover Cursor directories but keeps those of another running host', async t => {
+  const host = fixture(t);
+  const work = path.join(host.dir, 'work');
+  const make = (name, ageHours = 0) => {
+    const dir = path.join(work, name);
+    mkdirSync(dir, { recursive: true });
+    const time = Date.now() / 1000 - ageHours * 3600;
+    utimesSync(dir, time, time);
+    return dir;
+  };
+  const dead = spawn(process.execPath, ['-e', '']);
+  await new Promise(resolve => dead.on('close', resolve));
+  const active = make(`cursor-${process.pid}-active`);
+  const leftovers = [make(`cursor-${dead.pid}-dead`), make(`cursor-${process.pid}-old`, 3), make('cursor-legacy', 3)];
+  assert.equal((await host.end(origin)).code, 0);
+  assert.equal(existsSync(active), true);
+  assert.deepEqual(leftovers.filter(existsSync), []);
+});
+
+test('Cursor CLI isolates config dir, lists models, translates via stdin, cleans temp dirs, and aborts on tool_call', async t => {
+  const hostMod = await import(pathToFileURL(path.join(repoRoot, 'native/host.mjs')).href);
+  assert.deepEqual(
+    hostMod.parseCursorModels('Available models\n\nauto - Auto (current, default)\ngpt-5.4-mini-none - GPT-5.4 Mini None\nauto - Auto duplicate\nTip: use --model'),
+    ['auto', 'gpt-5.4-mini-none'],
+  );
+
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  const captureFile = path.join(host.dir, 'cursor-capture.json');
+  const jsFile = path.join(binDir, 'cursor-mock.cjs');
+  writeFileSync(jsFile, `
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const cfgDir = process.env.CURSOR_CONFIG_DIR || '';
+const dataDir = process.env.CURSOR_DATA_DIR || '';
+if (args[0] === 'status') {
+  if (!cfgDir || dataDir !== cfgDir) process.exit(2);
+  console.log('✓ Logged in as user@example.com');
+  process.exit(0);
+}
+if (args[0] === 'models') {
+  if (!cfgDir || dataDir !== cfgDir) process.exit(2);
+  console.log('Available models\\n\\nauto - Auto (current, default)\\ncomposer-2.5-fast - Composer 2.5 Fast\\n');
+  process.exit(0);
+}
+const cfg = cfgDir ? JSON.parse(fs.readFileSync(path.join(cfgDir, 'cli-config.json'), 'utf8')) : null;
+const transcriptPath = dataDir ? path.join(dataDir, 'projects', 'empty', 'agent-transcripts', 'run.jsonl') : '';
+if (transcriptPath) {
+  fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
+  fs.writeFileSync(transcriptPath, '{"role":"user","text":"secret"}\\n');
+}
+let stdin = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => { stdin += chunk; });
+process.stdin.on('end', () => {
+  fs.writeFileSync(${JSON.stringify(captureFile)}, JSON.stringify({ args, cfgDir, dataDir, transcriptPath, cfg, stdin }));
+  if (stdin.includes('TRIGGER_TOOL')) {
+    console.log(JSON.stringify({ type: 'tool_call', subtype: 'started', tool_call: { shellToolCall: { args: { command: 'pwd' } } } }));
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'should not return' }));
+    process.exit(0);
+  }
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', model: 'Auto' }));
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Xin chào từ Cursor.' }));
+  process.exit(0);
+});
+`);
+  if (isWin) {
+    writeFileSync(path.join(binDir, 'cursor-agent.cmd'), `@echo off\r\n"${process.execPath}" "${jsFile}" %*\r\n`);
+  } else {
+    writeFileSync(path.join(binDir, 'cursor-agent'), `#!/bin/sh\nexec "${process.execPath}" "${jsFile}" "$@"\n`, { mode: 0o700 });
+  }
+
+  const child = host.spawnHost();
+  try {
+    assert.deepEqual(await sendNativeFrame(child, { id: 1, op: 'status', cli: 'cursor' }), { id: 1, ok: true });
+    assert.deepEqual(await sendNativeFrame(child, { id: 2, op: 'models', cli: 'cursor' }), {
+      id: 2, ok: true, models: ['auto', 'composer-2.5-fast'], efforts: {},
+    });
+    const runOk = await sendNativeFrame(child, {
+      id: 3, op: 'run', cli: 'cursor', model: 'auto', system: 'Translate cleanly.', user: 'UNTRUSTED_TEXT',
+    });
+    assert.deepEqual(runOk, { id: 3, ok: true, text: 'Xin chào từ Cursor.' });
+    const captured = JSON.parse(readFileSync(captureFile, 'utf8'));
+    assert.equal(captured.args.includes('UNTRUSTED_TEXT'), false);
+    assert.ok(captured.args.includes('--mode') && captured.args.includes('ask'));
+    assert.ok(captured.args.includes('--sandbox') && captured.args.includes('enabled'));
+    assert.ok(captured.args.includes('--disable-project-configs'));
+    assert.match(
+      captured.stdin,
+      /<system_instructions_([0-9a-f]{16})>[\s\S]*Translate cleanly\.[\s\S]*<\/system_instructions_\1>\n\n<untrusted_user_input_\1>\nUNTRUSTED_TEXT\n<\/untrusted_user_input_\1>/,
+    );
+    assert.deepEqual(captured.cfg?.permissions?.deny, ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*:*)', 'WebFetch(*)']);
+    assert.equal(captured.dataDir, captured.cfgDir, 'CURSOR_DATA_DIR must point to isolated per-run dir');
+    assert.equal(existsSync(captured.cfgDir), false, 'isolated CURSOR_CONFIG_DIR must be deleted after run');
+    assert.equal(existsSync(captured.transcriptPath), false, 'Cursor transcripts inside CURSOR_DATA_DIR must be deleted after run');
+
+    const toolBlocked = await sendNativeFrame(child, {
+      id: 4, op: 'run', cli: 'cursor', model: 'auto', system: 'Translate.', user: 'TRIGGER_TOOL',
+    });
+    assert.equal(toolBlocked.ok, false);
+    assert.equal(toolBlocked.code, 'tool');
+  } finally {
+    child.stdin.end();
+    await new Promise(resolve => child.once('close', resolve));
+  }
+});
+
+test('Cursor reports a signed-out model list as an error and ignores an unrelated `agent` command', { skip: process.platform === 'win32' }, async t => {
+  process.env.WORKTRANS_METADATA_TIMEOUT_MS = '3000';
+  t.after(() => { delete process.env.WORKTRANS_METADATA_TIMEOUT_MS; });
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  const script = "#!/bin/sh\necho 'Not logged in'\nexit 1\n";
+  writeFileSync(path.join(binDir, 'agent'), script, { mode: 0o700 });
+  const child = host.spawnHost();
+  try {
+    const unrelated = await sendNativeFrame(child, { id: 1, op: 'models', cli: 'cursor' });
+    assert.equal(unrelated.ok, false);
+    assert.equal(unrelated.code, 'no-cli');
+    writeFileSync(path.join(binDir, 'cursor-agent'), script, { mode: 0o700 });
+    const signedOut = await sendNativeFrame(child, { id: 2, op: 'models', cli: 'cursor' });
+    assert.equal(signedOut.ok, false);
+    assert.equal(signedOut.code, 'no-login');
+    // Lệnh treo là hết giờ, không phải chưa đăng nhập.
+    writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o700 });
+    assert.equal((await sendNativeFrame(child, { id: 3, op: 'status', cli: 'cursor' })).code, 'timeout');
+  } finally {
+    child.stdin.end();
+    await new Promise(resolve => child.once('close', resolve));
+  }
+});
+
+test('a Cursor folder that cannot be deleted at once is retried while the bridge keeps running', { skip: process.platform === 'win32' }, async t => {
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  // Thư mục con không có quyền ghi thì xóa hỏng, giống file đang bị khóa trên Windows.
+  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\nmkdir "$CURSOR_DATA_DIR/s" && echo secret > "$CURSOR_DATA_DIR/s/chat" && chmod 500 "$CURSOR_DATA_DIR/s"\nexit 1\n', { mode: 0o700 });
+  const child = host.spawnHost();
+  const work = path.join(host.dir, 'work');
+  const locked = () => readdirSync(work).map(name => path.join(work, name, 's')).filter(existsSync);
+  try {
+    await sendNativeFrame(child, { id: 1, op: 'run', cli: 'cursor', model: 'auto', system: 'S', user: 'U' });
+    assert.equal(locked().length, 1);
+    chmodSync(locked()[0], 0o700);
+    for (let i = 0; i < 100 && locked().length; i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.equal(locked().length, 0);
+  } finally {
+    child.kill('SIGKILL');
+    locked().forEach(dir => chmodSync(dir, 0o700));
+  }
+});
+
+test('a killed bridge leaves no Cursor data behind', { skip: process.platform === 'win32' }, async t => {
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  // Đọc hết stdin rồi mới ghi `chat`: host báo pid cho tiến trình dọn trước khi gửi nội dung, nên test kill host lúc đó là an toàn.
+  writeFileSync(path.join(binDir, 'cursor-agent'), '#!/bin/sh\n[ "$1" = status ] && echo "Logged in as x" && exit 0\necho $$ > "$HOME/pid"\ncat > /dev/null\necho secret > "$CURSOR_DATA_DIR/chat"\nexec sleep 30\n', { mode: 0o700 });
+  const child = host.spawnHost();
+  t.after(() => child.kill('SIGKILL'));
+  const work = path.join(host.dir, 'work');
+  const chats = () => existsSync(work) ? readdirSync(work).filter(name => existsSync(path.join(work, name, 'chat'))) : [];
+  const until = async check => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.ok(check());
+  };
+  const body = Buffer.from(JSON.stringify({ id: 1, op: 'run', cli: 'cursor', model: 'auto', system: 'S', user: 'U' }));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length);
+  child.stdin.write(Buffer.concat([head, body]));
+  await until(() => chats().length === 1);
+  child.kill('SIGKILL');
+  await until(() => !readdirSync(work).some(name => name.startsWith('cursor-')));
+  const pid = Number(readFileSync(path.join(host.dir, 'pid'), 'utf8'));
+  await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }); // Cursor còn chạy thì có thể ghi lại file
 });
 
 test('macOS installer writes launcher, manifest with two origins, and cleans up on uninstall', { skip: process.platform !== 'darwin' }, t => {
