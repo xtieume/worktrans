@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Worktrans</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div id="panelSurface">
+    <section id="settingsPane" class="sp-settings-pane" hidden>
+      <header class="sp-header">
+        <button type="button" id="closeSettingsBtn" class="icon-btn">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h2 id="settingsTitle"></h2>
+        <button type="button" class="icon-btn sp-theme-toggle">
+          <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+          <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></svg>
+        </button>
+      </header>
+      <iframe id="settingsFrame" class="sp-settings-frame"></iframe>
+    </section>
+
+    <div id="chatView" class="sp-chat-view">
+      <header class="sp-header">
+        <button type="button" id="engineBtn">
+          <img id="engineIcon" width="18" height="18" alt="">
+          <span class="sp-engine"><strong id="engineName"></strong><span id="engineModel"></span></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <select id="spUiLang" class="lang-select" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
+          <option value="auto" data-i18n="uiLangAuto"></option>
+          <option value="vi" lang="vi">Tiếng Việt</option>
+          <option value="en" lang="en">English</option>
+          <option value="ja" lang="ja">日本語</option>
+        </select>
+        <button type="button" class="icon-btn sp-theme-toggle">
+          <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+          <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></svg>
+        </button>
+        <button type="button" id="settingsToggle" class="icon-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9M15 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+        </button>
+        <button type="button" id="newChatBtn" class="icon-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </header>
+
+      <div id="setupBanner" class="sp-banner" role="status" aria-live="polite" hidden>
+        <p id="setupBannerText"></p>
+      </div>
+
+      <div id="noticeBanner" class="sp-banner" role="status" aria-live="polite" hidden>
+        <p id="noticeBannerText"></p>
+        <button type="button" id="dismissNotice" class="sp-banner-close">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+
+      <main id="chatScroll" class="sp-scroll">
+        <section id="emptyState" class="sp-empty">
+          <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h18a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H13l-7 5v-5a3 3 0 0 1-2-3V8a3 3 0 0 1 3-3z" fill="var(--logo)"/><path d="M17 5h8a3 3 0 0 1 3 3v9z" fill="#E5383B"/></svg>
+          <h1 data-i18n="chatEmptyTitle"></h1>
+          <div class="sp-shortcuts">
+            <button type="button" id="shortcutSummarize" class="sp-shortcut">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h4"/></svg>
+              <span><strong data-i18n="chatShortcutSummarize"></strong><span data-i18n="chatShortcutSummarizeDesc"></span></span>
+            </button>
+            <button type="button" id="shortcutExplain" class="sp-shortcut">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 19h12M3 10h18v4H3z"/></svg>
+              <span><strong data-i18n="chatShortcutExplain"></strong><span data-i18n="chatShortcutExplainDesc"></span></span>
+            </button>
+          </div>
+        </section>
+
+        <div id="messages" class="sp-messages" role="log" aria-live="polite" hidden></div>
+      </main>
+
+      <footer class="sp-composer">
+        <div class="sp-input-box">
+          <textarea id="chatInput" rows="2"></textarea>
+          <div class="sp-input-actions">
+            <button type="button" id="attachSelection" class="sp-chip" aria-pressed="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="off" d="M12 5v14M5 12h14"/><path class="on" d="M5 12l5 5 9-10"/></svg>
+              <span data-i18n="chatAttachSelection"></span>
+            </button>
+            <button type="button" id="attachPage" class="sp-chip" aria-pressed="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="off" d="M12 5v14M5 12h14"/><path class="on" d="M5 12l5 5 9-10"/></svg>
+              <span data-i18n="chatAttachPage"></span>
+            </button>
+            <button type="button" id="sendBtn" class="sp-send-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="composerHint" class="sp-composer-hint"></p>
+      </footer>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="api.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

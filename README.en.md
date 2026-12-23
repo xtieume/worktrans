@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="96" height="96" alt="worktrans icon">
+<img src="icons/icon128.png" width="96" height="96" alt="Worktrans icon">
 
-# worktrans
+# Worktrans
 
-Translate and summarize Chatwork messages without leaving the conversation.
+Translate and summarize Chatwork messages, and chat with AI right in the Chrome Side Panel.
 
 [![Release](https://img.shields.io/github/v/release/xtieume/worktrans)](https://github.com/xtieume/worktrans/releases/latest)
 [![Test and release](https://github.com/xtieume/worktrans/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xtieume/worktrans/actions/workflows/release.yml)
@@ -13,9 +13,9 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<img src="docs/demo-en.png" width="640" alt="The extension running on a sample page with fictional messages and canned results.">
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 8 engines and Side Panel AI chat"></a>
 
-<sub>The extension running on a sample page with fictional messages and canned results.</sub>
+[Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4)
 
 </div>
 
@@ -24,13 +24,18 @@ Translate and summarize Chatwork messages without leaving the conversation.
 
 ## Features
 
-- **Message translation.** Translate one message with a button, or every message automatically. Links, images and attachments stay in place.
-- **Summaries.** Get a short summary below a message, together with its images.
-- **Suggested replies (off by default, needs an AI engine).** Short replies in the language set in **Translate my draft into**, with their meaning in yours, appear below messages from other people.
-- **Compose in your language.** See a translation while you type, plus a back translation to check the meaning.
-- **Quick translation.** Translate any text in a separate panel without touching the chat box.
-- **Your choice of engine.** Google Translate, Gemini, OpenAI, or a service that supports the Anthropic or OpenAI API format.
-- **Seven translation languages.** Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai. The interface is in English, Vietnamese or Japanese.
+- **Chatwork message translation.** Translate one message with a click, or every message automatically. Links, images and attachments stay intact.
+- **Summaries.** Show a concise summary right below a message, along with its images.
+- **Suggested replies (off by default, needs an AI engine).** Short reply suggestions in your **Translate my draft into** language, with their meaning in your reading language.
+- **Compose in your language.** Preview the translation as you type, plus a back translation to verify meaning.
+- **Quick translation.** Translate any text in a separate popover without touching the chat box.
+- **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, with session-only chat history.
+- **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex) with optional **Switch on usage limit** and **Reasoning effort**.
+- **Light/dark theme & 7 languages.** Translate across Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai. Interface available in English, Vietnamese and Japanese.
+
+<p align="center">
+  <img src="docs/demo-en.png" width="640" alt="Worktrans translating and summarizing messages in Chatwork">
+</p>
 
 ## Installation
 
@@ -38,60 +43,99 @@ Translate and summarize Chatwork messages without leaving the conversation.
 2. Extract it to a permanent folder. Chrome loads the extension from this folder, so do not move or delete it.
 3. Open `chrome://extensions` and turn on **Developer mode**.
 4. Click **Load unpacked** and select the folder that contains `manifest.json`.
-5. To keep automatic translation off, click the worktrans icon and turn it off now. Then reload any open Chatwork tab.
+5. To keep automatic translation off, click the Worktrans icon and turn it off before reloading open Chatwork tabs.
 
-**To update,** replace all files in the **same folder** with the new release, click the reload button on the worktrans card in `chrome://extensions`, then reload Chatwork. Do not click **Remove** or load another folder, or your settings will be lost.
+**To update:** overwrite all files in the **same folder** with the new release, click Reload on the Worktrans card in `chrome://extensions`, then reload Chatwork. Do not click **Remove** or load another folder, or your settings will be lost.
 
 ## Configuration
 
-Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
+Click the Worktrans icon in the Chrome toolbar (or the **Settings** button inside the Side Panel). Changes save immediately.
 
-<img src="docs/popup-en.png" width="520" alt="worktrans settings popup with default values">
+<p align="center">
+  <img src="docs/popup-en.png" width="32%" alt="Popup in the light theme">
+  <img src="docs/popup-dark-en.png" width="32%" alt="Popup in the dark theme">
+  <img src="docs/tools-en.png" width="32%" alt="Engine page with local accounts and APIs">
+</p>
 
-Until you choose, the two languages follow the interface language. In English, messages are translated into English and drafts into Japanese. In Vietnamese, it is Vietnamese and Japanese. In Japanese, it is Japanese and Vietnamese. For other languages, change **Translate, summarize into** and **Translate my draft into**. If you used a version before 1.0.8, your languages stay the same.
+Until you choose manually, the two languages follow the interface language: English translates into English and drafts into Japanese; Vietnamese into Vietnamese and Japanese; Japanese into Japanese and Vietnamese.
 
-| Engine | API key | Default model | Summaries and context |
+### Online & APIs
+
+| Engine | API key | Default model | Summaries, replies & Chat |
 | --- | --- | --- | :---: |
 | Google Translate | Not needed | – | No |
 | Gemini | [Get a key](https://aistudio.google.com/apikey) | `gemini-3.5-flash-lite` | Yes |
 | OpenAI | [Get a key](https://platform.openai.com/api-keys) | `gpt-6-luna` | Yes |
-| Anthropic-compatible: Z.AI (GLM) | [Get a key](https://z.ai/manage-apikey/apikey-list) | `glm-4.5-air` | Yes |
-| Anthropic-compatible: Anthropic (Claude) | [Get a key](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` | Yes |
-| Anthropic-compatible or OpenAI-compatible: your own Base URL | From your provider | – | Yes |
+| Anthropic API: Z.AI (GLM) | [Get a key](https://z.ai/manage-apikey/apikey-list) | `glm-4.5-air` | Yes |
+| Anthropic API: Anthropic (Claude) | [Get a key](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` | Yes |
+| OpenCode Go | [Get a key](https://opencode.ai/console) | `glm-5.3-flash` | Yes |
+| OpenAI Custom / own Base URL | From your provider | – | Yes |
 
-- Your provider may charge for API use.
+- Your API provider may charge based on usage.
 - Gemini and OpenAI without a key fall back to Google Translate.
-- Chrome asks for permission before the extension contacts an address outside the built-in list, including Anthropic.
-- Among the AI engines, only Z.AI has been tried with the live service, in an earlier version. The others have been tested with simulated responses, so use **Test translation** where it is available.
+- Chrome asks for host permission before connecting to domains outside the built-in list.
+- Click **Test translation** after setup to verify your connection.
+
+### Local accounts
+
+Use accounts already signed in on your computer (**Claude Code**, **Codex**) without an API key. You can also enable **Switch on usage limit** and explicitly choose whether the other local account is allowed as a fallback.
+
+1. Install [Node.js](https://nodejs.org) 22 or later.
+2. Install at least one tool, then sign in from Terminal (macOS) or PowerShell / Command Prompt (Windows):
+
+   | Tool | Install (macOS & Windows) | Sign in |
+   |---|---|---|
+   | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+   | Codex | `npm install -g @openai/codex` | `codex login` |
+
+3. Open a terminal in the extension folder you loaded into Chrome and run once:
+
+   ```sh
+   node native/install.mjs
+   ```
+
+4. Open the Worktrans popup, click the current engine, pick an account under **Local accounts**, then click **Test translation**.
+
+If you move the extension folder, run step 3 again.
+
+> [!NOTE]
+> **Local accounts** currently supports **macOS** (tested directly) and **Windows** (verified in automated CI, not yet tested directly on a physical machine); **Linux** is not supported yet.
 
 ## Usage
 
-| Button | What it does |
+| Action | What it does |
 | --- | --- |
-| **Translate** | Replaces the text with its translation. Click **Show original** to switch back. |
+| **Translate** | Replaces the message with its translation. Click **Show original** to switch back. |
 | **Summarize** | Shows or hides a summary below the message. |
-| **A suggested reply** | Adds it after your draft in the chat box. It never sends. Fill in any ＿＿ yourself. |
+| **A suggested reply** | Appends the reply to your draft in the chat box without sending. Fill in any `＿＿` yourself. |
 | **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
-| **Quick translate** | Opens a separate translation panel. |
+| **Quick translate** | Opens a separate free-translation box. |
+| **Open chat** | Opens the Chrome Side Panel to ask questions, summarize the current page, or explain highlighted text. |
 
-- Quick translation translates into the **Translate, summarize into** language. Text already in that language is translated into the **Translate my draft into** language.
-- Quoted text inside a message is not translated or summarized.
+<p align="center">
+  <img src="docs/sidepanel-en.png" width="40%" alt="Side Panel summarizing a page and answering a question">
+  <img src="docs/sidepanel-dark-en.png" width="40%" alt="Side Panel in the dark theme with the language menu open">
+</p>
+
+- In the popup, clear **Summaries** to hide the **Summarize** button, or clear **Use conversation context** to stop sending related messages with translations and suggestions.
+- Quoted text inside Chatwork messages is not translated or summarized.
+- Proper nouns (personal, company, and team names) and codes are preserved as written.
 
 ## Privacy
 
-worktrans has no server of its own. Your browser sends text directly to the engine you select, and that provider's terms apply.
+Worktrans has no server of its own. Your browser sends text directly to the engine you select under that provider's terms.
 
-- **Automatic translation is on by default.** It sends the text of every message loaded in the rooms you open, without a click.
-- **Drafts are sent while you type,** even if you never send them. This applies to the chat box and the quick translation panel.
-- **Suggested replies send messages from other people without a click** while they stay on screen, once you turn them on.
-- **AI engines also receive context:** quoted text and the message being replied to. A draft without either uses up to three recent messages in the room.
+- **Automatic translation is on by default:** messages loaded in open Chatwork rooms are sent automatically.
+- **Drafts are sent while you type** (even if never sent) when **Translate my draft into** is enabled.
+- **Suggested replies** only send other people's messages on screen once you turn the switch on.
+- **Side Panel chat:** only sends what you type; webpage text or selections are only included when you explicitly attach them (shown as removable chips). Chat history stays in the current Chrome session (`chrome.storage.session`) only.
 - **Images and files are not sent.**
-- **API keys and settings are stored in `chrome.storage.sync`,** which Chrome may sync through your Google account. Each key is sent only to the provider it was entered for.
-- **To stop automatic sending,** turn off **Auto-translate** and **Suggested replies**, and set **Translate my draft into** to **Off**.
+- **API keys and settings** are stored in `chrome.storage.sync`; each key is sent only to its matching provider.
+- To stop automatic sending in Chatwork, turn off **Auto-translate** and **Suggested replies**, and set **Translate my draft into** to **Off**.
 
 ## Development
 
-Plain JavaScript with no build step: clone the repository and use **Load unpacked** on its root folder. The tests need Node.js, Google Chrome, `zip` and `unzip`:
+Plain JavaScript with no build step: clone the repository and use **Load unpacked** on its root folder. Run tests:
 
 ```sh
 npm install --no-save --no-package-lock playwright@1.65.2
@@ -104,4 +148,4 @@ Released under the [MIT License](LICENSE).
 
 ---
 
-<sub>worktrans is an independent project and is not an official Chatwork product.</sub>
+<sub>Worktrans is an independent project and is not an official Chatwork product.</sub>

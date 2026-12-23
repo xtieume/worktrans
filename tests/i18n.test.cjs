@@ -9,7 +9,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const context = vm.createContext({});
 vm.runInContext(read('i18n.js') + ';Object.assign(globalThis, { UI_STRINGS, UI_LANGS, UiError });', context);
 const { UI_STRINGS, UI_LANGS, UiError, uiText, uiErrorParam, resolveUiLang } = context;
-const SCRIPTS = ['api.js', 'background.js', 'content.js', 'popup.js'];
+const SCRIPTS = ['api.js', 'background.js', 'content.js', 'popup.js', 'sidepanel.js'];
 
 test('every string exists in all three languages with the same placeholders', () => {
   const placeholders = text => (text.match(/\{\w+\}/g) || []).sort().join();
@@ -62,20 +62,25 @@ test('no interface text is written outside the string table', () => {
   }
   const html = read('popup.html').replace(/<!--[\s\S]*?-->/g, '').replace(/<title>.*<\/title>/, '');
   const words = [...html.matchAll(/>([^<]*\p{L}[^<]*)</gu)].map(m => m[1].trim());
-  assert.deepEqual(words, ['worktrans', 'Tiếng Việt', 'English', '日本語',
-    'Gemini', 'OpenAI', 'Z.AI (GLM)', 'Anthropic (Claude)']);
+  assert.deepEqual(words, ['Worktrans', 'Tiếng Việt', 'English', '日本語', 'GitHub']);
   // Chỉ nhãn ba thứ tiếng của ô chọn ngôn ngữ giao diện được viết thẳng.
   const attributes = [...html.matchAll(/\s(?:title|placeholder|aria-label)="([^"]*)"/g)].map(m => m[1]);
   assert.deepEqual([...new Set(attributes)], ['Ngôn ngữ giao diện / Interface language / 表示言語']);
+
+  const sideHtml = read('sidepanel.html').replace(/<!--[\s\S]*?-->/g, '').replace(/<title>.*<\/title>/, '');
+  const sideWords = [...sideHtml.matchAll(/>([^<]*\p{L}[^<]*)</gu)].map(m => m[1].trim());
+  assert.deepEqual(sideWords, ['Tiếng Việt', 'English', '日本語']);
+  const sideAttrs = [...sideHtml.matchAll(/\s(?:title|placeholder|aria-label)="([^"]*)"/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(sideAttrs)], ['Ngôn ngữ giao diện / Interface language / 表示言語']);
 });
 
 test('every key used in the code exists in the table and every table entry is used', () => {
-  const code = SCRIPTS.map(read).join('\n') + read('popup.html') + read('i18n.js').replace(/const UI_STRINGS = \{[\s\S]*?\n\};/, '');
+  const code = SCRIPTS.map(read).join('\n') + read('popup.html') + read('sidepanel.html') + read('i18n.js').replace(/const UI_STRINGS = \{[\s\S]*?\n\};/, '');
   const used = [
     ...code.matchAll(/(?:uiText\(|new UiError\(|key: |text: \[|title: \[|label: \[|alt: \[|placeholder: \[|show\w*Status\(\[)'(\w+)'/g),
     ...code.matchAll(/data-i18n="(\w+)"/g),
   ].map(m => m[1]);
   assert.deepEqual([...new Set(used)].filter(key => !Object.hasOwn(UI_STRINGS, key)), []);
-  const composed = ['showOriginalTitle', 'translateTitle', 'capSummaryYes', 'capSummaryNo', 'capContextYes', 'capContextNo'];
+  const composed = ['showOriginalTitle', 'translateTitle', 'sentList1', 'sentList2', 'sentList3'];
   assert.deepEqual(Object.keys(UI_STRINGS).filter(key => !composed.includes(key) && !code.includes(`'${key}'`) && !code.includes(`"${key}"`)), []);
 });

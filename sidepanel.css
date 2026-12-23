@@ -1,0 +1,133 @@
+/* Màu, phông chữ, .icon-btn và .lang-select nằm trong theme.css. */
+html, body { height: 100%; }
+body { line-height: 20px; }
+
+#panelSurface { height: 100%; }
+.sp-chat-view, .sp-settings-pane { height: 100%; display: flex; flex-direction: column; }
+
+.sp-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sp-chat-view .icon-btn { width: 32px; }
+#newChatBtn { color: var(--text); }
+#engineBtn {
+  min-width: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+#engineBtn:hover { background: var(--raised); }
+#engineBtn > :is(img, svg) { flex: none; }
+#engineBtn > svg { color: var(--muted); }
+.sp-engine { min-width: 0; display: flex; flex-direction: column; white-space: nowrap; }
+.sp-engine > * { overflow: hidden; text-overflow: ellipsis; }
+#engineName { font-weight: 600; line-height: 16px; }
+#engineModel { font-size: 12px; line-height: 15px; color: var(--muted); }
+
+#closeSettingsBtn { color: var(--text); }
+#settingsTitle { flex: 1; margin-left: 6px; font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.sp-settings-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--bg); }
+
+.sp-banner {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 10px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--notice-line);
+  border-radius: 10px;
+  background: var(--notice);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sp-banner p { flex: 1; min-width: 0; }
+.sp-banner-close { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: -3px -4px -3px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.sp-banner-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+.sp-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 12px; }
+.sp-empty { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.sp-empty > svg { width: 34px; height: 34px; }
+.sp-empty h1 { font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.sp-shortcuts { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); overflow: hidden; }
+.sp-shortcut { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border: 0; background: transparent; text-align: left; }
+.sp-shortcut + .sp-shortcut { border-top: 1px solid var(--line); }
+.sp-shortcut:hover:not(:disabled) { background: var(--raised); }
+.sp-shortcut:focus-visible { outline-offset: -3px; border-radius: 13px; }
+.sp-shortcut > svg { flex: none; width: 17px; height: 17px; color: var(--accent); }
+.sp-shortcut > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sp-shortcut strong { font-weight: 600; line-height: 18px; }
+.sp-shortcut span span { font-size: 12px; line-height: 16px; color: var(--muted); }
+
+.sp-messages, .sp-turn { display: flex; flex-direction: column; }
+.sp-messages { gap: 14px; }
+.sp-turn { align-items: flex-start; gap: 4px; }
+.sp-turn-user { align-items: flex-end; gap: 4px; }
+.sp-bubble { max-width: 100%; overflow-wrap: anywhere; }
+.sp-turn-user .sp-bubble { max-width: 86%; padding: 7px 12px; border-radius: 14px 14px 4px 14px; background: var(--bubble); }
+.sp-turn-error .sp-bubble { padding: 7px 12px; border: 1px solid var(--error-line); border-radius: 14px 14px 14px 4px; background: var(--error-bg); color: var(--error); font-weight: 500; }
+.sp-turn-context { font-size: 12px; line-height: 16px; color: var(--muted); }
+.sp-user-text { white-space: pre-wrap; }
+
+.sp-body { display: grid; gap: 8px; }
+.sp-body > * { min-width: 0; }
+.sp-body ul, .sp-body ol { margin: 0; padding-left: 18px; }
+.sp-body strong { font-weight: 600; }
+.sp-body code { padding: 1px 4px; border-radius: 4px; background: var(--raised); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.sp-body pre { margin: 0; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow-x: auto; }
+.sp-body pre code { padding: 0; background: none; white-space: pre; }
+
+.sp-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; max-width: 100%; font-size: 12px; line-height: 18px; color: var(--muted); }
+.sp-meta-info { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; overflow-wrap: anywhere; }
+.sp-fallback-tag { padding: 0 8px; border: 1px solid var(--notice-line); border-radius: 10px; background: var(--notice); color: var(--text); font-weight: 600; }
+.sp-copy-btn { height: 30px; margin-left: -6px; display: flex; align-items: center; gap: 5px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; white-space: nowrap; }
+.sp-copy-btn:hover { color: var(--text); background: var(--raised); }
+.sp-copy-btn::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M9 9h12v12H9zM15 9V3H3v12h6'/%3E%3C/svg%3E");
+}
+
+.sp-skeleton-bubble { width: min(82%, 300px); display: grid; gap: 10px; padding: 6px 0; }
+.sp-skeleton-line { height: 12px; border-radius: 6px; background: var(--raised); animation: spPulse 1.3s ease-in-out infinite; }
+.sp-skeleton-line.short { width: 62%; }
+@keyframes spPulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .sp-skeleton-line { animation: none; } }
+
+.sp-composer { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 10px 9px; }
+.sp-input-box { display: flex; flex-direction: column; border: 1px solid var(--off); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.sp-input-box:focus-within { border-color: var(--accent); }
+.sp-input-box textarea { display: block; width: 100%; height: 50px; padding: 9px 12px 3px; border: 0; background: transparent; resize: none; outline: none; }
+.sp-input-actions { display: flex; align-items: center; gap: 5px; padding: 3px 5px 5px; }
+.sp-chip { min-width: 0; height: 32px; display: flex; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.sp-chip svg { flex: none; width: 12px; height: 12px; }
+.sp-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.sp-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--bubble); color: var(--text); }
+.sp-chip[aria-pressed="true"] .off, .sp-chip[aria-pressed="false"] .on { display: none; }
+.sp-send-btn { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent); color: var(--on-accent); }
+.sp-send-btn svg { width: 16px; height: 16px; }
+.sp-send-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+.sp-send-btn:disabled { border-color: var(--line); background: transparent; color: var(--muted); }
+.sp-composer-hint { padding: 0 4px; font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Khung hẹp: nhường chỗ cho tên công cụ dài. */
+@media (max-width: 390px) {
+  .sp-chat-view .sp-header { gap: 0; padding-inline: 4px; }
+  .sp-chat-view .icon-btn { width: 28px; }
+  #spUiLang { padding-left: 2px; }
+  #spUiLang:open { outline-offset: 2px; }
+}

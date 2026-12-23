@@ -8,7 +8,7 @@ let browser, context;
 before(async () => {
   browser = process.env.CWT_CDP
     ? await chromium.connectOverCDP(process.env.CWT_CDP, { noDefaults: true })
-    : await chromium.launch({ channel: 'chrome' });
+    : await chromium.launch({ channel: 'chrome', headless: true });
   context = await browser.newContext({ offline: true });
 });
 after(async () => {
@@ -31,7 +31,7 @@ async function fixture(t, html, autoTranslate = false, extra = {}) {
     await page.close();
     assert.deepEqual(errors, []);
   });
-  page.setDefaultTimeout(3000);
+  page.setDefaultTimeout(30000); // máy CI chậm lúc Chrome vừa khởi động
   await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
   await page.evaluate(([autoTranslate, extra]) => {
     window.requests = [];
@@ -751,4 +751,155 @@ test('quick translation shows the language the background chose', async t => {
   await page.getByText('明日送ります。').waitFor();
   assert.match(await page.locator('.cwt-free-label').innerText(), /ja/);
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
+});
+
+test('an invalidated runtime clears stale replies and prevents further sends', async t => {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。')), false, ON);
+  await page.locator('.cwt-reply').first().waitFor();
+  await page.evaluate(html => {
+    const send = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = (message, callback) => {
+      if (message.type === 'suggest') {
+        window.invalidatedSends = (window.invalidatedSends || 0) + 1;
+        throw new Error('Extension context invalidated.');
+      }
+      send(message, callback);
+    };
+    document.getElementById('room').insertAdjacentHTML('beforeend', html);
+  }, from(200, 2, '次の配送を確認してください。'));
+  await page.locator('.cwt-replies').first().waitFor({ state: 'detached' });
+  await page.locator('#_chatText').fill('Separate draft');
+  await page.locator('[data-mid="1"] .cwt-summary-btn').click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => window.invalidatedSends), 1);
+  assert.deepEqual((await requests(page)).map(({ type }) => type), ['can-suggest', 'suggest']);
+});
+
+test('composer action buttons stay single-line and collapse cleanly to icons in a narrow Chatwork bar', async t => {
+  const narrowComposer = `
+    <div id="composerBar" style="display:flex;align-items:center;gap:8px;width:620px;padding:6px 8px;border:1px solid #ccc;box-sizing:border-box;">
+      <label id="enterOpt" style="margin-right:auto;white-space:nowrap;font-size:12px;"><input type="checkbox"> Press Enter to send</label>
+      <div><div><button id="sendBtn" data-testid="timeline_send-message-button" style="height:28px;padding:0 12px;white-space:nowrap;">Send</button></div></div>
+    </div>
+    <textarea id="_chatText"></textarea>
+  `;
+  const page = await fixture(t, narrowComposer, false, { uiLang: 'vi', autoTranslate: false });
+  await page.locator('.cwt-free-btn').waitFor();
+
+  const wide = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.cwt-send-translated')];
+    return btns.map(b => ({
+      compact: b.classList.contains('cwt-compact'),
+      height: Math.round(b.getBoundingClientRect().height),
+      nowrap: getComputedStyle(b).whiteSpace,
+      hasIcon: !!b.querySelector('.cwt-btn-icon svg'),
+      labelVisible: getComputedStyle(b.querySelector('.cwt-btn-label')).display !== 'none',
+    }));
+  });
+  assert.equal(wide.length, 2);
+  for (const item of wide) {
+    assert.equal(item.compact, false);
+    assert.ok(item.height <= 32, `wide height ${item.height}`);
+    assert.equal(item.nowrap, 'nowrap');
+    assert.equal(item.hasIcon, true);
+    assert.equal(item.labelVisible, true);
+  }
+
+  // Narrow composer bar (simulating Chrome Side Panel open beside Chatwork)
+  await page.evaluate(() => { document.getElementById('composerBar').style.width = '360px'; });
+  await page.waitForFunction(() => [...document.querySelectorAll('.cwt-send-translated')].every(b => b.classList.contains('cwt-compact')));
+  const narrow = await page.evaluate(() => {
+    const enter = document.getElementById('enterOpt').getBoundingClientRect();
+    const send = document.getElementById('sendBtn').getBoundingClientRect();
+    const btns = [...document.querySelectorAll('.cwt-send-translated')].map(b => ({
+      rect: b.getBoundingClientRect(),
+      labelHidden: getComputedStyle(b.querySelector('.cwt-btn-label')).display === 'none',
+      title: b.title,
+      ariaLabel: b.ariaLabel,
+    }));
+    const overlaps = btns.some(b =>
+      (b.rect.left < enter.right && b.rect.right > enter.left && b.rect.top < enter.bottom && b.rect.bottom > enter.top) ||
+      (b.rect.left < send.right && b.rect.right > send.left && b.rect.top < send.bottom && b.rect.bottom > send.top)
+    );
+    return { btns, overlaps };
+  });
+  assert.equal(narrow.overlaps, false);
+  for (const b of narrow.btns) {
+    assert.equal(b.labelHidden, true);
+    assert.ok(b.rect.height <= 32, `narrow height ${b.rect.height}`);
+    assert.ok(b.title.length > 0 && b.ariaLabel.length > 0);
+  }
+});
+
+test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {
+  const page = await fixture(t, message(1, '予定について確認します。'), false, { showSummary: false });
+  const button = page.locator('.cwt-summary-btn');
+  await page.locator('.cwt-translate-btn:not(.cwt-summary-btn)').waitFor();
+  assert.equal(await button.isVisible(), false);
+  await page.evaluate(() => changeSettings({ showSummary: { newValue: true } }));
+  assert.equal(await button.isVisible(), true);
+  await page.evaluate(() => changeSettings({ showSummary: { newValue: false } }));
+  assert.equal(await button.isVisible(), false);
+});
+
+test('remounting composer keeps a single beforetoggle listener on freePopover and invalidation disconnects composerResizeObserver', async t => {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  await page.setContent('<!doctype html><base href="https://chat.example.test/">' + composer + message(1, '確認お願いします。'));
+  await page.evaluate(() => {
+    window.beforeToggleAdds = 0;
+    window.resizeDisconnects = 0;
+    const origAdd = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, ...rest) {
+      if (type === 'beforetoggle' && this instanceof HTMLElement && this.classList?.contains('cwt-free-popover')) {
+        window.beforeToggleAdds++;
+      }
+      return origAdd.call(this, type, ...rest);
+    };
+    const origDisconnect = ResizeObserver.prototype.disconnect;
+    ResizeObserver.prototype.disconnect = function (...args) {
+      window.resizeDisconnects++;
+      return origDisconnect.apply(this, args);
+    };
+    window.chrome = {
+      storage: { sync: { get: (d, cb) => cb({ ...d, engine: 'openai', autoTranslate: false, uiLang: 'vi' }) }, onChanged: { addListener() {} } },
+      i18n: { getUILanguage: () => 'vi' },
+      runtime: { sendMessage(_msg, cb) { cb({ ok: true, translated: 'ok' }); } },
+    };
+  });
+  await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
+  await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
+
+  await page.locator('.cwt-free-btn').waitFor();
+  // Giả lập Chatwork remount thanh soạn tin 3 lần khi đổi phòng
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(html => {
+      document.getElementById('_chatSendArea').remove();
+      document.body.insertAdjacentHTML('beforeend', html);
+    }, composer);
+    await page.locator('.cwt-free-btn').waitFor();
+  }
+  assert.equal(await page.evaluate(() => window.beforeToggleAdds), 1);
+
+  // Mở popover sau khi remount phải định vị theo nút mới
+  await page.locator('.cwt-free-btn').click();
+  await page.waitForFunction(() => document.querySelector('.cwt-free-popover').matches(':popover-open'));
+  const hasPosition = await page.evaluate(() => {
+    const pop = document.querySelector('.cwt-free-popover');
+    return Boolean(pop.style.bottom && pop.style.right);
+  });
+  assert.equal(hasPosition, true);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.cwt-free-popover').matches(':popover-open'));
+
+  // Context invalidated phải ngắt composerResizeObserver
+  const beforeDisconnects = await page.evaluate(() => window.resizeDisconnects);
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = () => { throw new Error('Extension context invalidated.'); };
+  });
+  await translateButton(page).click();
+  await page.waitForFunction(n => window.resizeDisconnects > n, beforeDisconnects);
 });

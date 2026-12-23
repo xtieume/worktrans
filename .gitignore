@@ -2,7 +2,8 @@
 .DS_Store
 
 # Local tool config and caches
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 .code-review-graph/
 
 # Dependencies

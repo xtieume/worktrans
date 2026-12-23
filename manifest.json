@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "worktrans",
-  "version": "1.0.8",
+  "name": "Worktrans",
+  "version": "1.1.0",
   "default_locale": "en",
   "description": "__MSG_description__",
-  "permissions": ["storage"],
-  "optional_host_permissions": ["https://*/*"],
+  "permissions": ["storage", "nativeMessaging", "sidePanel", "activeTab", "scripting", "tabs"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "host_permissions": [
     "*://*.chatwork.com/*",
     "https://translate.googleapis.com/*",
@@ -29,6 +29,9 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
   },
   "action": {
     "default_popup": "popup.html",

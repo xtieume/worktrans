@@ -104,18 +104,54 @@
 .cwt-compose-back-label { color: #1f3a5f; font-size: 11px; }
 
 .cwt-send-translated {
-  margin-right: 8px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 28px;
+  min-height: 28px;
+  max-height: 32px;
+  margin-right: 6px;
+  padding: 0 9px;
   border: 1px solid #1f3a5f;
   border-radius: 4px;
   background: #fff;
   color: #1f3a5f;
-  font-size: 13px;
-  font-weight: bold;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  align-self: stretch;
+  align-self: center;
+  box-sizing: border-box;
 }
 .cwt-send-translated:hover { background: rgba(31, 58, 95, 0.1); }
+.cwt-send-translated .cwt-btn-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cwt-send-translated .cwt-btn-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cwt-send-translated .cwt-btn-label {
+  white-space: nowrap;
+  line-height: 1;
+}
+.cwt-send-translated.cwt-compact {
+  width: 30px;
+  padding: 0;
+  gap: 0;
+}
+.cwt-send-translated.cwt-compact .cwt-btn-label {
+  display: none;
+}
 
 /* popover dịch tự do: popover native nằm ở top layer, tự đặt vị trí bằng bottom/right.
    Trái: ô gõ, phải: bản dịch. */
@@ -259,3 +295,5 @@ pre.cwt-files-only .cwt-file-root {
   line-height: var(--cwt-file-height);
   user-select: text;
 }
+
+[data-cwt-no-summary] .cwt-summary-btn { display: none !important; }

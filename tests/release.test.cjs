@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const script = name => path.join(root, '.github/scripts', name);
 const manifestVersion = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
 
-test('a release uses the manifest version only when it is newer than the latest tag', t => {
+test('a release uses the manifest version only when it is newer than the latest tag', { skip: process.platform === 'win32' }, t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
@@ -62,7 +62,7 @@ test('a release uses the manifest version only when it is newer than the latest 
   assert.equal(run().version, '');
 });
 
-test('the package holds only the extension files and the license', t => {
+test('the package holds only the extension files, the local account bridge and the license', { skip: process.platform === 'win32' }, t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   const zip = execFileSync(script('package.sh'), [dir], { encoding: 'utf8' }).trim();
@@ -70,11 +70,27 @@ test('the package holds only the extension files and the license', t => {
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
     'LICENSE',
     '_locales/en/messages.json', '_locales/ja/messages.json', '_locales/vi/messages.json',
-    'api.js', 'background.js', 'content.css', 'content.js', 'i18n.js',
+    'api.js', 'background.js', 'content.css', 'content.js',
+    'fonts/OFL.txt',
+    ...['400', '500', '600', '700'].flatMap(w => ['latin', 'vietnamese'].map(s => `fonts/be-vietnam-pro-${w}-${s}.woff2`)),
+    'i18n.js',
     'icons/icon128.png', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png',
-    'manifest.json', 'popup.css', 'popup.html', 'popup.js',
-  ]);
+    ...['claude', 'codex', 'compat', 'gemini', 'google', 'openai', 'opencode-go', 'zai'].map(name => `icons/tools/${name}.svg`),
+    'manifest.json', 'native/host.mjs', 'native/install.mjs', 'popup.css', 'popup.html', 'popup.js',
+    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'theme.css',
+  ].sort());
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
-  assert.equal(manifest.name, 'worktrans');
+  assert.equal(manifest.name, 'Worktrans');
   assert.equal(manifest.version, manifestVersion);
+  assert.ok(manifest.permissions.includes('sidePanel'));
+  assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');
+
+  // Người tải bản phát hành phải cài được cầu nối ngay từ thư mục đã giải nén.
+  if (process.platform !== 'darwin') return;
+  const [app, base, hosts] = ['app', 'base', 'hosts'].map(name => path.join(dir, name));
+  execFileSync('unzip', ['-q', zip, '-d', app]);
+  execFileSync(process.execPath, ['native/install.mjs', '--base', base, '--hosts', hosts], { cwd: app });
+  const bridge = JSON.parse(fs.readFileSync(path.join(hosts, 'com.worktrans.cli.json'), 'utf8'));
+  assert.ok(fs.existsSync(bridge.path));
+  assert.match(bridge.allowed_origins.join(), /^chrome-extension:\/\/[a-p]{32}\/$/);
 });

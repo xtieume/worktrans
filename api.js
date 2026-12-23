@@ -14,7 +14,7 @@ const ENDPOINTS = {
     keyUrl: 'https://aistudio.google.com/apikey',
   },
   openai: {
-    name: 'OpenAI', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
+    name: 'OpenAI', effortField: 'openaiEffort', keyField: 'openaiApiKey', modelField: 'openaiModel', defaultModel: 'gpt-6-luna',
     keyUrl: 'https://platform.openai.com/api-keys',
   },
   zai: {
@@ -22,34 +22,53 @@ const ENDPOINTS = {
     protocol: 'anthropic', baseUrl: DEFAULT_ZAI_BASE_URL, keyUrl: 'https://z.ai/manage-apikey/apikey-list',
   },
   anthropic: {
-    name: 'Anthropic', keyField: 'claudeApiKey', modelField: 'claudeModel', defaultModel: 'claude-haiku-5-5',
+    name: 'Anthropic', effortField: 'claudeApiEffort', keyField: 'claudeApiKey', modelField: 'claudeModel', defaultModel: 'claude-haiku-5-5',
     protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys',
   },
   custom: {
     keyField: 'customApiKey', modelField: 'customModel', urlField: 'customBaseUrl',
     protocol: 'anthropic', urlExample: 'https://example.com/anthropic',
   },
+  'opencode-go': {
+    name: 'OpenCode Go', keyField: 'opencodeGoApiKey', modelField: 'opencodeGoModel', defaultModel: 'glm-5.3-flash',
+    protocol: 'openai', baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    modelsUrl: 'https://opencode.ai/inference/go/v1/models', keyUrl: 'https://opencode.ai/console',
+  },
   compat: {
     keyField: 'compatApiKey', modelField: 'compatModel', urlField: 'compatBaseUrl',
     protocol: 'openai', urlExample: 'https://example.com/v1',
   },
 };
+// CLI chính chủ trên máy, dùng đăng nhập sẵn có của nó qua native/host.mjs. Không có key, không có địa chỉ.
+// Model mặc định là loại nhanh, rẻ.
+const CLI_PROVIDERS = ['claude', 'codex'];
+Object.assign(ENDPOINTS, {
+  'cli-claude': { name: 'Claude Code', effortField: 'cliClaudeEffort', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
+  'cli-codex': { name: 'Codex', effortField: 'cliCodexEffort', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
+});
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
 const DEFAULT_SETTINGS = {
   uiLang: 'auto',
+  popupTheme: 'auto',
   targetLang: 'auto', // xem resolveLangs
   autoTranslate: true,
   replyLang: 'auto',
   suggestReplies: false,
+  showSummary: true,
+  useContext: true,
   engine: 'google',
   zaiProvider: 'zai',
+  cliProvider: 'claude',
+  cliFailover: false,
+  cliFallbacks: [],
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
   zaiDefaultsVersion: 0,
   langDefaults: false,
 };
-for (const { keyField, modelField, urlField, defaultModel = '' } of Object.values(ENDPOINTS)) {
-  DEFAULT_SETTINGS[keyField] = '';
+for (const { keyField, modelField, urlField, effortField, defaultModel = '' } of Object.values(ENDPOINTS)) {
+  if (keyField) DEFAULT_SETTINGS[keyField] = '';
+  if (effortField) DEFAULT_SETTINGS[effortField] = '';
   DEFAULT_SETTINGS[modelField] = defaultModel;
   if (urlField) DEFAULT_SETTINGS[urlField] = '';
 }
@@ -110,10 +129,20 @@ function getLangDefaultsMigration(config, fromOldVersion) {
 // Câu mẫu của nút "Dịch thử" không được cùng ngôn ngữ với đích.
 const testSample = target => target === 'ja' ? 'Good morning.' : 'おはようございます。';
 
+// Nếu người dùng cũ từng lưu CLI đã gỡ (vd. opencode), tự lùi về provider hợp lệ.
+function getCliCleanup(config) {
+  const patch = {};
+  if (!CLI_PROVIDERS.includes(config.cliProvider)) patch.cliProvider = 'claude';
+  if (Array.isArray(config.cliFallbacks) && config.cliFallbacks.some(cli => !CLI_PROVIDERS.includes(cli))) {
+    patch.cliFallbacks = config.cliFallbacks.filter(cli => CLI_PROVIDERS.includes(cli));
+  }
+  return patch;
+}
+
 // targetLang và replyLang trả về còn có thể là 'auto', dùng resolveLangs để lấy ngôn ngữ thật.
 async function loadSettings(fromOldVersion = false) {
   const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
-  const migration = { ...getLangDefaultsMigration(settings, fromOldVersion), ...getZaiDefaultsMigration(settings) };
+  const migration = { ...getLangDefaultsMigration(settings, fromOldVersion), ...getZaiDefaultsMigration(settings), ...getCliCleanup(settings) };
   if (Object.keys(migration).length) {
     await chrome.storage.sync.set(migration).catch(() => {}); // không ghi được thì lần đọc sau chuyển lại
     Object.assign(settings, migration);
@@ -124,10 +153,17 @@ async function loadSettings(fromOldVersion = false) {
 // Mục trong ENDPOINTS mà cấu hình đang chọn, hoặc null với Google Translate.
 function getEndpointId(settings) {
   if (settings.engine === 'zai') return ANTHROPIC_PROVIDERS.includes(settings.zaiProvider) ? settings.zaiProvider : 'zai';
+  if (settings.engine === 'cli') return `cli-${CLI_PROVIDERS.includes(settings.cliProvider) ? settings.cliProvider : 'claude'}`;
   return Object.hasOwn(ENDPOINTS, settings.engine) ? settings.engine : null;
 }
 
 // Cấu hình đầy đủ để gọi API. Thiếu gì thì báo đúng ô đó.
+function effortOptions(id, model) {
+  if (id === 'openai' && model === 'gpt-6-luna') return ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+  if (id === 'anthropic' && model === 'claude-haiku-5-5') return ['low', 'medium', 'high', 'xhigh', 'max'];
+  return [];
+}
+
 function getEndpoint(settings) {
   const id = getEndpointId(settings);
   const { name, keyField, modelField, urlField, defaultModel, protocol, baseUrl: fixedUrl, urlExample } = ENDPOINTS[id];
@@ -141,13 +177,16 @@ function getEndpoint(settings) {
   if (!apiKey) throw new UiError('errMissingKey', { provider });
   const model = (settings[modelField] || defaultModel || '').trim();
   if (!model) throw new UiError('errMissingModel', { provider });
-  return { id, provider, protocol, baseUrl, apiKey, model };
+  const selectedEffort = settings[ENDPOINTS[id].effortField];
+  const effort = effortOptions(id, model).includes(selectedEffort) ? selectedEffort : undefined;
+  return { id, provider, protocol, baseUrl, apiKey, model, effort };
 }
 
 // Điều còn thiếu để engine AI đang chọn chạy được, hoặc null. Google Translate không phải engine AI.
 async function missingSetup(settings) {
   const id = getEndpointId(settings);
   if (!id) return ['suggestNeedsAi'];
+  if (ENDPOINTS[id].cli) return null; // popup hỏi trạng thái CLI riêng; lúc chạy thiếu gì thì lỗi báo rõ
   if (!ENDPOINTS[id].protocol) return settings[ENDPOINTS[id].keyField] ? null : ['noKeyFallback'];
   try {
     const { origin, host } = new URL(getEndpoint(settings).baseUrl);
@@ -173,4 +212,20 @@ function normalizeApiBaseUrl(value, example = ENDPOINTS.custom.urlExample) {
   }
   url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '').replace(/\/v1\/messages$/, '/v1');
   return url.href.replace(/\/+$/, '');
+}
+
+// Popup và Side Panel hỏi background. Chrome báo "Receiving end does not exist" khi background chưa chạy:
+// tin chưa tới nơi nên gửi lại một lần là an toàn, vẫn không được thì nhắc tải lại extension.
+async function askBackground(message, retry = true) {
+  try {
+    const res = await chrome.runtime.sendMessage(message);
+    if (res) return res;
+  } catch (err) {
+    if (!/receiving end does not exist/i.test(err?.message)) throw err;
+    if (retry) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return askBackground(message, false);
+    }
+  }
+  throw new UiError('errNoResponse');
 }

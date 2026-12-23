@@ -2,115 +2,175 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>worktrans</title>
+  <title>Worktrans</title>
+  <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header>
-    <svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="26" fill="#13202F" stroke="#7F8FA3" stroke-width="4"/><path fill="#FFFFFF" d="M38 24H70L106 60V80A14 14 0 0 1 92 94H62L38 112V94H36A14 14 0 0 1 22 80V40A16 16 0 0 1 38 24Z"/><path fill="#F03748" d="M70 24L106 60H80A10 10 0 0 1 70 50Z"/></svg>
-    <h1>worktrans</h1>
-    <span id="saveStatus" role="status" aria-live="polite"></span>
-    <!-- Tên ba thứ tiếng cố định, để ai cũng tìm được mục này dù không đọc được ngôn ngữ đang hiện. -->
-    <select id="uiLang" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
-      <option value="auto" data-i18n="uiLangAuto"></option>
-      <option value="vi" lang="vi">Tiếng Việt</option>
-      <option value="en" lang="en">English</option>
-      <option value="ja" lang="ja">日本語</option>
-    </select>
-  </header>
+<div id="popupSurface">
+  <div id="homeView" class="view">
+    <header>
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0D131D"/><path d="M9 7h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14l-5 4v-4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#FFFFFF"/><path d="M16 7h7a2 2 0 0 1 2 2v8z" fill="#E5383B"/></svg>
+      <h1>Worktrans</h1>
+      <!-- Tên ba thứ tiếng cố định, để ai cũng tìm được mục này dù không đọc được ngôn ngữ đang hiện. -->
+      <select id="uiLang" class="lang-select" aria-label="Ngôn ngữ giao diện / Interface language / 表示言語" title="Ngôn ngữ giao diện / Interface language / 表示言語">
+        <option value="auto" data-i18n="uiLangAuto"></option>
+        <option value="vi" lang="vi">Tiếng Việt</option>
+        <option value="en" lang="en">English</option>
+        <option value="ja" lang="ja">日本語</option>
+      </select>
+      <button type="button" id="themeToggle" class="icon-btn">
+        <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></svg>
+      </button>
+      <button type="button" id="openChat" class="primary">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM14 4v16"/></svg>
+        <span data-i18n="openChat"></span>
+      </button>
+    </header>
 
-  <main>
-    <section>
-      <div class="fields">
-        <div class="field">
-          <label for="targetLang" data-i18n="targetLang"></label>
-          <select id="targetLang"></select>
-        </div>
-        <div class="field">
-          <label for="replyLang" data-i18n="replyLang"></label>
-          <select id="replyLang" aria-describedby="sentTo"><option value="" data-i18n="replyOff"></option></select>
-        </div>
-        <div class="field">
-          <label for="autoTranslate" data-i18n="autoTranslate"></label>
-          <input type="checkbox" role="switch" id="autoTranslate" aria-describedby="sentTo" />
-        </div>
-      </div>
-      <p id="sentTo"></p>
-      <div id="suggest">
-        <input type="checkbox" role="switch" id="suggestReplies" aria-describedby="suggestHint" />
-        <div>
-          <label for="suggestReplies" data-i18n="suggestLabel"></label>
-          <p class="hint" id="suggestHint"></p>
-        </div>
-      </div>
-    </section>
+    <main>
+      <section class="langs">
+        <label class="lang-bubble"><span data-i18n="targetLang"></span><select id="targetLang"></select></label>
+        <label class="lang-bubble draft"><span data-i18n="replyLang"></span><select id="replyLang" aria-describedby="sentTo"><option value="" data-i18n="replyOff"></option></select></label>
+      </section>
 
-    <section>
-      <div class="fields">
-        <div class="field">
-          <label for="engine" data-i18n="engine"></label>
-          <select id="engine" aria-describedby="capabilities">
-            <option value="google" data-i18n="engineGoogle"></option>
-            <option value="gemini">Gemini</option>
-            <option value="openai">OpenAI</option>
-            <option value="zai" data-i18n="engineAnthropic"></option>
-            <option value="compat" data-i18n="engineOpenaiCompat"></option>
-          </select>
+      <section class="auto">
+        <label class="switch-row">
+          <span><strong id="autoLabel" data-i18n="autoTranslate"></strong><small id="autoDesc" data-i18n="autoTranslateDesc"></small></span>
+          <input type="checkbox" role="switch" id="autoTranslate" aria-labelledby="autoLabel" aria-describedby="autoDesc sentTo" />
+        </label>
+        <label class="switch-row">
+          <span><strong id="suggestLabel" data-i18n="suggestLabel"></strong><small id="suggestHint"></small></span>
+          <input type="checkbox" role="switch" id="suggestReplies" aria-labelledby="suggestLabel" aria-describedby="suggestHint sentTo" />
+        </label>
+        <div class="checks">
+          <label><input type="checkbox" id="showSummary" /><span data-i18n="optSummary"></span></label>
+          <label><input type="checkbox" id="useContext" /><span data-i18n="optContext"></span></label>
         </div>
-        <div class="field" id="providerRow" hidden>
-          <label for="zaiProvider" data-i18n="provider"></label>
-          <select id="zaiProvider">
-            <option value="zai">Z.AI (GLM)</option>
-            <option value="anthropic">Anthropic (Claude)</option>
-            <option value="custom" data-i18n="providerCustom"></option>
-          </select>
+        <p id="sentTo" aria-live="polite"><span id="sentLead"></span> <span id="sentText"></span></p>
+      </section>
+
+      <section class="tool-row">
+        <button type="button" id="openTools">
+          <img id="selectedToolIcon" width="22" height="22" alt="">
+          <span><span id="selectedTool"></span><span id="toolLine" aria-live="polite"></span></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" id="testHome" data-i18n="testTranslate"></button>
+      </section>
+    </main>
+
+    <footer>
+      <span id="popupVersion"></span>
+      <span data-i18n="footerCopyright"></span>
+      <a id="repoLink" href="https://github.com/xtieume/worktrans" target="_blank" rel="noopener noreferrer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>GitHub</a>
+    </footer>
+  </div>
+
+  <div id="toolsView" class="view" hidden>
+    <header>
+      <button type="button" id="backHome" class="icon-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1 id="toolLabel" data-i18n="engine"></h1>
+    </header>
+
+    <main>
+      <fieldset id="engine" aria-labelledby="toolLabel">
+        <div class="tool-group">
+          <div class="group-head"><h2 data-i18n="engineCli"></h2><span data-i18n="engineCliNote"></span></div>
+          <div class="tiles tiles-2">
+            <label class="tile"><input type="radio" name="tool" value="claude"><img src="icons/tools/claude.svg" width="18" height="18" alt=""><span data-i18n="cliClaude"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="codex"><img src="icons/tools/codex.svg" width="18" height="18" alt=""><span data-i18n="cliCodex"></span></label>
+          </div>
         </div>
-      </div>
-      <ul id="capabilities">
-        <li id="capSummary"></li>
-        <li id="capContext"></li>
-      </ul>
+        <div class="tool-group">
+          <div class="group-head"><h2 data-i18n="engineOnline"></h2></div>
+          <div class="tiles">
+            <label class="tile"><input type="radio" name="tool" value="google"><img src="icons/tools/google.svg" width="18" height="18" alt=""><span data-i18n="engineGoogle"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="gemini"><img src="icons/tools/gemini.svg" width="18" height="18" alt=""><span data-i18n="engineGemini"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="openai"><img src="icons/tools/openai.svg" width="18" height="18" alt=""><span data-i18n="engineOpenai"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="zai"><img src="icons/tools/zai.svg" width="18" height="18" alt=""><span data-i18n="engineAnthropic"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="opencode-go"><img src="icons/tools/opencode-go.svg" width="18" height="18" alt=""><span data-i18n="engineOpencodeGo"></span></label>
+            <label class="tile"><input type="radio" name="tool" value="compat"><img src="icons/tools/compat.svg" width="18" height="18" alt=""><span data-i18n="engineOpenaiCompat"></span></label>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset id="providerRow" hidden>
+        <legend data-i18n="provider"></legend>
+        <div class="tiles">
+          <label class="tile"><input type="radio" name="zaiProvider" value="zai"><span data-i18n="providerZai"></span></label>
+          <label class="tile"><input type="radio" name="zaiProvider" value="anthropic"><span data-i18n="providerClaude"></span></label>
+          <label class="tile"><input type="radio" name="zaiProvider" value="custom"><span data-i18n="providerCustom"></span></label>
+        </div>
+      </fieldset>
 
       <div id="endpoint" hidden>
         <p class="notice" id="notice" hidden></p>
+        <div id="installCommand" class="install-command" hidden>
+          <code id="installCode"></code>
+          <button type="button" id="copyInstall" data-i18n="copy"></button>
+        </div>
         <div class="field" id="baseUrlRow">
           <label for="baseUrl" data-i18n="baseUrl"></label>
           <input type="url" id="baseUrl" spellcheck="false" autocomplete="off" aria-describedby="baseUrlHint" />
           <p class="hint" id="baseUrlHint"></p>
         </div>
-        <div class="field">
-          <div class="label">
+        <div class="field" id="keyRow">
+          <div class="field-head">
             <label for="apiKey" data-i18n="apiKey"></label>
             <a id="keyLink" target="_blank" rel="noopener noreferrer"></a>
           </div>
-          <div class="key">
+          <div class="joined">
             <input type="password" id="apiKey" spellcheck="false" autocomplete="off" />
             <button type="button" id="toggleKey" aria-controls="apiKey">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>
             </button>
           </div>
         </div>
-        <div class="fields">
-          <div class="field grow">
+        <div class="model-fields">
+          <div class="field">
             <label for="model" data-i18n="model"></label>
             <div class="joined">
               <input type="text" id="model" spellcheck="false" autocomplete="off" aria-describedby="modelHint" />
               <button type="button" id="loadModels" data-i18n="loadModels"></button>
             </div>
           </div>
-          <div class="field" id="modelListRow" hidden>
-            <label for="modelList" data-i18n="modelList"></label>
-            <select id="modelList"></select>
+          <div class="field" id="effortRow" hidden>
+            <label for="effort" data-i18n="reasoningEffort"></label>
+            <select id="effort"></select>
           </div>
         </div>
-        <p class="hint" id="modelHint" hidden></p>
-        <div id="actions">
-          <button type="button" id="testTranslate" class="primary" data-i18n="testTranslate"></button>
-          <p id="apiStatus" role="status" aria-live="polite"></p>
+        <div class="field" id="modelListRow" hidden>
+          <label for="modelList" data-i18n="modelList"></label>
+          <select id="modelList"></select>
         </div>
+        <p class="hint" id="modelHint" hidden></p>
       </div>
-    </section>
-  </main>
+
+      <div id="cliOptions" hidden>
+        <label class="failover-toggle"><span data-i18n="failoverLabel"></span><input type="checkbox" id="cliFailover" role="switch" aria-describedby="failoverHint"></label>
+        <fieldset id="failoverTargets" hidden>
+          <legend data-i18n="failoverAllow"></legend>
+          <div class="failover-targets">
+            <label><input type="checkbox" name="fallback" value="claude"><span data-i18n="cliClaude"></span></label>
+            <label><input type="checkbox" name="fallback" value="codex"><span data-i18n="cliCodex"></span></label>
+          </div>
+          <p class="hint" id="failoverHint" data-i18n="failoverHint"></p>
+          <p class="hint" id="failoverStatus" role="status"></p>
+        </fieldset>
+      </div>
+    </main>
+
+    <footer>
+      <p id="apiStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="testTranslate" class="primary" data-i18n="testTranslate"></button>
+    </footer>
+  </div>
+  <span id="saveStatus" role="status" aria-live="polite"></span>
+</div>
 
   <script src="i18n.js"></script>
   <script src="api.js"></script>
