@@ -3,26 +3,70 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const script = name => path.join(root, '.github/scripts', name);
-const nextVersion = (manifest, ...tags) =>
-  execFileSync(script('next-version.sh'), [manifest], { input: tags.join('\n') + '\n', encoding: 'utf8' }).trim();
+const manifestVersion = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
 
-test('release version comes from the manifest or bumps the latest tag', () => {
-  assert.equal(nextVersion('1.0.0'), '1.0.0');
-  assert.equal(nextVersion('1.0.0', 'v1.0.0'), '1.0.1');
-  assert.equal(nextVersion('1.0.0', 'v1.0.10', 'v1.0.9', 'v9-beta', 'other'), '1.0.11');
-  assert.equal(nextVersion('1.10.0', 'v1.9.3'), '1.10.0');
-  assert.equal(nextVersion('1.9.0', 'v1.10.2'), '1.10.3');
+test('a release uses the manifest version only when it is newer than the latest tag', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+  const commit = version => {
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ version }));
+    git('add', '.');
+    git('commit', '-q', '--allow-empty', '-m', version);
+  };
+  const run = () => {
+    const { status, stdout, stderr } = spawnSync(script('release-version.sh'), { cwd: dir, encoding: 'utf8' });
+    return { status, version: stdout.trim(), stderr };
+  };
+  const accepts = version => { commit(version); assert.deepEqual(run(), { status: 0, version, stderr: '' }); };
+  const rejects = (version, message) => {
+    commit(version);
+    const result = run();
+    assert.equal(result.status, 1, version);
+    assert.equal(result.version, '');
+    assert.match(result.stderr, message);
+  };
+
+  git('init', '-q');
+  accepts('1.0.0'); // chưa có tag nào
+  for (const tag of ['v1.0.8', 'v9-beta', 'other', 'v1.0.9']) git('tag', tag);
+
+  // Chạy lại đúng commit đã phát hành: không lỗi, không phát hành lại.
+  const rerun = run();
+  assert.equal(rerun.status, 0);
+  assert.equal(rerun.version, '');
+  assert.match(rerun.stderr, /already in v1\.0\.9/);
+
+  rejects('1.0.9', /::error file=manifest\.json::.*1\.0\.9.*to 1\.0\.10 or higher/); // commit khác, trùng số
+  rejects('1.0.8', /to 1\.0\.10 or higher/);
+  accepts('1.0.10');
+  accepts('1.1.0');
+
+  git('tag', 'v1.0.10');
+  rejects('1.0.9', /to 1\.0\.11 or higher/);
+  rejects('1.0.10', /to 1\.0\.11 or higher/);
+  accepts('1.0.11');
+  for (const bad of ['1.0', '1.0.x', '1.0.011', 'v1.0.11']) rejects(bad, /X\.Y\.Z/);
+
+  // Lượt chạy cũ tới sau bản mới hơn: commit đã nằm trong bản đó.
+  accepts('1.0.12');
+  const older = git('rev-parse', 'HEAD').trim();
+  accepts('1.0.13');
+  git('tag', 'v1.0.13');
+  git('checkout', '-q', older);
+  assert.equal(run().status, 0);
+  assert.equal(run().version, '');
 });
 
 test('the package holds only the extension files and the license', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktrans-'));
   t.after(() => fs.rmSync(dir, { recursive: true }));
-  const zip = execFileSync(script('package.sh'), ['7.8.9', dir], { encoding: 'utf8' }).trim();
-  assert.equal(path.basename(zip), 'worktrans-v7.8.9.zip');
+  const zip = execFileSync(script('package.sh'), [dir], { encoding: 'utf8' }).trim();
+  assert.equal(path.basename(zip), `worktrans-v${manifestVersion}.zip`);
   assert.deepEqual(execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n').sort(), [
     'LICENSE',
     '_locales/en/messages.json', '_locales/ja/messages.json', '_locales/vi/messages.json',
@@ -32,5 +76,5 @@ test('the package holds only the extension files and the license', t => {
   ]);
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
   assert.equal(manifest.name, 'worktrans');
-  assert.equal(manifest.version, '7.8.9');
+  assert.equal(manifest.version, manifestVersion);
 });

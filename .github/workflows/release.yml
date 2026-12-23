@@ -15,7 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0 # cần đủ tag để so version
           persist-credentials: false
+      - name: Check that the version in manifest.json is new
+        if: github.event_name == 'pull_request'
+        run: .github/scripts/release-version.sh
       # Test giao diện dùng Google Chrome có sẵn trên runner.
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.65.2
       - run: node --test tests/*.test.cjs
@@ -27,7 +31,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-    # Mỗi lúc chỉ một bản phát hành, để hai lần merge không chọn trùng version.
+    # Mỗi lúc chỉ một bản phát hành, để hai lần merge không phát hành cùng một version.
     concurrency:
       group: release
       cancel-in-progress: false
@@ -43,12 +47,8 @@ jobs:
           set -euo pipefail
           # Lấy tag sau khi tới lượt, vì lần chạy trước có thể vừa tạo tag mới.
           git fetch --quiet --tags origin
-          latest=$(git tag -l | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-          if [[ -n $latest ]] && git merge-base --is-ancestor HEAD "$latest"; then
-            echo "Commit này đã có trong $latest, không phát hành lại."
-            exit 0
-          fi
-          version=$(git tag -l | .github/scripts/next-version.sh "$(jq -r .version manifest.json)")
-          zip=$(.github/scripts/package.sh "$version" "$RUNNER_TEMP")
+          version=$(.github/scripts/release-version.sh)
+          [[ -n $version ]] || exit 0
+          zip=$(.github/scripts/package.sh "$RUNNER_TEMP")
           unzip -l "$zip"
           gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "worktrans v$version" --generate-notes
