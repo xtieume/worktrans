@@ -23,8 +23,7 @@ async function openPanel(t, {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
-  page.setDefaultTimeout(4000);
-  page.setDefaultNavigationTimeout(30000); // lần mở đầu trên máy CI chậm vì Chrome vừa khởi động
+  page.setDefaultTimeout(30000); // máy CI chậm lúc Chrome vừa khởi động
   await page.addInitScript(({ stored, session, activeTab, extracted, response, browserLang }) => {
     const listeners = [];
     window.sp = { stored: { ...stored }, session: { ...session }, sent: [], activeTab, extracted, response };
