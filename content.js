@@ -1121,6 +1121,10 @@
     }
     const engineRelatedKeys = [
       'engine',
+      'cliProvider',
+      'cliClaudeModel',
+      'cliCodexModel',
+      'cliOpencodeModel',
       'geminiApiKey',
       'geminiModel',
       'openaiApiKey',

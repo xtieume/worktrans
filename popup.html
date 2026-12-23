@@ -54,6 +54,7 @@
             <option value="gemini">Gemini</option>
             <option value="openai">OpenAI</option>
             <option value="zai" data-i18n="engineAnthropic"></option>
+            <option value="cli" data-i18n="engineCli"></option>
             <option value="compat" data-i18n="engineOpenaiCompat"></option>
           </select>
         </div>
@@ -65,6 +66,14 @@
             <option value="custom" data-i18n="providerCustom"></option>
           </select>
         </div>
+        <div class="field" id="cliRow" hidden>
+          <label for="cliProvider" data-i18n="cliProvider"></label>
+          <select id="cliProvider" aria-describedby="cliHint">
+            <option value="claude" data-i18n="cliClaude"></option>
+            <option value="codex" data-i18n="cliCodex"></option>
+            <option value="opencode" data-i18n="cliOpencode"></option>
+          </select>
+        </div>
       </div>
       <ul id="capabilities">
         <li id="capSummary"></li>
@@ -73,12 +82,13 @@
 
       <div id="endpoint" hidden>
         <p class="notice" id="notice" hidden></p>
+        <p id="cliHint" hidden></p>
         <div class="field" id="baseUrlRow">
           <label for="baseUrl" data-i18n="baseUrl"></label>
           <input type="url" id="baseUrl" spellcheck="false" autocomplete="off" aria-describedby="baseUrlHint" />
           <p class="hint" id="baseUrlHint"></p>
         </div>
-        <div class="field">
+        <div class="field" id="keyRow">
           <div class="label">
             <label for="apiKey" data-i18n="apiKey"></label>
             <a id="keyLink" target="_blank" rel="noopener noreferrer"></a>

@@ -1,0 +1,413 @@
+// Cầu nối giữa extension và CLI chính chủ đang cài trên máy (Chrome Native Messaging).
+// Chỉ khởi chạy CLI và đọc kết quả. Không đọc file đăng nhập, không giữ token, không gọi API,
+// không ghi nội dung tin ra đĩa hay log. Nội dung tin là dữ liệu không tin cậy: chỉ đi qua stdin,
+// CLI chạy không công cụ, và hễ CLI định dùng công cụ thì lượt đó bị dừng và báo lỗi.
+import { spawn } from 'node:child_process';
+import { accessSync, constants, mkdirSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+const [allowedOrigin, origin] = process.argv.slice(2);
+if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(allowedOrigin || '') || origin !== allowedOrigin) process.exit(1);
+
+const ms = (name, fallback) => Number(process.env[name]) || fallback; // test rút ngắn thời gian bằng biến môi trường
+const MAX_TEXT = 200_000; // ký tự, cộng cả câu nhắc và tin
+const MAX_FRAME = 1_000_000; // byte một thông điệp từ extension
+const MAX_OUTPUT = 4_000_000; // ký tự CLI in ra trong một lượt
+const MAX_RUNNING = 4;
+const MAX_WAITING = 40;
+const RUN_TIMEOUT_MS = ms('WORKTRANS_RUN_TIMEOUT_MS', 60_000);
+const IDLE_EXIT_MS = ms('WORKTRANS_IDLE_MS', 10 * 60_000); // không dùng thì tự thoát, lần sau extension mở lại
+const WARM = 2; // số tiến trình mở sẵn, chờ tin
+
+const HOME = homedir();
+const WORK = path.join(import.meta.dirname, 'work'); // thư mục trống để CLI chạy trong đó
+const DIRS = { claude: path.join(WORK, 'empty'), opencode: path.join(WORK, 'opencode') };
+DIRS.codex = DIRS.claude;
+// Nhà riêng để CLI không nạp hook, MCP, plugin, chỉ dẫn và lịch sử của người dùng khi nó không có cờ tắt.
+const HOMES = { opencode: path.join(WORK, 'opencode') };
+
+class HostError extends Error {
+  constructor(code, detail = '') { super(code); this.code = code; this.detail = String(detail).slice(0, 300); }
+}
+
+// --- Tìm CLI. Chrome mở từ giao diện không có PATH của terminal nên tự dò các chỗ cài quen thuộc.
+function searchDirs() {
+  const nvm = path.join(HOME, '.nvm/versions/node');
+  let versions = [];
+  try { versions = readdirSync(nvm).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })); } catch { /* không dùng nvm */ }
+  return [
+    path.join(HOME, '.local/bin'), path.join(HOME, '.opencode/bin'), path.dirname(process.execPath),
+    ...versions.map(v => path.join(nvm, v, 'bin')), '/opt/homebrew/bin', '/usr/local/bin',
+  ];
+}
+
+function findCli(name) {
+  for (const dir of searchDirs()) {
+    const file = path.join(dir, name);
+    try { accessSync(file, constants.X_OK); return file; } catch { /* tìm chỗ khác */ }
+  }
+  throw new HostError('no-cli');
+}
+
+// Chỉ chuyển sang CLI vài biến cần thiết, nên không có API key nào lọt vào.
+function childEnv(cli, extra) {
+  const env = { HOME: HOMES[cli] || HOME, PATH: [...searchDirs(), '/usr/bin', '/bin'].join(':'), ...extra };
+  for (const name of ['USER', 'LOGNAME', 'TMPDIR', 'LANG']) if (process.env[name]) env[name] ??= process.env[name];
+  return env;
+}
+
+// --- Tiến trình con. Mỗi CLI là một nhóm tiến trình riêng để dọn được cả tiến trình cháu.
+const children = new Set();
+function kill(child) {
+  if (!children.delete(child)) return;
+  try { process.kill(-child.pid, 'SIGKILL'); } catch { /* đã thoát */ }
+}
+function shutdown() {
+  for (const child of [...children]) kill(child);
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+process.on('SIGHUP', shutdown);
+
+// Mở CLI, gọi onJson cho từng dòng JSON nó in ra. onEnd nhận lý do khi tiến trình dừng.
+function start(cli, args, { onJson, onEnd, env }) {
+  const child = spawn(findCli(cli), args, { cwd: DIRS[cli], env: childEnv(cli, env), detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  children.add(child);
+  let buffer = '', errors = '', size = 0;
+  child.resetSize = () => { size = 0; };
+  child.stdout.setEncoding('utf8').on('data', chunk => {
+    size += chunk.length;
+    if (size > MAX_OUTPUT) { kill(child); return; }
+    buffer += chunk;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      let data;
+      try { data = JSON.parse(line); } catch { continue; }
+      if (data && typeof data === 'object') onJson(data);
+    }
+  });
+  child.stderr.setEncoding('utf8').on('data', chunk => { errors = (errors + chunk).slice(-2000); });
+  child.stdin.on('error', () => {}); // CLI thoát sớm: onEnd báo lỗi
+  child.on('error', err => { children.delete(child); onEnd(err.message); });
+  child.on('close', () => { kill(child); onEnd(errors.trim()); });
+  return child;
+}
+
+function failure(detail) {
+  const text = String(detail || '');
+  if (/log ?in|logged out|sign ?in|unauthori[sz]ed|authenticat|\b401\b/i.test(text)) return new HostError('no-login');
+  if (/rate.?limit|usage.?limit|hit your .*limit|quota|too many requests|\b429\b/i.test(text)) return new HostError('limit');
+  return new HostError('failed');
+}
+
+// --- Claude Code: mỗi tiến trình chỉ nhận đúng một tin rồi bị hủy, nên tin này không thể lọt sang tin khác.
+// Tiến trình được mở sẵn trước khi có tin để không phải chờ khởi động.
+const ONE_SHOT = {
+  claude: {
+    args: model => ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+      '--safe-mode', '--restricted', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands',
+      '--no-chrome', '--no-session-persistence', '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
+      '--effort', 'low', '--model', model],
+    env: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' },
+    input: ({ system, user }) => [
+      { type: 'control_request', request_id: 'init', request: { subtype: 'initialize', systemPrompt: system } },
+      { type: 'user', message: { role: 'user', content: user }, parent_tool_use_id: null, session_id: '' },
+    ],
+    // Trả về { text } khi xong, ném lỗi khi thấy công cụ.
+    read(data) {
+      if (data.type === 'system' && data.subtype === 'init' && (data.tools?.length || data.mcp_servers?.length)) throw new HostError('tool');
+      if (data.type === 'assistant' && data.message?.content?.some(part => /tool_use/.test(part.type))) throw new HostError('tool');
+      if (data.type !== 'result') return null;
+      if (data.is_error || data.subtype !== 'success') throw failure(data.result || data.errors?.join(' ') || data.subtype);
+      return { text: data.result };
+    },
+  },
+};
+
+const warm = new Map(); // "cli model" -> tiến trình đang chờ tin
+function warmUp(cli, model) {
+  const key = `${cli} ${model}`;
+  for (const other of warm.keys()) if (other !== key) { warm.get(other).forEach(slot => kill(slot.child)); warm.delete(other); }
+  const slots = warm.get(key) || [];
+  warm.set(key, slots);
+  while (slots.length < WARM) slots.push(openSlot(cli, model, slots));
+}
+function openSlot(cli, model, slots) {
+  const slot = { listener: null };
+  slot.child = start(cli, ONE_SHOT[cli].args(model), {
+    env: ONE_SHOT[cli].env,
+    onJson: data => slot.listener?.onJson(data),
+    onEnd: detail => {
+      const i = slots.indexOf(slot);
+      if (i >= 0) slots.splice(i, 1);
+      slot.listener?.onEnd(detail);
+    },
+  });
+  return slot;
+}
+
+function runOneShot(cli, { model, system, user }, signal) {
+  const { input, read } = ONE_SHOT[cli];
+  const slots = warm.get(`${cli} ${model}`) || [];
+  const slot = slots.shift() || openSlot(cli, model, slots);
+  return new Promise((resolve, reject) => {
+    const finish = (settle, value) => { slot.listener = null; kill(slot.child); settle(value); };
+    slot.listener = {
+      onJson(data) {
+        try {
+          const done = read(data);
+          if (!done) return;
+          finish(resolve, done.text);
+        } catch (err) { finish(reject, err); }
+      },
+      onEnd: detail => finish(reject, failure(detail)),
+    };
+    signal.addEventListener('abort', () => finish(reject, new HostError('timeout')));
+    for (const line of input({ system, user })) slot.child.stdin.write(JSON.stringify(line) + '\n');
+  }).finally(() => warmUp(cli, model));
+}
+
+// --- Codex: một app-server sống lâu, mỗi tin là một thread tạm mới, không dùng chung ngữ cảnh.
+const CODEX_OFF = ['shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'multi_agent', 'browser_use', 'computer_use',
+  'image_generation', 'view_image', 'goals', 'memories', 'tool_suggest', 'shell_snapshot'];
+const CODEX_ITEMS = ['userMessage', 'agentMessage', 'reasoning'];
+let codex = null;
+
+function openCodex() {
+  const calls = new Map(), turns = new Map();
+  let nextId = 0, stopped = null;
+  const server = {
+    turns,
+    call(method, params) {
+      if (stopped) return Promise.reject(stopped);
+      return new Promise((resolve, reject) => {
+        const id = ++nextId;
+        const timer = setTimeout(() => server.stop(new HostError('timeout')), RUN_TIMEOUT_MS);
+        const settle = callback => value => { clearTimeout(timer); callback(value); };
+        calls.set(id, { resolve: settle(resolve), reject: settle(reject) });
+        server.child.stdin.write(JSON.stringify({ id, method, params }) + '\n');
+      });
+    },
+    stop(err) {
+      if (stopped) return;
+      stopped = err;
+      if (codex === server) codex = null;
+      for (const { reject } of [...calls.values(), ...turns.values()]) reject(err);
+      kill(server.child);
+    },
+  };
+  server.child = start('codex', ['app-server', '-c', 'web_search="disabled"', '-c', 'history.persistence="none"', '-c', 'project_doc_max_bytes=0',
+    ...CODEX_OFF.flatMap(name => ['--disable', name])], {
+    onEnd: detail => server.stop(failure(detail)),
+    onJson(data) {
+      if (data.id !== undefined && !data.method) {
+        const call = calls.get(data.id);
+        calls.delete(data.id);
+        if (data.error) call?.reject(failure(data.error.message)); else call?.resolve(data.result);
+        return;
+      }
+      // Server hỏi ngược lại nghĩa là model đang xin dùng công cụ hoặc quyền.
+      if (data.id !== undefined) return server.stop(new HostError('tool'));
+      const { method, params = {} } = data;
+      const turn = turns.get(params.threadId);
+      if (/^item\/(started|completed)$/.test(method) && !CODEX_ITEMS.includes(params.item?.type)) return server.stop(new HostError('tool'));
+      if (method === 'item/completed' && params.item.type === 'agentMessage' && turn) turn.text = params.item.text;
+      if (method === 'turn/completed' && turn) {
+        server.child.resetSize();
+        if (params.turn.status === 'completed') return turn.resolve(turn.text);
+        const { message, codexErrorInfo } = params.turn.error || {};
+        turn.reject(failure(`${typeof codexErrorInfo === 'string' ? codexErrorInfo.replace(/([A-Z])/g, ' $1') : ''} ${message || params.turn.status}`.trim()));
+      }
+    },
+  });
+  server.ready = server.call('initialize', { clientInfo: { name: 'worktrans', version: '1' }, capabilities: { experimentalApi: true } })
+    .then(() => { server.child.stdin.write('{"method":"initialized"}\n'); });
+  server.ready.catch(() => {});
+  return server;
+}
+const codexServer = () => (codex ??= openCodex());
+
+async function runCodex({ model, system, user }, signal) {
+  const server = codexServer();
+  const aborted = new Promise((_, reject) => signal.addEventListener('abort', () => reject(new HostError('timeout'))));
+  aborted.catch(() => {});
+  let threadId;
+  try {
+    return await Promise.race([aborted, (async () => {
+      await server.ready;
+      // isolatedDynamicTools: thread không có công cụ, MCP hay chỉ dẫn nào của người dùng.
+      // Các cài đặt còn lại là lớp chặn thứ hai cho bản codex cũ không biết tham số này.
+      const { thread } = await server.call('thread/start', {
+        model, cwd: DIRS.codex, ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
+        sandbox: 'read-only', approvalPolicy: 'never', baseInstructions: system,
+        developerInstructions: 'You have no tools. Output only the requested text.',
+      });
+      threadId = thread.id;
+      const answer = new Promise((resolve, reject) => server.turns.set(threadId, { resolve, reject, text: '' }));
+      answer.catch(() => {});
+      await server.call('turn/start', { threadId, effort: 'low', input: [{ type: 'text', text: user, text_elements: [] }] });
+      return answer;
+    })()]);
+  } catch (err) {
+    if (err.code === 'timeout') server.stop(err); // lượt treo có thể còn chạy
+    throw err;
+  } finally {
+    server.turns.delete(threadId);
+    if (threadId) server.call('thread/unsubscribe', { threadId }).catch(() => {});
+  }
+}
+
+// --- opencode v2: mỗi tin một tiến trình, nhà riêng trống, cơ sở dữ liệu trong bộ nhớ.
+function runOpencode({ model, system, user }, signal) {
+  const deny = [{ action: '*', resource: '*', effect: 'deny' }];
+  const config = { share: 'disabled', update: 'disable', agents: { worktrans: { mode: 'primary', system, permissions: deny } }, permissions: deny, policies: [{ action: 'tool.use', resource: '*', effect: 'deny' }] };
+  return new Promise((resolve, reject) => {
+    let text = '';
+    const finish = (settle, value) => { settle(value); kill(child); };
+    const child = start('opencode', ['run', '--standalone', '--format', 'json', '--agent', 'worktrans', '--archived', '--title', 'worktrans', '--model', model], {
+      env: { OPENCODE_CONFIG_DIR: path.join(DIRS.opencode, 'config'), OPENCODE_CONFIG_CONTENT: JSON.stringify(config), OPENCODE_DB: ':memory:', OPENCODE_DISABLE_AUTOUPDATE: '1' },
+      onJson(data) {
+        if (data.type === 'tool_use') finish(reject, new HostError('tool'));
+        else if (data.type === 'error') finish(reject, failure(data.error?.message));
+        else if (data.type === 'text') text += data.part?.text || '';
+      },
+      onEnd: detail => finish(...(text ? [resolve, text] : [reject, failure(detail)])),
+    });
+    signal.addEventListener('abort', () => finish(reject, new HostError('timeout')));
+    child.stdin.end(user);
+  });
+}
+
+const CLIS = {
+  claude: (request, signal) => runOneShot('claude', request, signal),
+  codex: runCodex,
+  opencode: runOpencode,
+};
+
+// --- Trạng thái và danh sách model, không tốn lượt gọi model nào.
+function output(cli, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(findCli(cli), args, { cwd: DIRS[cli], env: childEnv(cli), detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    children.add(child);
+    const timeout = setTimeout(() => kill(child), 20_000);
+    let text = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { if (text.length < 500_000) text += chunk; });
+    child.on('error', err => reject(failure(err.message)));
+    child.on('close', () => { clearTimeout(timeout); kill(child); resolve(text); });
+  });
+}
+
+async function status({ cli }) {
+  findCli(cli);
+  let loggedIn = true; // opencode miễn phí không cần đăng nhập
+  if (cli === 'claude') loggedIn = /"loggedIn":\s*true/.test(await output(cli, ['auth', 'status']));
+  if (cli === 'codex') {
+    const server = codexServer();
+    await server.ready;
+    const { account, requiresOpenaiAuth } = await server.call('account/read', {});
+    loggedIn = !!account || !requiresOpenaiAuth;
+  }
+  if (!loggedIn) throw new HostError('no-login');
+  return {};
+}
+
+const isFreeOpencodeModel = name => /^opencode\/([\w.-]+-free|big-pickle)$/.test(name);
+
+async function models({ cli }) {
+  if (cli === 'claude') { findCli(cli); return { models: ['haiku', 'sonnet', 'opus'] }; } // tên gọi tắt cố định của Claude Code
+  if (cli === 'codex') {
+    const server = codexServer();
+    await server.ready;
+    return { models: (await server.call('model/list', {})).data.map(model => model.id) };
+  }
+  const names = (await output(cli, ['models'])).split('\n').map(line => line.trim());
+  // opencode: chỉ liệt kê model miễn phí, bản thử này không dùng tài khoản trả tiền.
+  return { models: names.filter(name => isFreeOpencodeModel(name)) };
+}
+
+// --- Hàng đợi và thao tác hợp lệ.
+let running = 0;
+const waiting = [];
+async function run({ cli, model, system, user }) {
+  if (![model, system, user].every(value => typeof value === 'string' && value)) throw new HostError('bad-request');
+  // Tên model là tham số dòng lệnh: không cho bắt đầu bằng "-" hay chứa ký tự lạ.
+  if (!/^[A-Za-z0-9][\w.:/[\]-]{0,99}$/.test(model)) throw new HostError('bad-model');
+  if (cli === 'opencode' && !isFreeOpencodeModel(model)) throw new HostError('bad-model');
+  if (system.length + user.length > MAX_TEXT) throw new HostError('too-long');
+  if (running >= MAX_RUNNING) {
+    if (waiting.length >= MAX_WAITING) throw new HostError('busy');
+    await new Promise(resolve => waiting.push(resolve));
+  } else running++;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RUN_TIMEOUT_MS);
+  try {
+    const text = String(await CLIS[cli]({ model, system, user }, controller.signal) || '').trim();
+    if (!text) throw new HostError('empty');
+    return { text };
+  } finally {
+    clearTimeout(timer);
+    if (waiting.length) waiting.shift()(); else running--;
+  }
+}
+
+const OPS = { run, status, models };
+let metadataRequests = 0;
+async function handle(message) {
+  if (!message || typeof message !== 'object' || !Number.isSafeInteger(message.id)) return;
+  let reply;
+  try {
+    if (!Object.hasOwn(OPS, message.op) || !Object.hasOwn(CLIS, message.cli)) throw new HostError('bad-request');
+    if (message.op === 'run') {
+      reply = { ok: true, ...await run(message) };
+    } else {
+      if (metadataRequests >= MAX_RUNNING) throw new HostError('busy');
+      metadataRequests++;
+      try { reply = { ok: true, ...await OPS[message.op](message) }; }
+      finally { metadataRequests--; }
+    }
+  } catch (err) {
+    reply = { ok: false, code: err.code && err instanceof HostError ? err.code : 'failed', detail: err.detail ?? '' };
+  }
+  send({ id: message.id, ...reply });
+  touch();
+}
+
+function send(data) {
+  let body = Buffer.from(JSON.stringify(data));
+  if (body.length > 1_000_000) body = Buffer.from(JSON.stringify({ id: data.id, ok: false, code: 'too-long', detail: '' })); // Chrome giới hạn 1 MB
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length);
+  process.stdout.write(Buffer.concat([head, body]));
+}
+
+let idle;
+function touch() {
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (running || metadataRequests) touch(); else shutdown(); }, IDLE_EXIT_MS);
+}
+
+
+for (const dir of [DIRS.claude, path.join(DIRS.opencode, 'config')]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+
+let input = Buffer.alloc(0);
+process.stdin.on('data', chunk => {
+  input = Buffer.concat([input, chunk]);
+  while (input.length >= 4) {
+    const length = input.readUInt32LE(0);
+    if (length > MAX_FRAME) return shutdown();
+    if (input.length < 4 + length) return;
+    const body = input.subarray(4, 4 + length);
+    input = input.subarray(4 + length);
+    touch();
+    let message;
+    try { message = JSON.parse(body.toString('utf8')); } catch { return shutdown(); }
+    handle(message);
+  }
+});
+process.stdin.on('end', shutdown); // extension ngắt kết nối
+process.stdin.on('error', shutdown);
+process.stdout.on('error', shutdown);
+touch();

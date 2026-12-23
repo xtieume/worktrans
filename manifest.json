@@ -4,7 +4,7 @@
   "version": "1.0.8",
   "default_locale": "en",
   "description": "__MSG_description__",
-  "permissions": ["storage"],
+  "permissions": ["storage", "nativeMessaging"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": [
     "*://*.chatwork.com/*",

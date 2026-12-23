@@ -34,6 +34,14 @@ const ENDPOINTS = {
     protocol: 'openai', urlExample: 'https://example.com/v1',
   },
 };
+// CLI chính chủ trên máy, dùng đăng nhập sẵn có của nó qua native/host.mjs. Không có key, không có địa chỉ.
+// Model mặc định là loại nhanh, rẻ. Với opencode là model miễn phí mà tài liệu ghi không lưu, không dùng để huấn luyện.
+const CLI_PROVIDERS = ['claude', 'codex', 'opencode'];
+Object.assign(ENDPOINTS, {
+  'cli-claude': { name: 'Claude Code', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
+  'cli-codex': { name: 'Codex', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
+  'cli-opencode': { name: 'opencode', modelField: 'cliOpencodeModel', defaultModel: 'opencode/deepseek-v4.1-flash-free', cli: 'opencode' },
+});
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
 const DEFAULT_SETTINGS = {
@@ -44,12 +52,13 @@ const DEFAULT_SETTINGS = {
   suggestReplies: false,
   engine: 'google',
   zaiProvider: 'zai',
+  cliProvider: 'claude',
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
   zaiDefaultsVersion: 0,
   langDefaults: false,
 };
 for (const { keyField, modelField, urlField, defaultModel = '' } of Object.values(ENDPOINTS)) {
-  DEFAULT_SETTINGS[keyField] = '';
+  if (keyField) DEFAULT_SETTINGS[keyField] = '';
   DEFAULT_SETTINGS[modelField] = defaultModel;
   if (urlField) DEFAULT_SETTINGS[urlField] = '';
 }
@@ -124,6 +133,7 @@ async function loadSettings(fromOldVersion = false) {
 // Mục trong ENDPOINTS mà cấu hình đang chọn, hoặc null với Google Translate.
 function getEndpointId(settings) {
   if (settings.engine === 'zai') return ANTHROPIC_PROVIDERS.includes(settings.zaiProvider) ? settings.zaiProvider : 'zai';
+  if (settings.engine === 'cli') return `cli-${CLI_PROVIDERS.includes(settings.cliProvider) ? settings.cliProvider : 'claude'}`;
   return Object.hasOwn(ENDPOINTS, settings.engine) ? settings.engine : null;
 }
 
@@ -148,6 +158,7 @@ function getEndpoint(settings) {
 async function missingSetup(settings) {
   const id = getEndpointId(settings);
   if (!id) return ['suggestNeedsAi'];
+  if (ENDPOINTS[id].cli) return null; // popup hỏi trạng thái CLI riêng; lúc chạy thiếu gì thì lỗi báo rõ
   if (!ENDPOINTS[id].protocol) return settings[ENDPOINTS[id].keyField] ? null : ['noKeyFallback'];
   try {
     const { origin, host } = new URL(getEndpoint(settings).baseUrl);

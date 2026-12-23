@@ -295,7 +295,56 @@ async function requireHostAccess(baseUrl) {
   if (!await chrome.permissions.contains({ origins: [origin + '/*'] })) throw new UiError('errPermission', { host });
 }
 
+// Kết nối tới native/host.mjs, dùng chung cho mọi tin. Host tự thoát khi lâu không dùng, lần sau mở lại.
+const CLI_HOST = 'com.worktrans.cli';
+let cliPort = null;
+let cliLastId = 0;
+const cliCalls = new Map();
+
+function openCliPort() {
+  const port = chrome.runtime.connectNative(CLI_HOST);
+  port.onMessage.addListener(reply => {
+    cliCalls.get(reply.id)?.(reply);
+    cliCalls.delete(reply.id);
+  });
+  port.onDisconnect.addListener(() => {
+    // Chrome chỉ nói lý do ở đây: chưa cài, sai ID extension, hoặc host đã dừng.
+    const missing = /not found|forbidden/i.test(chrome.runtime.lastError?.message || '');
+    if (cliPort === port) cliPort = null;
+    for (const resolve of cliCalls.values()) resolve({ ok: false, code: missing ? 'no-host' : 'host-stopped' });
+    cliCalls.clear();
+  });
+  return port;
+}
+
+const CLI_ERRORS = {
+  'no-host': 'errCliNoHost', 'host-stopped': 'errCliStopped', 'no-cli': 'errCliMissing', 'no-login': 'errCliLogin', limit: 'errCliLimit',
+  tool: 'errCliTool', busy: 'errCliBusy', 'too-long': 'errCliTooLong', 'bad-model': 'errCliModel', empty: 'errEmpty',
+};
+const CLI_COMMANDS = {
+  claude: { install: 'curl -fsSL https://claude.ai/install.sh | bash', login: 'claude auth login' },
+  codex: { install: 'npm install -g @openai/codex', login: 'codex login' },
+  opencode: { install: 'curl -fsSL https://opencode.ai/v2/install | bash', login: 'opencode' },
+};
+
+async function callCli(settings, op, prompt) {
+  const { name: provider, cli, modelField, defaultModel } = ENDPOINTS[getEndpointId(settings)];
+  const request = { id: ++cliLastId, op, cli, ...(prompt && { ...prompt, model: (settings[modelField] || defaultModel).trim() }) };
+  const reply = await new Promise(resolve => {
+    cliCalls.set(request.id, resolve);
+    cliPort ??= openCliPort();
+    cliPort.postMessage(request);
+  });
+  if (reply.ok) return reply;
+  if (reply.code === 'timeout') throw new UiError('errTimeout', { provider, seconds: 60 });
+  const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...CLI_COMMANDS[cli], detail: reply.detail || reply.code });
+  // Tự gợi ý trả lời phải dừng khi gọi tiếp cũng vô ích.
+  err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, tool: 403 }[reply.code];
+  throw err;
+}
+
 async function listModels(settings) {
+  if (settings.engine === 'cli') return (await callCli(settings, 'models')).models;
   // Chưa chọn model vẫn lấy được danh sách.
   const { modelField } = ENDPOINTS[getEndpointId(settings)];
   const endpoint = getEndpoint({ ...settings, [modelField]: settings[modelField] || '-' });
@@ -312,7 +361,8 @@ async function listModels(settings) {
 }
 
 async function testTranslation(settings) {
-  return translateWithEndpoint(buildPrompt(testSample(settings.targetLang), settings.targetLang), getEndpoint(settings));
+  const prompt = buildPrompt(testSample(settings.targetLang), settings.targetLang);
+  return settings.engine === 'cli' ? sendToAi(settings, prompt) : translateWithEndpoint(prompt, getEndpoint(settings));
 }
 
 const VIETNAMESE_RE = /[đ]|[aeiouy][\u0300-\u0303\u0306\u0309\u031b\u0323]/iu; // sau khi tách dấu (NFD)
@@ -341,6 +391,7 @@ function hasStrayCjk(output, source, target) {
 // Gọi engine AI đang chọn, hoặc trả null khi chưa có engine AI nào.
 function sendToAi(cfg, prompt, maxRetries) {
   const endpointId = getEndpointId(cfg);
+  if (ENDPOINTS[endpointId]?.cli) return callCli(cfg, 'run', prompt).then(reply => reply.text);
   if (endpointId === 'gemini' && cfg.geminiApiKey) {
     return translateWithGemini(prompt, cfg.geminiApiKey, cfg.geminiModel || ENDPOINTS.gemini.defaultModel);
   }
@@ -460,10 +511,11 @@ async function handleTranslate(text, target, context, mode) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'api-models', 'api-test'].includes(msg.type)) return;
+  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'cli-status', 'api-models', 'api-test'].includes(msg.type)) return;
 
   Promise.resolve().then(async () => {
     if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
+    if (msg.type === 'cli-status') return callCli(msg.config, 'status').then(() => ({ ok: true }));
     if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
     if (msg.type === 'suggest') return { ok: true, suggestions: await handleSuggest(msg.text, msg.context) };
     if (msg.type === 'quick-translate') return { ok: true, ...await handleQuickTranslate(msg.text) };

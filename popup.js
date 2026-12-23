@@ -56,7 +56,7 @@ function hostOf(url) {
 
 // Tên nơi thật sự nhận tin nhắn. Gemini và OpenAI chưa có key thì vẫn dịch bằng Google.
 function receiverName(endpoint) {
-  if (!endpoint || (!endpoint.protocol && !settings[endpoint.keyField])) return 'Google Translate';
+  if (!endpoint || (!endpoint.protocol && !endpoint.cli && !settings[endpoint.keyField])) return 'Google Translate';
   return endpoint.name || hostOf(settings[endpoint.urlField]) ||
     { key: endpoint.id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
 }
@@ -74,7 +74,7 @@ async function render() {
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   const langs = currentLangs();
   for (const id of ['targetLang', 'replyLang']) $(id).value = langs[id];
-  for (const id of ['engine', 'zaiProvider']) $(id).value = settings[id];
+  for (const id of ['engine', 'zaiProvider', 'cliProvider']) $(id).value = settings[id];
   for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
   const missing = await missingSetup(settings);
   if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
@@ -89,16 +89,24 @@ async function render() {
   showCapability($('capContext'), usesAi, 'capContext');
 
   $('providerRow').hidden = settings.engine !== 'zai';
+  $('cliRow').hidden = settings.engine !== 'cli';
   $('endpoint').hidden = !endpoint;
   if (!endpoint) return;
   $('baseUrlRow').hidden = !endpoint.urlField;
-  $('actions').hidden = $('loadModels').hidden = !endpoint.protocol;
+  $('actions').hidden = $('loadModels').hidden = !endpoint.protocol && !endpoint.cli;
+  $('keyRow').hidden = !!endpoint.cli;
+  $('cliHint').hidden = !endpoint.cli;
+  if (endpoint.cli) {
+    // Điều người dùng phải biết trước khi gửi tin thì hiện như cảnh báo, không phải chữ phụ.
+    $('cliHint').className = endpoint.cli === 'opencode' ? 'notice' : 'hint';
+    setUi($('cliHint'), { text: [endpoint.cli === 'opencode' ? 'cliHintOpencode' : 'cliHint'] });
+  }
   if (endpoint.urlField) {
     $('baseUrl').value = settings[endpoint.urlField];
     $('baseUrl').placeholder = endpoint.urlExample;
     setUi($('baseUrlHint'), { text: [endpoint.id === 'compat' ? 'baseUrlHintOpenai' : 'baseUrlHintAnthropic'] });
   }
-  $('apiKey').value = settings[endpoint.keyField];
+  $('apiKey').value = settings[endpoint.keyField] || '';
   $('keyLink').hidden = !endpoint.keyUrl;
   if (endpoint.keyUrl) {
     $('keyLink').href = endpoint.keyUrl;
@@ -116,6 +124,16 @@ async function render() {
 
   $('notice').hidden = !missing;
   if (missing) setUi($('notice'), { text: missing });
+  if (endpoint.cli && checkedCli !== endpoint.cli) checkCli(endpoint.cli);
+}
+
+// Hỏi host xem CLI đã cài và đăng nhập chưa, một lần mỗi khi chọn CLI. Không tốn lượt gọi model.
+let checkedCli = null;
+async function checkCli(cli) {
+  checkedCli = cli;
+  const res = await chrome.runtime.sendMessage({ type: 'cli-status', config: settings });
+  if (currentEndpoint()?.cli !== cli || res?.ok || $('apiStatus').textContent) return;
+  showApiStatus(['errPlain', { error: uiErrorParam(res || new UiError('errNoResponse')) }], 'error');
 }
 
 function showApiStatus(strings, state = '') {
@@ -143,8 +161,9 @@ $('uiLang').addEventListener('change', () => {
 });
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
 for (const id of ['autoTranslate', 'suggestReplies']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
-for (const id of ['engine', 'zaiProvider']) {
+for (const id of ['engine', 'zaiProvider', 'cliProvider']) {
   $(id).addEventListener('change', () => {
+    checkedCli = null;
     resetApiPanel();
     save({ [id]: $(id).value });
   });
@@ -176,22 +195,25 @@ $('modelList').addEventListener('change', () => {
 });
 
 async function runApiAction(type) {
-  const controls = document.querySelectorAll('#engine, #zaiProvider, #endpoint select, #endpoint input, #endpoint button');
+  const controls = document.querySelectorAll('#engine, #zaiProvider, #cliProvider, #endpoint select, #endpoint input, #endpoint button');
   controls.forEach(el => { el.disabled = true; });
   try {
-    const { keyField, modelField, urlField } = currentEndpoint();
+    const { keyField, modelField, urlField, cli, defaultModel } = currentEndpoint();
     // Đọc thẳng từ ô nhập, phòng khi ô chưa kịp lưu.
-    const config = { ...settings, ...currentLangs(), [keyField]: $('apiKey').value.trim(), [modelField]: $('model').value.trim() };
+    const config = { ...settings, ...currentLangs(), [modelField]: $('model').value.trim() };
+    if (keyField) config[keyField] = $('apiKey').value.trim();
     if (urlField) config[urlField] = $('baseUrl').value.trim();
     const needsModel = type === 'api-test';
-    const endpoint = getEndpoint(needsModel ? config : { ...config, [modelField]: config[modelField] || '-' });
+    const endpoint = cli ? { model: config[modelField] || defaultModel } : getEndpoint(needsModel ? config : { ...config, [modelField]: config[modelField] || '-' });
     if (urlField) config[urlField] = endpoint.baseUrl;
-    const { origin, host } = new URL(endpoint.baseUrl);
-    // Gọi ngay trong click để Chrome nhận đúng thao tác người dùng.
-    const granted = await chrome.permissions.request({ origins: [origin + '/*'] });
-    if (!granted) throw new UiError('errPermissionDenied', { host });
+    if (!cli) {
+      const { origin, host } = new URL(endpoint.baseUrl);
+      // Gọi ngay trong click để Chrome nhận đúng thao tác người dùng.
+      const granted = await chrome.permissions.request({ origins: [origin + '/*'] });
+      if (!granted) throw new UiError('errPermissionDenied', { host });
+    }
     await save({
-      [keyField]: config[keyField],
+      ...(keyField && { [keyField]: config[keyField] }),
       [modelField]: config[modelField] || undefined,
       ...(urlField && { [urlField]: config[urlField] }),
     });
