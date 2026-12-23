@@ -73,8 +73,11 @@ test('the package holds only the extension files and the license', t => {
     'api.js', 'background.js', 'content.css', 'content.js', 'i18n.js',
     'icons/icon128.png', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png',
     'manifest.json', 'popup.css', 'popup.html', 'popup.js',
+    'sidepanel.css', 'sidepanel.html', 'sidepanel.js',
   ]);
   const manifest = JSON.parse(execFileSync('unzip', ['-p', zip, 'manifest.json'], { encoding: 'utf8' }));
   assert.equal(manifest.name, 'worktrans');
   assert.equal(manifest.version, manifestVersion);
+  assert.ok(manifest.permissions.includes('sidePanel'));
+  assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');
 });

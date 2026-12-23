@@ -11,12 +11,42 @@ const LANGS = [
 const $ = id => document.getElementById(id);
 let settings = { ...DEFAULT_SETTINGS };
 let failoverStatus;
+let activeTab = null;
 const effortCatalogs = new Map();
+
+chrome.tabs?.query({ active: true, currentWindow: true }).then(([tab]) => { activeTab = tab || null; }).catch(() => {});
 
 for (const select of [$('targetLang'), $('replyLang')]) {
   for (const [code, name] of LANGS) select.add(new Option(name, code));
 }
 document.querySelectorAll('[data-i18n]').forEach(el => setUi(el, { text: [el.dataset.i18n] }));
+
+const colorPreference = matchMedia('(prefers-color-scheme: dark)');
+const darkTheme = () => settings.popupTheme === 'dark' || (settings.popupTheme === 'auto' && colorPreference.matches);
+
+function renderTheme() {
+  const dark = darkTheme();
+  document.documentElement.dataset.theme = settings.popupTheme;
+  $('themeToggle').dataset.dark = dark;
+  const label = dark ? 'themeLight' : 'themeDark';
+  setUi($('themeToggle'), { title: [label], label: [label] });
+}
+
+$('themeToggle').addEventListener('click', () => save({ popupTheme: darkTheme() ? 'light' : 'dark' }));
+colorPreference.addEventListener('change', renderTheme);
+
+$('openChat').addEventListener('click', () => {
+  if (!chrome.sidePanel?.open) return;
+  const openPanel = tab => {
+    const target = tab?.windowId != null ? { windowId: tab.windowId } : tab?.id != null ? { tabId: tab.id } : null;
+    if (!target) return;
+    chrome.sidePanel.open(target)
+      .then(() => window.close())
+      .catch(err => showSaveStatus(['openChatFailed', { error: uiErrorParam(err) }]));
+  };
+  if (activeTab) return openPanel(activeTab);
+  chrome.tabs?.query({ active: true, currentWindow: true }).then(([tab]) => openPanel(tab)).catch(() => {});
+});
 
 let savedTimer = 0;
 function showSaveStatus(strings) {
@@ -70,6 +100,11 @@ function showCapability(el, on, name) {
 
 async function render() {
   document.documentElement.lang = uiLang;
+  renderTheme();
+  const version = chrome.runtime.getManifest?.().version;
+  if (version) setUi($('popupVersion'), { text: ['footerVersion', { version }] });
+  setUi($('repoLink'), { title: ['footerGitHub'], label: ['footerGitHub'] });
+  setUi($('openChat'), { title: ['openChatTitle'] });
   const endpoint = currentEndpoint();
   const engine = receiverName(endpoint);
 

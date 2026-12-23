@@ -206,7 +206,12 @@ const UI_STRINGS = {
     '設定済みの AI エンジンが必要です。この機能ではまだ何も送信しません。',
   ],
   engine: ['Engine', 'Công cụ', 'エンジン'],
-  engineGoogle: ['Google Translate (free)', 'Google Translate (miễn phí)', 'Google 翻訳（無料）'],
+  engineGoogle: ['Google Translate', 'Google Translate', 'Google 翻訳'],
+  footerVersion: ['v{version}', 'v{version}', 'v{version}'],
+  footerCopyright: ['© 2026 xtieume · MIT', '© 2026 xtieume · MIT', '© 2026 xtieume · MIT'],
+  footerGitHub: ['Worktrans on GitHub', 'Worktrans trên GitHub', 'GitHub の Worktrans'],
+  themeLight: ['Switch to light theme', 'Chuyển sang giao diện sáng', 'ライトテーマに切り替え'],
+  themeDark: ['Switch to dark theme', 'Chuyển sang giao diện tối', 'ダークテーマに切り替え'],
   reasoningEffort: ['Reasoning effort', 'Mức suy luận', '推論レベル'],
   effort_default: ['Default', 'Mặc định', '既定'],
   effort_none: ['Off', 'Tắt', 'オフ'],
@@ -324,6 +329,79 @@ const UI_STRINGS = {
   ],
   modelChosen: ['Model selected. Press “Test translation” to check it.', 'Đã chọn model. Bấm “Dịch thử” để kiểm tra.', 'モデルを選択しました。「翻訳をテスト」で確認してください。'],
   testOk: ['Translation works ({model})\n{sample} → {result}', 'Dịch được ({model})\n{sample} → {result}', '翻訳できました（{model}）\n{sample} → {result}'],
+
+  // Side Panel chat
+  openChat: ['Open chat', 'Mở chat', 'チャット'],
+  openChatTitle: ['Open Worktrans chat side panel', 'Mở khung chat Worktrans ở thanh bên', 'Worktrans チャットをサイドパネルで開く'],
+  openChatFailed: ['Could not open chat: {error}', 'Không mở được khung chat: {error}', 'チャットを開けませんでした：{error}'],
+  chatNew: ['New chat', 'Cuộc chat mới', '新しいチャット'],
+  chatEmptyTitle: ['Ask Worktrans anything', 'Hỏi Worktrans bất cứ điều gì', 'Worktrans に何でも質問'],
+  chatEmptyHint: [
+    'History stays only in this Chrome session. Attach a page or selection when you want context included.',
+    'Lịch sử chỉ lưu trong phiên Chrome này. Chỉ đính kèm trang hoặc đoạn chọn khi bạn muốn gửi ngữ cảnh.',
+    '履歴はこの Chrome セッション内だけに保持されます。必要なときだけページや選択範囲を添付できます。',
+  ],
+  chatShortcutSummarize: ['Summarize this page', 'Tóm tắt trang này', 'このページを要約'],
+  chatShortcutSummarizeDesc: [
+    'Attach the active page and summarize its key points',
+    'Đính kèm nội dung trang hiện tại và tóm tắt ý chính',
+    '表示中のページを添付して要点をまとめます',
+  ],
+  chatShortcutExplain: ['Explain selected text', 'Giải thích đoạn đã chọn', '選択した箇所を説明'],
+  chatShortcutExplainDesc: [
+    'Attach the highlighted passage and explain it clearly',
+    'Đính kèm đoạn văn bản đang bôi đen và giải thích rõ',
+    '選択中のテキストを添付して分かりやすく説明します',
+  ],
+  chatPromptSummarize: [
+    'Summarize the key points of this page clearly and concisely.',
+    'Hãy tóm tắt ngắn gọn và rõ ràng các ý chính của trang này.',
+    'このページの要点を簡潔かつ分かりやすく要約してください。',
+  ],
+  chatPromptExplain: [
+    'Explain this selected text clearly.',
+    'Hãy giải thích rõ ràng đoạn văn bản đã chọn này.',
+    'この選択テキストを分かりやすく説明してください。',
+  ],
+  chatAttachSelection: ['Selected text', 'Đoạn đã chọn', '選択テキスト'],
+  chatAttachPage: ['Current page', 'Trang hiện tại', 'このページ'],
+  chatRemoveAttachment: ['Remove attached context', 'Gỡ ngữ cảnh đính kèm', '添付コンテキストを外す'],
+  chatInputPlaceholder: ['Ask a question…', 'Nhập câu hỏi…', '質問を入力…'],
+  chatInputLabel: ['Chat message', 'Tin nhắn chat', 'チャットメッセージ'],
+  chatSend: ['Send message', 'Gửi tin nhắn', 'メッセージを送信'],
+  chatHintManual: [
+    'Only sends what you type. Enter to send, Shift+Enter for a new line.',
+    'Chỉ gửi nội dung bạn nhập. Enter để gửi, Shift+Enter xuống dòng.',
+    '入力した内容のみ送信します。Enter で送信、Shift+Enter で改行。',
+  ],
+  chatHintAttached: [
+    'Will include: {context}. Enter to send, Shift+Enter for a new line.',
+    'Sẽ gửi kèm: {context}. Enter để gửi, Shift+Enter xuống dòng.',
+    '添付して送信：{context}。Enter で送信、Shift+Enter で改行。',
+  ],
+  chatThinking: ['Asking {engine}…', 'Đang hỏi {engine}…', '{engine} に問い合わせ中…'],
+  chatFallbackFrom: ['Switched from {provider}', 'Tự chuyển từ {provider}', '{provider} から自動切替'],
+  chatNeedsAi: [
+    'Chat needs an AI engine. Choose an API or local CLI in the Worktrans popup.',
+    'Chat cần một công cụ AI. Hãy chọn API hoặc CLI trên máy trong popup Worktrans.',
+    'チャットには AI エンジンが必要です。Worktrans のポップアップで API または CLI を選んでください。',
+  ],
+  chatRestrictedPage: [
+    'This page does not allow reading content. You can still type or paste text to chat.',
+    'Trang này không cho phép đọc nội dung. Bạn vẫn có thể nhập hoặc dán văn bản để chat.',
+    'このページの内容は読み取れません。テキストを入力または貼り付けてチャットできます。',
+  ],
+  chatNoSelection: [
+    'No text is selected on this page. Highlight text first, then try again.',
+    'Chưa có đoạn văn bản nào được bôi đen trên trang này. Hãy chọn văn bản rồi thử lại.',
+    'ページ上でテキストが選択されていません。文章を選択してからもう一度お試しください。',
+  ],
+  chatEmptyPage: [
+    'No readable text was found on this page.',
+    'Không tìm thấy nội dung văn bản đọc được trên trang này.',
+    'このページから読み取れるテキストが見つかりませんでした。',
+  ],
+  chatDismiss: ['Dismiss notice', 'Đóng thông báo', '通知を閉じる'],
 };
 
 let uiLang = 'en';

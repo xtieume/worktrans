@@ -1,0 +1,211 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+
+const url = pathToFileURL(path.resolve(__dirname, '../sidepanel.html')).href;
+let browser;
+before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
+after(() => browser?.close());
+
+async function openPanel(t, {
+  stored = { engine: 'cli', cliProvider: 'claude', uiLang: 'vi', popupTheme: 'light' },
+  session = {},
+  activeTab = { id: 10, url: 'https://example.com/article', title: 'Example Article' },
+  extracted = { selection: 'Selected paragraph text', page: 'Full page article content about Worktrans.' },
+  response = { ok: true, reply: 'Xin chào! Tôi có thể giúp gì?', provider: 'Claude Code', model: 'haiku', fallbackFrom: null },
+  colorScheme = 'light',
+  browserLang = 'vi',
+} = {}) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 720 }, colorScheme });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  page.setDefaultTimeout(4000);
+  await page.addInitScript(({ stored, session, activeTab, extracted, response, browserLang }) => {
+    const listeners = [];
+    window.sp = { stored: { ...stored }, session: { ...session }, sent: [], activeTab, extracted, response };
+    window.sp.emitChange = (changes, area) => listeners.forEach(fn => fn(changes, area));
+    window.chrome = {
+      i18n: { getUILanguage: () => browserLang },
+      permissions: {
+        contains: async () => true,
+        request: async () => true,
+      },
+      tabs: {
+        query: async () => (window.sp.activeTab ? [window.sp.activeTab] : []),
+      },
+      scripting: {
+        executeScript: async ({ func }) => {
+          const isPage = func.name === 'readPageContent';
+          const text = isPage ? window.sp.extracted.page : window.sp.extracted.selection;
+          return [{ result: { text, title: window.sp.activeTab?.title || '', url: window.sp.activeTab?.url || '' } }];
+        },
+      },
+      storage: {
+        sync: {
+          get: async defaults => ({ ...defaults, ...window.sp.stored }),
+          set: async patch => Object.assign(window.sp.stored, patch),
+        },
+        session: {
+          get: async keys => {
+            if (typeof keys === 'string') return { [keys]: window.sp.session[keys] };
+            const list = Array.isArray(keys) ? keys : Object.keys(keys || {});
+            return Object.fromEntries(list.map(k => [k, window.sp.session[k]]));
+          },
+          set: async patch => Object.assign(window.sp.session, patch),
+          remove: async key => {
+            for (const k of Array.isArray(key) ? key : [key]) delete window.sp.session[k];
+          },
+        },
+        onChanged: { addListener: fn => listeners.push(fn) },
+      },
+      runtime: {
+        sendMessage: async msg => {
+          window.sp.sent.push(msg);
+          return typeof window.sp.response === 'function' ? window.sp.response(msg) : window.sp.response;
+        },
+      },
+    };
+  }, { stored, session, activeTab, extracted, response, browserLang });
+  await page.goto(url);
+  await page.locator('#engineBadge:not(:empty)').waitFor();
+  return { page, state: () => page.evaluate(() => ({ stored: sp.stored, session: sp.session, sent: sp.sent })) };
+}
+
+test('empty state shows two shortcuts and active engine badge', async t => {
+  const { page } = await openPanel(t);
+  assert.equal(await page.locator('#engineBadge').innerText(), 'Claude Code · haiku');
+  assert.equal(await page.locator('#emptyState').isVisible(), true);
+  await page.getByRole('button', { name: /Tóm tắt trang này/ }).waitFor();
+  await page.getByRole('button', { name: /Giải thích đoạn đã chọn/ }).waitFor();
+  assert.match(await page.locator('#composerHint').innerText(), /Chỉ gửi nội dung bạn nhập/);
+});
+
+test('plain chat sends no web context, displays provider label, persists to session, and resets on New chat', async t => {
+  const { page, state } = await openPanel(t);
+  await page.fill('#chatInput', 'Xin chào Worktrans');
+  await page.locator('#chatInput').press('Enter');
+  await page.getByText('Xin chào! Tôi có thể giúp gì?').waitFor();
+  const s1 = await state();
+  assert.equal(s1.sent.length, 1);
+  assert.equal(s1.sent[0].type, 'chat');
+  assert.equal(s1.sent[0].message, 'Xin chào Worktrans');
+  assert.equal(s1.sent[0].context, null);
+  assert.equal(await page.locator('.sp-meta-model').innerText(), 'Claude Code · haiku');
+  assert.equal(s1.session.sidePanelChat.length, 2);
+
+  // Reopen with same session storage: conversation restores cleanly.
+  const reopened = await openPanel(t, { session: s1.session });
+  await reopened.page.getByText('Xin chào! Tôi có thể giúp gì?').waitFor();
+  assert.equal(await reopened.page.locator('#emptyState').isHidden(), true);
+
+  // New chat clears messages and session storage.
+  await reopened.page.locator('#newChatBtn').click();
+  await reopened.page.locator('#emptyState').waitFor();
+  assert.equal('sidePanelChat' in (await reopened.state()).session, false);
+});
+
+test('context chips attach selection or page, can be removed before sending, and show fallback provider label', async t => {
+  const { page, state } = await openPanel(t, {
+    stored: { engine: 'cli', cliProvider: 'codex', cliFailover: true, cliFallbacks: ['claude'], uiLang: 'vi', popupTheme: 'light' },
+    response: { ok: true, reply: 'Giải thích **rõ ràng** với `code` và <img src=x onerror=1>.', provider: 'Claude Code', model: 'haiku', fallbackFrom: 'Codex' },
+  });
+
+  await page.locator('#attachSelection').click();
+  await page.locator('#contextTray').waitFor();
+  assert.equal(await page.locator('#contextKind').innerText(), 'Đoạn đã chọn');
+  assert.match(await page.locator('#composerHint').innerText(), /Sẽ gửi kèm: Đoạn đã chọn/);
+
+  // Remove chip before sending -> sends without context.
+  await page.locator('#removeContext').click();
+  await page.locator('#contextTray').waitFor({ state: 'hidden' });
+  assert.match(await page.locator('#composerHint').innerText(), /Chỉ gửi nội dung bạn nhập/);
+
+  // Attach current page and send.
+  await page.locator('#attachPage').click();
+  await page.locator('#contextTray').waitFor();
+  assert.equal(await page.locator('#contextKind').innerText(), 'Trang hiện tại');
+  await page.fill('#chatInput', 'Tóm tắt giúp tôi');
+  await page.locator('#sendBtn').click();
+
+  await page.locator('.sp-fallback-tag').waitFor();
+  assert.equal(await page.locator('.sp-meta-model').innerText(), 'Claude Code · haiku');
+  assert.equal(await page.locator('.sp-fallback-tag').innerText(), 'Tự chuyển từ Codex');
+  // Verify safe text rendering (no raw HTML injection).
+  assert.equal(await page.locator('.sp-body img').count(), 0);
+  assert.match(await page.locator('.sp-body').innerText(), /<img src=x onerror=1>/);
+  const s = await state();
+  assert.equal(s.sent[0].context.kind, 'page');
+  assert.match(s.sent[0].context.text, /Full page article content/);
+});
+
+test('restricted pages and empty selection show polite notices without sending', async t => {
+  const restricted = await openPanel(t, { activeTab: { id: 1, url: 'chrome://extensions/', title: 'Extensions' } });
+  await restricted.page.locator('#attachPage').click();
+  await restricted.page.locator('#noticeBanner').waitFor();
+  assert.match(await restricted.page.locator('#noticeBannerText').innerText(), /Trang này không cho phép đọc nội dung/);
+  assert.equal((await restricted.state()).sent.length, 0);
+
+  const noSel = await openPanel(t, { extracted: { selection: '', page: 'Content' } });
+  await noSel.page.locator('#shortcutExplain').click();
+  await noSel.page.locator('#noticeBanner').waitFor();
+  assert.match(await noSel.page.locator('#noticeBannerText').innerText(), /Chưa có đoạn văn bản nào được bôi đen/);
+  assert.equal((await noSel.state()).sent.length, 0);
+});
+
+test('theme, language, WCAG AA contrast, and zero overflow hold across all languages and themes', async t => {
+  for (const popupTheme of ['light', 'dark']) {
+    for (const lang of ['vi', 'en', 'ja']) {
+      const { page } = await openPanel(t, {
+        stored: { engine: 'cli', cliProvider: 'claude', uiLang: lang, popupTheme },
+        colorScheme: popupTheme,
+        session: {
+          sidePanelChat: [
+            { id: '1', role: 'user', text: 'Question with context', context: { kind: 'selection', preview: 'Excerpt' } },
+            { id: '2', role: 'assistant', text: 'Answer line\n- Bullet item', provider: 'Claude Code', model: 'haiku', fallbackFrom: 'Codex' },
+          ],
+        },
+      });
+      const issues = await page.evaluate(() => {
+        const bad = [];
+        if (document.documentElement.scrollWidth > innerWidth) bad.push('horizontal-overflow');
+        for (const el of document.querySelectorAll('body *')) {
+          if (el.offsetParent && !el.closest('svg') && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12) {
+            bad.push('small:' + el.tagName + '.' + el.className);
+          }
+        }
+        const lum = c => {
+          const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const rgb = s => s.match(/[\d.]+/g).map(Number);
+        for (const el of document.querySelectorAll('h1, h2, p, button, textarea, .sp-meta-model, .sp-fallback-tag')) {
+          if (!el.offsetParent || !el.textContent.trim()) continue;
+          let bg = el;
+          while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
+          const [a, b] = [rgb(getComputedStyle(el).color), rgb(getComputedStyle(bg || document.body).backgroundColor)].map(c => lum(c.slice(0, 3)));
+          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          if (ratio < 4.5) bad.push(`contrast:${el.id || el.className}=${ratio.toFixed(2)}`);
+        }
+        return bad;
+      });
+      assert.deepEqual(issues, [], `${popupTheme} ${lang}`);
+    }
+  }
+});
+
+test('sync storage changes update theme and language live inside the side panel', async t => {
+  const { page } = await openPanel(t, { stored: { engine: 'cli', cliProvider: 'claude', uiLang: 'vi', popupTheme: 'light' } });
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  assert.equal(await page.locator('#newChatBtn').innerText(), 'Cuộc chat mới');
+
+  await page.evaluate(() => {
+    window.sp.stored.popupTheme = 'dark';
+    window.sp.stored.uiLang = 'en';
+    window.sp.emitChange({ popupTheme: { newValue: 'dark' }, uiLang: { newValue: 'en' } }, 'sync');
+  });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  assert.equal(await page.locator('#newChatBtn').innerText(), 'New chat');
+});

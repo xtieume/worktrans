@@ -839,3 +839,69 @@ test('quota fallback sends the fallback CLI’s own model and effort', async () 
   assert.equal((await app.send({type:'translate',text:'Good morning.',target:'vi'})).ok, true);
   assert.deepEqual(runs, [['claude','haiku','high'], ['codex','gpt-6-luna','medium']]);
 });
+
+test('chat rejects Google Translate and unconfigured Gemini with a clear error', async () => {
+  const google = loadBackground({ engine: 'google' });
+  const res1 = await google.send({ type: 'chat', message: 'Hello', history: [], context: null });
+  assert.equal(res1.ok, false);
+  assert.equal(res1.errorKey, 'chatNeedsAi');
+
+  const noKeyGemini = loadBackground({ engine: 'gemini', geminiApiKey: '' });
+  const res2 = await noKeyGemini.send({ type: 'chat', message: 'Hello', history: [], context: null });
+  assert.equal(res2.ok, false);
+  assert.equal(res2.errorKey, 'chatNeedsAi');
+});
+
+test('chat sends only typed text unless web context is attached and returns provider metadata', async () => {
+  const seen = [];
+  const app = loadBackground({ engine: 'openai', openaiApiKey: 'test-key', openaiModel: 'gpt-6-luna' }, async (_url, options) => {
+    const body = JSON.parse(options.body);
+    seen.push(body);
+    return success({ choices: [{ message: { content: 'Here is the answer.' } }] });
+  });
+  const plain = await app.send({ type: 'chat', message: 'What is 2 + 2?', history: [], context: null });
+  assert.deepEqual({ ...plain }, { ok: true, reply: 'Here is the answer.', provider: 'OpenAI', model: 'gpt-6-luna', fallbackFrom: null });
+  assert.equal(seen[0].messages.length, 2);
+  assert.equal(seen[0].messages[1].content, 'What is 2 + 2?');
+  assert.doesNotMatch(seen[0].messages[1].content, /<web_context/);
+
+  const withCtx = await app.send({
+    type: 'chat',
+    message: 'Explain this',
+    history: [
+      { role: 'user', text: 'What is 2 + 2?' },
+      { role: 'assistant', text: '4' },
+    ],
+    context: { kind: 'selection', text: 'Sample excerpt', title: 'Doc', url: 'https://example.com/doc' },
+  });
+  assert.equal(withCtx.ok, true);
+  assert.equal(seen[1].messages.length, 4);
+  assert.match(seen[1].messages[3].content, /<web_context type="selection">[\s\S]*Sample excerpt[\s\S]*<\/web_context>/);
+});
+
+test('chat over CLI supports quota failover and reports the actual provider, model, and fallback source', async () => {
+  const calls = [];
+  const app = loadBackground({
+    engine: 'cli',
+    cliProvider: 'codex',
+    cliFailover: true,
+    cliFallbacks: ['claude', 'opencode'],
+    cliCodexModel: 'gpt-6-luna',
+    cliClaudeModel: 'haiku',
+  }, undefined, true, 'vi', request => {
+    calls.push([request.cli, request.op, request.model]);
+    if (request.op === 'status') return { ok: true };
+    if (request.cli === 'codex') return { ok: false, code: 'limit', detail: 'quota reached' };
+    return { ok: true, text: 'Trả lời từ Claude Code.' };
+  });
+  const res = await app.send({ type: 'chat', message: 'Xin chào', history: [], context: null });
+  assert.deepEqual({ ...res }, {
+    ok: true,
+    reply: 'Trả lời từ Claude Code.',
+    provider: 'Claude Code',
+    model: 'haiku',
+    fallbackFrom: 'Codex',
+  });
+  assert.deepEqual(calls, [['codex', 'run', 'gpt-6-luna'], ['claude', 'status', undefined], ['claude', 'run', 'haiku']]);
+  assert.equal(app.session.cliFailoverStatus.fallback, 'claude');
+});

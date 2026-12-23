@@ -51,6 +51,7 @@ const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
 const DEFAULT_SETTINGS = {
   uiLang: 'auto',
+  popupTheme: 'auto',
   targetLang: 'auto', // xem resolveLangs
   autoTranslate: true,
   replyLang: 'auto',

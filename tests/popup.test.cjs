@@ -310,9 +310,11 @@ test('text and controls keep WCAG AA contrast in both themes', async t => {
   for (const colorScheme of ['light', 'dark']) {
     const { page } = await open(t, { colorScheme });
     const low = await page.evaluate(() => {
-      const css = getComputedStyle(document.documentElement);
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
       const luminance = name => {
-        const [r, g, b] = css.getPropertyValue(name).match(/[0-9a-f]{2}/gi).map(x => parseInt(x, 16) / 255)
+        probe.style.color = `var(${name})`;
+        const [r, g, b] = getComputedStyle(probe).color.match(/[\d.]+/g).map(x => Number(x) / 255)
           .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
@@ -397,4 +399,58 @@ test('missing CLI displays a separate command and copies it without sending anot
   assert.equal(await page.locator('#installCode').innerText(), command);
   assert.equal(await page.evaluate(() => window.copiedCommand), command);
   assert.deepEqual((await app()).sent.map(item => item.type), ['cli-status']);
+});
+
+test('theme follows the system until click or keyboard chooses a persistent override', async t => {
+  const { page, app } = await open(t, { colorScheme: 'dark', stored: {uiLang:'vi'} });
+  const button = page.getByRole('button', { name: 'Chuyển sang giao diện sáng' });
+  assert.equal(await button.getAttribute('data-dark'), 'true');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Chuyển sang giao diện tối' }).waitFor();
+  assert.equal((await app()).stored.popupTheme, 'light');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  await page.getByRole('button', { name: 'Chuyển sang giao diện tối' }).click();
+  assert.equal((await app()).stored.popupTheme, 'dark');
+  const reopened = await open(t, { colorScheme: 'light', stored: (await app()).stored });
+  await reopened.page.getByRole('button', { name: 'Chuyển sang giao diện sáng' }).waitFor();
+  assert.equal(await reopened.page.locator('html').getAttribute('data-theme'), 'dark');
+});
+
+test('reasoning offers only reported CLI levels and hides for unknown models', async t => {
+  const { page, app } = await open(t, {
+    stored: {engine:'cli',cliProvider:'codex',cliClaudeEffort:'high'},
+    response: {ok:true,efforts:{'gpt-6-luna':['low','medium']}},
+  });
+  await page.locator('#effort').waitFor();
+  assert.deepEqual(await page.locator('#effort option').evaluateAll(options => options.map(option => option.value)), ['', 'low', 'medium']);
+  await page.selectOption('#effort', 'medium');
+  assert.equal((await app()).stored.cliCodexEffort, 'medium');
+  assert.equal((await app()).stored.cliClaudeEffort, 'high');
+  await page.fill('#model', 'unknown-fixture-model');
+  await page.locator('#model').press('Tab');
+  await page.locator('#effort').waitFor({state:'hidden'});
+});
+
+test('Open chat button opens the side panel for the current window and reports errors cleanly', async t => {
+  const { page } = await open(t, { stored: { uiLang: 'vi' } });
+  await page.evaluate(() => {
+    window.panelOpened = [];
+    window.closedPopup = false;
+    window.close = () => { window.closedPopup = true; };
+    window.chrome.tabs = { query: async () => [{ id: 7, windowId: 42 }] };
+    window.chrome.sidePanel = { open: async opts => { window.panelOpened.push(opts); } };
+  });
+  await page.getByRole('button', { name: 'Mở chat' }).click();
+  await page.waitForFunction(() => window.panelOpened.length === 1);
+  assert.deepEqual(await page.evaluate(() => ({ opened: window.panelOpened, closed: window.closedPopup })), {
+    opened: [{ windowId: 42 }],
+    closed: true,
+  });
+
+  await page.evaluate(() => {
+    window.chrome.sidePanel.open = async () => { throw new Error('blocked'); };
+  });
+  await page.getByRole('button', { name: 'Mở chat' }).click();
+  await page.getByText('Không mở được khung chat: blocked').waitFor();
 });
