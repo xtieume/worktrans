@@ -562,9 +562,9 @@ test('changing the interface language relabels everything on screen without any 
 const ON = { suggestReplies: true };
 const me = '<script>var MYID = "100";</script>';
 const sendForm = '<form onsubmit="window.sent = true; return false"><textarea id="_chatText"></textarea><button data-testid="timeline_send-message-button">Send</button></form>';
-// aid rỗng: tin liền sau của cùng một người, Chatwork không lặp lại avatar.
-const from = (aid, id, html) => `<div class="_message" data-mid="${id}" data-testid="timeline_message"><div>${
-  aid ? `<div class="_speaker"><div data-aid="${aid}"></div></div>` : ''}<pre>${html}</pre></div></div>`;
+// aid rỗng: tin liền sau của cùng một người, Chatwork không lặp lại avatar. Mỗi tin nằm trong một div riêng.
+const from = (aid, id, html) => `<div><div class="_message" data-mid="${id}" data-testid="timeline_message"><div>${
+  aid ? `<div class="_speaker"><div data-aid="${aid}"></div></div>` : ''}<pre>${html}</pre></div></div></div>`;
 const room = messages => `${me}<div id="room" style="height:400px;overflow-y:auto">${messages}</div>${sendForm}`;
 const suggestCalls = async page => (await requests(page)).filter(r => r.type === 'suggest');
 const rowIds = page => page.locator('.cwt-replies').evaluateAll(rows => rows.map(r => r.closest('._message').dataset.mid));
@@ -574,7 +574,8 @@ const settle = page => page.waitForTimeout(1100); // lâu hơn thời gian dừn
 test('replies are suggested only for messages other people wrote', async t => {
   const page = await fixture(t, room(from('', 1, '誰かの発言') + from(200, 2, quote('昔の質問') + '進めてください。') + from('', 3, '続きです。') +
     from(100, 4, '自分の発言') + from('', 5, '自分の続き') + from(200, 6, '<span data-cwtag="[dtext:chatroom_member_is]">T</span>') +
-    from(200, 7, file(1)) + '<div class="_message" data-mid="8"><pre><span data-cwtag="[dtext:chatroom_mychat_created]">T</span></pre></div>'), false, ON);
+    from(200, 7, file(1)) + '<div class="_message" data-mid="8"><pre><span data-cwtag="[dtext:chatroom_mychat_created]">T</span></pre></div>' +
+    '<div><div class="_message" data-mid="9" data-testid="timeline_message" data-deleted="1"></div></div>' + from('', 10, '削除後の続き')), false, ON);
   await page.locator('.cwt-reply').first().waitFor();
   assert.deepEqual(await rowIds(page), ['2', '3']);
   assert.deepEqual((await suggestCalls(page)).map(r => [r.text, r.context]).sort(), [['続きです。', undefined], ['進めてください。', '昔の質問']].sort());
@@ -670,6 +671,46 @@ test('a failed suggestion leaves translation and summary working', async t => {
   await translateButton(page).click();
   assert.equal(await page.locator('.cwt-translated-text').textContent(), 'translated');
   assert.equal((await suggestCalls(page)).length, 1);
+});
+
+test('suggestions keep to their own row below the buttons at any width', async t => {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。') + from(100, 2, '自分のメッセージ')), false, ON);
+  const answered = page.evaluate(() => new Promise(resolve => { window.answerSuggest = (_msg, cb) => resolve(window.answer = cb); }));
+  const layout = () => page.evaluate(() => {
+    const box = el => el.getBoundingClientRect();
+    const [translate, summarize] = document.querySelectorAll('[data-mid="1"] .cwt-translate-btn');
+    const content = document.querySelector('[data-mid="1"] .cwt-replies > *');
+    return {
+      gap: box(content).top - Math.max(box(translate).bottom, box(summarize).bottom),
+      indent: box(content).left - box(translate).left,
+      unused: box(document.querySelector('[data-mid="1"]')).right - box(document.querySelector('.cwt-replies')).right,
+      height: document.getElementById('room').scrollHeight,
+      message: box(document.querySelector('[data-mid="1"]')).height,
+    };
+  });
+  await answered;
+  const pending = {};
+  for (const width of [1600, 900, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    pending[width] = await layout();
+  }
+  await page.evaluate(() => window.answer({ ok: true, suggestions: [{ reply: '承知しました。', meaning: 'Tôi đã hiểu.' }] }));
+  await page.locator('.cwt-reply').waitFor();
+  for (const width of [1600, 900, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const shown = await layout();
+    assert.deepEqual(shown, pending[width]); // gợi ý hiện ra không đẩy các tin khác
+    assert.ok(shown.gap >= 4 && shown.gap <= 8, `${width}: ${shown.gap}`);
+    assert.equal(shown.indent, 0);
+    assert.equal(shown.unused, 8);
+  }
+  assert.deepEqual(await rowIds(page), ['1']);
+  // Tin của mình và tin khi tắt công tắc không chừa hàng trống.
+  const heights = () => page.locator('._message').evaluateAll(els => els.map(el => el.offsetHeight));
+  const [withRow, own] = await heights();
+  assert.ok(withRow > own + 40);
+  await page.evaluate(() => changeSettings({ suggestReplies: { newValue: false } }));
+  assert.deepEqual(await heights(), [own, own]);
 });
 
 test('the list stays at the bottom when suggestion rows are added', async t => {

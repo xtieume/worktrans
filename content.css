@@ -181,16 +181,16 @@
 .cwt-actions:has(> .cwt-replies) {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
 }
+/* Luôn là một hàng riêng dưới các nút. */
 .cwt-replies {
   display: flex;
-  flex: 1 1 360px;
-  align-items: center;
+  flex: 1 1 100%;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
   height: 50px; /* đủ chỗ cho thanh cuộn ngang khi các câu dài hơn khung */
-  margin: 0 8px;
+  margin: -2px 8px 0;
   overflow: auto hidden;
   scrollbar-width: thin;
 }
@@ -219,7 +219,7 @@
   font-size: 11px;
   line-height: 15px;
 }
-.cwt-replies-note { white-space: nowrap; }
+.cwt-replies-note { line-height: 38px; white-space: nowrap; }
 
 /* khối tóm tắt dưới tin nhắn, viền màu khác bản dịch để phân biệt */
 .cwt-summary-text {
