@@ -11,7 +11,7 @@ Dịch và tóm tắt tin nhắn Chatwork ngay trong cuộc trò chuyện.
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[English](README.md) · **Tiếng Việt**
+**Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
 <img src="docs/demo-vi.png" width="640" alt="Extension chạy trên trang mẫu, với tin nhắn giả và kết quả soạn sẵn.">
 
@@ -48,6 +48,8 @@ Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi đư�
 
 <img src="docs/popup-vi.png" width="520" alt="Popup cài đặt worktrans với giá trị mặc định">
 
+Mặc định, tin nhắn được dịch sang tiếng Việt và bản nháp được dịch sang tiếng Nhật. Hãy đặt **Dịch và tóm tắt sang** thành ngôn ngữ bạn đọc, và **Dịch bản nháp sang** thành ngôn ngữ của người nhận.
+
 | Công cụ | API key | Model mặc định | Tóm tắt và bối cảnh |
 | --- | --- | --- | :---: |
 | Google Translate | Không cần | – | Không |
@@ -72,7 +74,8 @@ Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi đư�
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
 | **Dịch nhanh** | Mở khung dịch riêng. |
 
-Phần trích dẫn trong tin không được dịch hay tóm tắt.
+- Dịch nhanh dịch đoạn có chữ Nhật hoặc chữ Hán sang ngôn ngữ ở ô **Dịch và tóm tắt sang**, các đoạn khác sang ngôn ngữ ở ô **Dịch bản nháp sang**.
+- Phần trích dẫn trong tin không được dịch hay tóm tắt.
 
 ## Quyền riêng tư
 

@@ -11,7 +11,7 @@ Translate and summarize Chatwork messages without leaving the conversation.
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**English** · [Tiếng Việt](README.vi.md)
+[Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
 <img src="docs/demo-en.png" width="640" alt="The extension running on a sample page with fictional messages and canned results.">
 
@@ -48,6 +48,8 @@ Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 
 <img src="docs/popup-en.png" width="520" alt="worktrans settings popup with default values">
 
+By default, messages are translated into Vietnamese and drafts into Japanese. Set **Translate, summarize into** to the language you read, and **Translate my draft into** to the language of the people you write to.
+
 | Engine | API key | Default model | Summaries and context |
 | --- | --- | --- | :---: |
 | Google Translate | Not needed | – | No |
@@ -72,7 +74,8 @@ Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 | **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
 | **Quick translate** | Opens a separate translation panel. |
 
-Quoted text inside a message is not translated or summarized.
+- Quick translation translates text that contains Japanese or Chinese characters into the **Translate, summarize into** language, and any other text into the **Translate my draft into** language.
+- Quoted text inside a message is not translated or summarized.
 
 ## Privacy
 
