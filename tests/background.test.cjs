@@ -6,16 +6,26 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
-function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi', native, nav) {
+function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi', native, nav, localStore = {}) {
   let listener, onInstalled;
   const asked = [];
   const session = {};
+  const local = localStore;
   const context = vm.createContext({
-    URL, AbortController, crypto: webcrypto, fetch: fetchImpl, setTimeout, clearTimeout,
+    URL, AbortController, TextEncoder, crypto: webcrypto, fetch: fetchImpl, setTimeout, clearTimeout,
     ...(nav && { navigator: nav }),
     chrome: {
       i18n: { getUILanguage: () => browserLang },
       storage: {
+        local: {
+          get: async key => {
+            if (typeof key === 'string') return key in local ? { [key]: structuredClone(local[key]) } : {};
+            return structuredClone(local);
+          },
+          set: async values => {
+            for (const [k, v] of Object.entries(values)) local[k] = structuredClone(v);
+          },
+        },
         session: {
           set: async values => Object.assign(session, values),
           remove: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) delete session[k]; },
@@ -36,7 +46,7 @@ function loadBackground(config = {}, fetchImpl = async () => { throw new Error('
   context.importScripts = (...names) => names.forEach(name => vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context));
   vm.runInContext(fs.readFileSync(path.join(root, 'background.js'), 'utf8'), context);
   return {
-    context, asked, session, install: (details = { reason: 'install' }) => onInstalled(details),
+    context, asked, session, local, install: (details = { reason: 'install' }) => onInstalled(details),
     send: message => new Promise(resolve => {
       if (listener(message, {}, resolve) !== true) resolve({ ok: false, error: 'No handler' });
     }),
@@ -1183,4 +1193,277 @@ test('conversation context is left out when the user turns it off', async () => 
     assert.equal((await app.send({ type: 'translate', text: 'こんにちは', target: 'vi', context: 'SECRET-CONTEXT' })).ok, true);
     assert.equal(sent.includes('SECRET-CONTEXT'), useContext);
   }
+});
+
+function makeCacheTestMock() {
+  let calls = 0;
+  const mockFetch = async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    const sys = body.messages[0].content;
+    const usr = body.messages[1]?.content || '';
+    if (/suggest/i.test(sys)) {
+      const reply = /Write every "reply" in English/i.test(usr) ? 'Understood, I will check it.' : '承知いたしました。確認します。';
+      const meaning = /Write every "meaning" in English/i.test(usr) ? 'Understood, I will check.' : 'Đã rõ, tôi sẽ kiểm tra.';
+      return success({ choices: [{ message: { content: JSON.stringify([{ reply, meaning }]) } }] });
+    }
+    if (sys.includes('bullet')) {
+      return success({ choices: [{ message: { content: `- Tóm tắt lịch họp lần ${calls}` } }] });
+    }
+    return success({ choices: [{ message: { content: `Bản dịch lần ${calls}` } }] });
+  };
+  return { mockFetch, getCalls: () => calls };
+}
+
+const cacheBaseCfg = {
+  engine: 'openai',
+  openaiApiKey: 'sk-secret-cache-key-999',
+  openaiModel: 'gpt-6-luna',
+  targetLang: 'vi',
+  replyLang: 'ja',
+  suggestReplies: true,
+  langDefaults: true,
+};
+
+test('TC-CACHE-001: translate persists in chrome.storage.local across reloads with zero API calls', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const first = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const tr1 = await first.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+  assert.equal(tr1.cached, undefined);
+
+  const reloaded = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const tr2 = await reloaded.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+  assert.equal(tr2.cached, true);
+  assert.equal(tr2.translated, tr1.translated);
+});
+
+test('TC-CACHE-002: summarize persists in chrome.storage.local across reloads with zero API calls', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const first = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sum1 = await first.send({ type: 'summarize', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+  assert.equal(sum1.cached, undefined);
+
+  const reloaded = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sum2 = await reloaded.send({ type: 'summarize', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+  assert.equal(sum2.cached, true);
+  assert.equal(sum2.translated, sum1.translated);
+});
+
+test('TC-CACHE-003: suggest persists across reloads and invalidates when replyLang or targetLang changes', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const first = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sug1 = await first.send({ type: 'suggest', text: '明日の会議を確認します。', context: 'ctx1' });
+  assert.equal(sug1.ok, true, sug1.error);
+  assert.equal(getCalls(), 1);
+  assert.equal(sug1.cached, undefined);
+
+  const reloaded = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sug2 = await reloaded.send({ type: 'suggest', text: '明日の会議を確認します。', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+  assert.equal(sug2.cached, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(sug2.suggestions)), JSON.parse(JSON.stringify(sug1.suggestions)));
+
+  const changedReply = loadBackground({ ...cacheBaseCfg, replyLang: 'en' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sug3 = await changedReply.send({ type: 'suggest', text: '明日の会議を確認します。', context: 'ctx1' });
+  assert.equal(sug3.ok, true, sug3.error);
+  assert.equal(getCalls(), 2);
+  assert.equal(sug3.cached, undefined);
+
+  const changedTarget = loadBackground({ ...cacheBaseCfg, targetLang: 'en' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const sug4 = await changedTarget.send({ type: 'suggest', text: '明日の会議を確認します。', context: 'ctx1' });
+  assert.equal(sug4.ok, true, sug4.error);
+  assert.equal(getCalls(), 3);
+  assert.equal(sug4.cached, undefined);
+});
+
+test('TC-CACHE-004: changes to text, context, targetLang, engine, model, effort, or baseUrl invalidate cache', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const app1 = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  await app1.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 1);
+
+  const edited = await app1.send({ type: 'translate', text: '明日の会議は15時からです。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 2);
+  assert.equal(edited.cached, undefined);
+
+  const diffCtx = await app1.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx2' });
+  assert.equal(getCalls(), 3);
+  assert.equal(diffCtx.cached, undefined);
+
+  const diffTarget = await app1.send({ type: 'translate', text: '明日の会議を確認します。', target: 'en', context: 'ctx1' });
+  assert.equal(getCalls(), 4);
+  assert.equal(diffTarget.cached, undefined);
+
+  const diffEngine = loadBackground({ engine: 'compat', compatApiKey: 'k', compatModel: 'gpt-6-luna', compatBaseUrl: 'https://a.example/v1' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const resEngine = await diffEngine.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 5);
+  assert.equal(resEngine.cached, undefined);
+
+  const diffModel = loadBackground({ ...cacheBaseCfg, openaiModel: 'gpt-6-pro' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const resModel = await diffModel.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 6);
+  assert.equal(resModel.cached, undefined);
+
+  const diffEffort = loadBackground({ ...cacheBaseCfg, openaiEffort: 'low' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const resEffort = await diffEffort.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 7);
+  assert.equal(resEffort.cached, undefined);
+
+  const diffUrl = loadBackground({ engine: 'compat', compatApiKey: 'k', compatModel: 'gpt-6-luna', compatBaseUrl: 'https://b.example/v1' }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const resUrl = await diffUrl.send({ type: 'translate', text: '明日の会議を確認します。', target: 'vi', context: 'ctx1' });
+  assert.equal(getCalls(), 8);
+  assert.equal(resUrl.cached, undefined);
+});
+
+test('TC-CACHE-005: failed requests are never cached and api-test always bypasses cache', async () => {
+  let calls = 0;
+  let failOnce = true;
+  const app = loadBackground({ ...cacheBaseCfg }, async () => {
+    calls++;
+    if (failOnce) { failOnce = false; return new Response('err', { status: 500 }); }
+    return success({ choices: [{ message: { content: `Kết quả lần ${calls}` } }] });
+  }, true, 'vi', undefined, undefined, {});
+
+  const errRes = await app.send({ type: 'translate', text: 'Lỗi tạm thời', target: 'vi' });
+  assert.equal(errRes.ok, false);
+  const okAfterErr = await app.send({ type: 'translate', text: 'Lỗi tạm thời', target: 'vi' });
+  assert.equal(okAfterErr.ok, true);
+  assert.equal(okAfterErr.cached, undefined);
+
+  const beforeTests = calls;
+  const t1 = await app.send({ type: 'api-test', config: { ...cacheBaseCfg, targetLang: 'vi' } });
+  const t2 = await app.send({ type: 'api-test', config: { ...cacheBaseCfg, targetLang: 'vi' } });
+  assert.equal(t1.ok, true);
+  assert.equal(t2.ok, true);
+  assert.equal(calls, beforeTests + 2, 'api-test must always run live');
+});
+
+test('TC-CACHE-006: concurrent identical requests share one in-flight API call', async () => {
+  let concurrentCalls = 0;
+  const app = loadBackground({ ...cacheBaseCfg }, async () => {
+    concurrentCalls++;
+    await new Promise(r => setTimeout(r, 20));
+    return success({ choices: [{ message: { content: 'Kết quả gộp' } }] });
+  }, true, 'vi', undefined, undefined, {});
+  const [a, b] = await Promise.all([
+    app.send({ type: 'translate', text: 'Gọi song song', target: 'vi' }),
+    app.send({ type: 'translate', text: 'Gọi song song', target: 'vi' }),
+  ]);
+  assert.equal(concurrentCalls, 1);
+  assert.equal(a.translated, 'Kết quả gộp');
+  assert.equal(b.translated, 'Kết quả gộp');
+});
+
+test('TC-CACHE-007: entries older than 7 days expire and are recomputed while entries under 7 days remain valid', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const first = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  await first.send({ type: 'translate', text: 'Tin kiểm tra TTL', target: 'vi' });
+  assert.equal(getCalls(), 1);
+
+  // 6 ngày tuổi -> vẫn còn hạn
+  for (const [k, v] of Object.entries(sharedLocal.worktransResultCacheV1)) {
+    sharedLocal.worktransResultCacheV1[k] = { v: v.v, c: Date.now() - 6 * 24 * 60 * 60 * 1000 };
+  }
+  const freshReload = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const stillValid = await freshReload.send({ type: 'translate', text: 'Tin kiểm tra TTL', target: 'vi' });
+  assert.equal(getCalls(), 1);
+  assert.equal(stillValid.cached, true);
+
+  // Quá hạn trực tiếp trong RAM (giả lập đồng hồ chạy thêm 2 ngày nữa -> 8 ngày tuổi) -> bị bỏ qua và dịch lại
+  vm.runInContext('const _origNow = Date.now; Date.now = () => _origNow() + 2 * 24 * 60 * 60 * 1000;', freshReload.context);
+  const liveExpired = await freshReload.send({ type: 'translate', text: 'Tin kiểm tra TTL', target: 'vi' });
+  assert.equal(getCalls(), 2);
+  assert.equal(liveExpired.cached, undefined);
+
+  // Quá hạn khi tải từ storage (8 ngày tuổi) -> bỏ qua và dịch lại
+  for (const [k, v] of Object.entries(sharedLocal.worktransResultCacheV1)) {
+    sharedLocal.worktransResultCacheV1[k] = { v: v.v, c: Date.now() - 8 * 24 * 60 * 60 * 1000 };
+  }
+  const expiredReload = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const trExpired = await expiredReload.send({ type: 'translate', text: 'Tin kiểm tra TTL', target: 'vi' });
+  assert.equal(getCalls(), 3);
+  assert.equal(trExpired.cached, undefined);
+});
+
+test('TC-CACHE-008: cache enforces 500-entry LRU cap while keeping recently accessed entries', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const first = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  await first.send({ type: 'translate', text: 'Tin được đọc lại', target: 'vi' });
+  assert.equal(getCalls(), 1);
+
+  // Chèn thêm 499 mục mới sau đó để tổng đúng 500 mục và "Tin được đọc lại" nằm ở đầu (cũ nhất).
+  const now = Date.now();
+  for (let i = 0; i < 499; i++) sharedLocal.worktransResultCacheV1[`pad_${i}`] = { v: `v${i}`, c: now };
+
+  const second = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const touched = await second.send({ type: 'translate', text: 'Tin được đọc lại', target: 'vi' });
+  assert.equal(touched.cached, true);
+  assert.equal(getCalls(), 1);
+
+  // Thêm mục thứ 501 -> đẩy pad_0 (ít dùng nhất), giữ nguyên "Tin được đọc lại" và tổng = 500.
+  await second.send({ type: 'translate', text: 'Tin thứ 501', target: 'vi' });
+  assert.equal(getCalls(), 2);
+  const keys = Object.keys(sharedLocal.worktransResultCacheV1);
+  assert.equal(keys.length, 500);
+  assert.equal(keys.includes('pad_0'), false);
+  assert.equal(keys.includes('pad_498'), true);
+
+  const third = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const stillHot = await third.send({ type: 'translate', text: 'Tin được đọc lại', target: 'vi' });
+  assert.equal(stillHot.cached, true);
+  assert.equal(getCalls(), 2);
+});
+
+test('TC-CACHE-010: missing or failing chrome.storage.local falls back gracefully without breaking translate, summarize, or suggest', async () => {
+  const { mockFetch } = makeCacheTestMock();
+  // 1. storage.local ném lỗi trên cả get và set
+  const throwingApp = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi');
+  throwingApp.context.chrome.storage.local = {
+    get: async () => { throw new Error('QuotaExceededError'); },
+    set: async () => { throw new Error('QuotaExceededError'); },
+  };
+  assert.equal((await throwingApp.send({ type: 'translate', text: 'Fallback test', target: 'vi' })).ok, true);
+  assert.equal((await throwingApp.send({ type: 'summarize', text: 'Fallback test', target: 'vi' })).ok, true);
+  assert.equal((await throwingApp.send({ type: 'suggest', text: 'Fallback test' })).ok, true);
+
+  // 2. storage.local không tồn tại (undefined)
+  const noLocalApp = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi');
+  delete noLocalApp.context.chrome.storage.local;
+  assert.equal((await noLocalApp.send({ type: 'translate', text: 'No local storage', target: 'vi' })).ok, true);
+  assert.equal((await noLocalApp.send({ type: 'summarize', text: 'No local storage', target: 'vi' })).ok, true);
+  assert.equal((await noLocalApp.send({ type: 'suggest', text: 'No local storage' })).ok, true);
+});
+
+test('TC-CACHE-011: Side Panel chat bypasses the persistent cache so identical turns always run live', async () => {
+  const sharedLocal = {};
+  const { mockFetch, getCalls } = makeCacheTestMock();
+  const app = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  const c1 = await app.send({ type: 'chat', message: 'Hello Worktrans', history: [], context: null });
+  const c2 = await app.send({ type: 'chat', message: 'Hello Worktrans', history: [], context: null });
+  assert.equal(c1.ok, true);
+  assert.equal(c2.ok, true);
+  assert.equal(getCalls(), 2, 'identical Side Panel chat turns must not be cached');
+});
+
+test('TC-CACHE-012: stored cache keys are 32-char hex SHA-256 digests and contain no raw API keys', async () => {
+  const sharedLocal = {};
+  const { mockFetch } = makeCacheTestMock();
+  const app = loadBackground({ ...cacheBaseCfg }, mockFetch, true, 'vi', undefined, undefined, sharedLocal);
+  await app.send({ type: 'translate', text: 'Kiểm tra chữ ký hash', target: 'vi' });
+  const bucket = sharedLocal.worktransResultCacheV1;
+  assert.ok(bucket && typeof bucket === 'object');
+  const keys = Object.keys(bucket);
+  assert.equal(keys.length, 1);
+  assert.match(keys[0], /^[0-9a-f]{32}$/);
+  assert.equal(JSON.stringify(sharedLocal).includes(cacheBaseCfg.openaiApiKey), false);
 });

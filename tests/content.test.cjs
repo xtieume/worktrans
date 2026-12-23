@@ -1104,3 +1104,41 @@ test('remounting composer keeps a single beforetoggle listener on freePopover an
   await translateButton(page).click();
   await page.waitForFunction(n => window.resizeDisconnects > n, beforeDisconnects);
 });
+
+test('TC-CACHE-009: cached auto-translations skip rate-limit drain delay while uncached calls retain spacing', async t => {
+  const runBatch = async (count, cachedFlag) => {
+    const html = Array.from({ length: count }, (_, i) => message(i + 1, `確認お願いします ${i + 1}。`)).join('');
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<!doctype html><base href="https://chat.example.test/">' + html);
+      await page.evaluate(isCached => {
+        window.chrome = {
+          i18n: { getUILanguage: () => 'vi' },
+          storage: {
+            sync: { get: (d, cb) => cb({ ...d, uiLang: 'vi', targetLang: 'vi', engine: 'zai', autoTranslate: true }) },
+            onChanged: { addListener() {} },
+          },
+          runtime: {
+            sendMessage(msg, cb) {
+              cb(isCached ? { ok: true, translated: `Đã dịch: ${msg.text}`, cached: true } : { ok: true, translated: `Đã dịch: ${msg.text}` });
+            },
+          },
+        };
+      }, cachedFlag);
+      await page.addStyleTag({ path: path.resolve(__dirname, '../dropdown.css') });
+      await page.addStyleTag({ path: path.resolve(__dirname, '../content.css') });
+      await page.addScriptTag({ path: path.resolve(__dirname, '../i18n.js') });
+      const started = Date.now();
+      await page.addScriptTag({ path: path.resolve(__dirname, '../content.js') });
+      await page.waitForFunction(n => document.querySelectorAll('.cwt-translated-text').length === n, count);
+      return Date.now() - started;
+    } finally {
+      await page.close();
+    }
+  };
+  // 4 tin từ cache phải hiện tức thì (< 600ms); 3 tin chưa cache phải giữ nhịp 500ms (>= 900ms).
+  const cachedMs = await runBatch(4, true);
+  assert.ok(cachedMs < 600, `cached auto-translate took ${cachedMs}ms instead of skipping 500ms gaps`);
+  const uncachedMs = await runBatch(3, false);
+  assert.ok(uncachedMs >= 900, `uncached auto-translate took ${uncachedMs}ms instead of keeping 500ms rate-limit gap`);
+});

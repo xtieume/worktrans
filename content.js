@@ -185,12 +185,16 @@
     await null; // đợi scan đẩy hết cả lượt vào stack rồi mới bắt đầu lấy từ cuối
     while (pending.length) {
       const { fn, resolve, reject } = pending.pop();
+      let fromCache = false;
       try {
-        resolve(await fn());
+        const result = await fn();
+        fromCache = Boolean(result?.fromCache);
+        resolve(result);
       } catch (err) {
         reject(err);
       }
-      const gap = ['zai', 'compat'].includes(settings.engine) ? ENDPOINT_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0;
+      // Kết quả lấy từ cache không gọi API nên bỏ qua độ trễ chống rate-limit để hiện tức thì khi reload.
+      const gap = fromCache ? 0 : (['zai', 'compat'].includes(settings.engine) ? ENDPOINT_REQUEST_GAP_MS : settings.engine === 'google' ? GOOGLE_REQUEST_GAP_MS : 0);
       if (gap) await new Promise(r => setTimeout(r, gap));
     }
     draining = false;
@@ -394,7 +398,7 @@
     if (!text) return null;
     const items = [...header, ...links.values()].map(item => typeof item === 'string' ? item : [item.href, item.label, item.name, !!item.preview]);
     const sourceKey = JSON.stringify([text, context, items]);
-    if (cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return cached;
+    if (cached?.lang === target && cached.sourceKey === sourceKey && cached.node.isConnected) return { ...cached, fromCache: true };
 
     // chỉ disable/xoay khi request đang chạy, để lúc còn xếp hàng vẫn bấm tay được
     const btn = messageEl.querySelector('.cwt-translate-btn');
@@ -414,7 +418,7 @@
     const node = buildTranslatedNode(pre, restoreLinkLines(restoreLineBreaks(res.translated, text), text), links, header);
     node.style.display = 'none';
     pre.insertAdjacentElement('beforebegin', node);
-    const entry = { node, lang: target, sourceKey };
+    const entry = { node, lang: target, sourceKey, fromCache: Boolean(res.cached) };
     translateCache.set(messageEl, entry);
     return entry;
   }

@@ -546,19 +546,127 @@ function sendToAi(cfg, prompt, maxRetries) {
   return ENDPOINTS[endpointId]?.protocol ? translateWithEndpoint(prompt, getEndpoint(cfg), maxRetries) : null;
 }
 
+// Cache kết quả dịch / tóm tắt / gợi ý trả lời theo chữ ký SHA-256 trong chrome.storage.local
+// (LRU tối đa 500 mục, TTL 7 ngày). Mọi thay đổi nội dung, ngữ cảnh, ngôn ngữ hoặc engine/model đều đổi chữ ký.
+const RESULT_CACHE_KEY = 'worktransResultCacheV1';
+const RESULT_CACHE_SCHEMA = 1;
+const RESULT_CACHE_MAX = 500;
+const RESULT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const resultCache = new Map(); // hash -> { v, c }
+const resultCacheInFlight = new Map(); // hash -> Promise<value>
+let resultCacheLoaded = null;
+let resultCacheWritePending = false;
+let resultCacheWriteChain = Promise.resolve();
+
+function engineCacheSignature(cfg) {
+  const endpointId = getEndpointId(cfg);
+  if (!endpointId) return ['google'];
+  const spec = ENDPOINTS[endpointId];
+  const model = spec.modelField ? (cfg[spec.modelField] || spec.defaultModel || '').trim() : '';
+  const effort = spec.effortField ? (cfg[spec.effortField] || '') : '';
+  const baseUrl = spec.urlField ? (cfg[spec.urlField] || spec.defaultUrl || '').trim() : '';
+  const hasKey = spec.keyField ? Boolean(cfg[spec.keyField]) : true;
+  return [endpointId, model, effort, baseUrl, hasKey];
+}
+
+async function hashCacheKey(parts) {
+  const bytes = new TextEncoder().encode(JSON.stringify([RESULT_CACHE_SCHEMA, ...parts]));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest).subarray(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cloneCachedValue(value) {
+  return Array.isArray(value) ? value.map(item => (item && typeof item === 'object' ? { ...item } : item)) : value;
+}
+
+function loadResultCache() {
+  if (!resultCacheLoaded) {
+    resultCacheLoaded = (async () => {
+      let stored = null;
+      try { stored = await chrome.storage?.local?.get?.(RESULT_CACHE_KEY); } catch { return; }
+      const raw = stored?.[RESULT_CACHE_KEY];
+      if (!raw || typeof raw !== 'object') return;
+      const now = Date.now();
+      for (const [key, entry] of Object.entries(raw)) {
+        if (!entry || typeof entry !== 'object' || typeof entry.c !== 'number') continue;
+        if (now - entry.c > RESULT_CACHE_TTL_MS) continue;
+        resultCache.set(key, { v: entry.v, c: entry.c });
+      }
+      while (resultCache.size > RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value);
+    })();
+  }
+  return resultCacheLoaded;
+}
+
+function flushResultCache() {
+  if (!chrome.storage?.local?.set || resultCacheWritePending) return resultCacheWriteChain;
+  resultCacheWritePending = true;
+  resultCacheWriteChain = resultCacheWriteChain.then(async () => {
+    resultCacheWritePending = false;
+    try {
+      await chrome.storage.local.set({ [RESULT_CACHE_KEY]: Object.fromEntries(resultCache) });
+    } catch {
+      /* bộ nhớ cục bộ không sẵn sàng: tiếp tục chạy bình thường bằng cache RAM */
+    }
+  });
+  return resultCacheWriteChain;
+}
+
+async function withResultCache(parts, compute) {
+  await loadResultCache();
+  const key = await hashCacheKey(parts);
+  const now = Date.now();
+  const hit = resultCache.get(key);
+  if (hit) {
+    if (now - hit.c <= RESULT_CACHE_TTL_MS) {
+      resultCache.delete(key);
+      resultCache.set(key, hit);
+      flushResultCache();
+      return { value: cloneCachedValue(hit.v), cached: true };
+    }
+    resultCache.delete(key);
+    flushResultCache();
+  }
+  if (resultCacheInFlight.has(key)) {
+    return { value: cloneCachedValue(await resultCacheInFlight.get(key)), cached: true };
+  }
+  const pending = (async () => {
+    const value = await compute();
+    const ts = Date.now();
+    for (const [k, entry] of resultCache) {
+      if (ts - entry.c > RESULT_CACHE_TTL_MS) resultCache.delete(k);
+    }
+    resultCache.delete(key);
+    resultCache.set(key, { v: cloneCachedValue(value), c: ts });
+    while (resultCache.size > RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value);
+    await flushResultCache();
+    return value;
+  })().finally(() => {
+    resultCacheInFlight.delete(key);
+  });
+  resultCacheInFlight.set(key, pending);
+  return { value: cloneCachedValue(await pending), cached: false };
+}
+
 // Tự chạy cho từng tin nên không thử lại khi bị giới hạn tốc độ. Kiểm tra lại công tắc phòng khi trang còn giữ cấu hình cũ.
-async function handleSuggest(text, context) {
+async function handleSuggestWithMeta(text, context) {
   const cfg = await loadSettings();
   if (cfg.useContext === false) context = undefined;
   if (!cfg.suggestReplies || await missingSetup(cfg)) throw new UiError('suggestNeedsAi');
   Object.assign(cfg, resolveLangs(cfg, chrome.i18n.getUILanguage()));
   const replyLang = cfg.replyLang || otherLang(cfg.targetLang);
-  const prompt = buildSuggestPrompt(text, context, replyLang, cfg.targetLang);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const suggestions = parseSuggestions(await sendToAi(cfg, prompt, 0), `${text}\n${context || ''}`, replyLang, cfg.targetLang);
-    if (suggestions.length) return suggestions;
-  }
-  throw new UiError('errSuggestFormat');
+  const { value: suggestions, cached } = await withResultCache(
+    ['suggest', engineCacheSignature(cfg), replyLang, cfg.targetLang, text, context || ''],
+    async () => {
+      const prompt = buildSuggestPrompt(text, context, replyLang, cfg.targetLang);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const parsed = parseSuggestions(await sendToAi(cfg, prompt, 0), `${text}\n${context || ''}`, replyLang, cfg.targetLang);
+        if (parsed.length) return parsed;
+      }
+      throw new UiError('errSuggestFormat');
+    },
+  );
+  return { suggestions, cached };
 }
 
 // Đoán ngôn ngữ của đoạn chữ từ hệ chữ, không gửi đi đâu.
@@ -622,39 +730,49 @@ async function handleQuickTranslate(text, explicitTarget) {
 }
 
 // mode 'summarize': tóm tắt thay vì dịch, chỉ engine AI làm được
-async function handleTranslate(text, target, context, mode) {
+async function handleTranslateWithMeta(text, target, context, mode) {
   const cfg = await loadSettings();
   if (cfg.useContext === false) context = undefined;
   const summarize = mode === 'summarize';
-  function send(prompt) {
-    const answer = sendToAi(cfg, prompt);
-    if (answer) return answer;
-    if (summarize) throw new UiError('errSummaryNeedsAi');
-    // ponytail: Google Translate không nhận được bối cảnh, muốn dịch theo ngữ cảnh thì dùng engine AI
-    usesGoogle = true;
-    return withRateLimitRetry(() => translateWithGoogle(text, target));
-  }
-  let usesGoogle = false;
-  let result = await send(buildPrompt(text, target, context, summarize));
-  if (usesGoogle) return result; // không nhận prompt nên gửi lại cũng ra đúng kết quả cũ
+  const { value: translated, cached } = await withResultCache(
+    [summarize ? 'summarize' : 'translate', engineCacheSignature(cfg), target, text, context || ''],
+    async () => {
+      function send(prompt) {
+        const answer = sendToAi(cfg, prompt);
+        if (answer) return answer;
+        if (summarize) throw new UiError('errSummaryNeedsAi');
+        // ponytail: Google Translate không nhận được bối cảnh, muốn dịch theo ngữ cảnh thì dùng engine AI
+        usesGoogle = true;
+        return withRateLimitRetry(() => translateWithGoogle(text, target));
+      }
+      let usesGoogle = false;
+      let result = await send(buildPrompt(text, target, context, summarize));
+      if (usesGoogle) return result; // không nhận prompt nên gửi lại cũng ra đúng kết quả cũ
 
-  // Sai ngôn ngữ: gửi lại tối đa 2 lần trên cùng engine.
-  // Dịch thì bỏ context (thứ kéo model về ngôn ngữ nguồn). Tóm tắt thì dịch các gạch đầu dòng đã có, không tóm tắt lại.
-  for (let retry = 0; retry < 2 && wrongScript(result, target); retry++) {
-    const prompt = buildPrompt(summarize ? result : text, target);
-    if (summarize) prompt.system += ` Translate every bullet into ${LANG_NAMES[target]}. Keep the bullet list and all questions. Do not summarize again.`;
-    result = await send(prompt);
-  }
-  if (wrongScript(result, target)) {
-    throw new UiError('errWrongLanguage', { lang: target });
-  }
-  if (!hasStrayCjk(result, text, target)) return result;
+      // Sai ngôn ngữ: gửi lại tối đa 2 lần trên cùng engine.
+      // Dịch thì bỏ context (thứ kéo model về ngôn ngữ nguồn). Tóm tắt thì dịch các gạch đầu dòng đã có, không tóm tắt lại.
+      for (let retry = 0; retry < 2 && wrongScript(result, target); retry++) {
+        const prompt = buildPrompt(summarize ? result : text, target);
+        if (summarize) prompt.system += ` Translate every bullet into ${LANG_NAMES[target]}. Keep the bullet list and all questions. Do not summarize again.`;
+        result = await send(prompt);
+      }
+      if (wrongScript(result, target)) {
+        throw new UiError('errWrongLanguage', { lang: target });
+      }
+      if (!hasStrayCjk(result, text, target)) return result;
 
-  // Kết quả vẫn đọc được nên chỉ thử lại một lần, lỗi hay không khá hơn thì giữ bản đầu.
-  const prompt = buildPrompt(text, target, context, summarize);
-  prompt.system += ` Never add Chinese, Japanese or Korean words that are not in "message".`;
-  const again = await send(prompt).catch(() => result);
-  return hasStrayCjk(again, text, target) || wrongScript(again, target) ? result : again;
+      // Kết quả vẫn đọc được nên chỉ thử lại một lần, lỗi hay không khá hơn thì giữ bản đầu.
+      const prompt = buildPrompt(text, target, context, summarize);
+      prompt.system += ` Never add Chinese, Japanese or Korean words that are not in "message".`;
+      const again = await send(prompt).catch(() => result);
+      return hasStrayCjk(again, text, target) || wrongScript(again, target) ? result : again;
+    },
+  );
+  return { translated, cached };
+}
+
+async function handleTranslate(text, target, context, mode) {
+  return (await handleTranslateWithMeta(text, target, context, mode)).translated;
 }
 
 const CHAT_MAX_CONTEXT_CHARS = 24000;
@@ -753,13 +871,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     }
     if (msg.type === 'cli-status') return checkCliReady(msg.config).then(() => ({ ok: true }));
     if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
-    if (msg.type === 'suggest') return { ok: true, suggestions: await handleSuggest(msg.text, msg.context) };
+    if (msg.type === 'suggest') {
+      const { suggestions, cached } = await handleSuggestWithMeta(msg.text, msg.context);
+      return cached ? { ok: true, suggestions, cached: true } : { ok: true, suggestions };
+    }
     if (msg.type === 'quick-translate') return { ok: true, ...await handleQuickTranslate(msg.text, msg.target) };
     if (msg.type === 'chat') return { ok: true, ...await handleChat(msg.message, msg.history, msg.context) };
-    const translated = msg.type === 'api-test'
-      ? await testTranslation(msg.config)
-      : await handleTranslate(msg.text, msg.target, msg.context, msg.type);
-    return { ok: true, translated };
+    if (msg.type === 'api-test') return { ok: true, translated: await testTranslation(msg.config) };
+    const { translated, cached } = await handleTranslateWithMeta(msg.text, msg.target, msg.context, msg.type);
+    return cached ? { ok: true, translated, cached: true } : { ok: true, translated };
   })
     .then(sendResponse)
     .catch(err => sendResponse({ ok: false, error: String(err.message || err), errorKey: err.key, errorParams: err.params,
