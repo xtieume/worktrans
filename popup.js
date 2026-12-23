@@ -258,10 +258,10 @@ $('effort').addEventListener('change', () => {
 let checkedCli = null;
 async function checkCli(cli) {
   checkedCli = cli;
-  const res = await chrome.runtime.sendMessage({ type: 'cli-status', config: settings });
-  if (currentEndpoint()?.cli !== cli || res?.ok || $('apiStatus').textContent) return;
-  showApiError(res || new UiError('errNoResponse'));
-  showTestLine(['errPlain', { error: uiErrorParam(res || new UiError('errNoResponse')) }], 'error');
+  const res = await askBackground({ type: 'cli-status', config: settings }).catch(err => err);
+  if (currentEndpoint()?.cli !== cli || res.ok || $('apiStatus').textContent) return;
+  showApiError(res);
+  showTestLine(['errPlain', { error: uiErrorParam(res) }], 'error');
 }
 
 function showTestLine(text, state = '') {
@@ -402,8 +402,7 @@ async function runApiAction(type) {
     });
     showApiStatus([needsModel ? 'testing' : 'loadingModels']);
     if (needsModel) showTestLine(['testing']);
-    const res = await chrome.runtime.sendMessage({ type, config });
-    if (!res) throw new UiError('errNoResponse');
+    const res = await askBackground({ type, config });
     if (!res.ok) throw res;
     if (needsModel) {
       const result = ['testOk', { sample: testSample(config.targetLang), result: res.translated }];

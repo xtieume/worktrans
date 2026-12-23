@@ -47,6 +47,23 @@ async function chooseEngine(page, value) {
 
 const text = (page, id) => page.locator('#' + id).innerText();
 
+test('a missing background is asked once more, then explained in the interface language', async t => {
+  const { page } = await open(t, { stored: { ...CUSTOM, uiLang: 'vi' } });
+  const run = failures => page.evaluate(async failures => {
+    let calls = 0;
+    chrome.runtime.sendMessage = async () => {
+      if (++calls <= failures) throw new Error('Could not establish connection. Receiving end does not exist.');
+      return { ok: true, translated: 'Chào buổi sáng' };
+    };
+    await runApiAction('api-test');
+    return { calls, status: document.getElementById('apiStatus').textContent };
+  }, failures);
+  const recovered = await run(1);
+  assert.equal(recovered.calls, 2);
+  assert.match(recovered.status, /Chào buổi sáng/);
+  assert.deepEqual(await run(9), { calls: 2, status: 'Không nhận được phản hồi. Hãy tải lại extension rồi thử lại.' });
+});
+
 test('the test button saves unsaved fields and shows the returned translation', async t => {
   const { page, app } = await open(t, { stored: CUSTOM });
   await page.fill('#apiKey', 'new-key');

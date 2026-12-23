@@ -486,8 +486,7 @@ async function sendChat(explicitText = null, explicitContext = undefined) {
   await saveSessionMessages();
 
   try {
-    const res = await chrome.runtime.sendMessage({ type: 'chat', message: text, history, context });
-    if (!res) throw new UiError('errNoResponse');
+    const res = await askBackground({ type: 'chat', message: text, history, context });
     if (!res.ok) throw res;
     messages.push({
       id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + 1),

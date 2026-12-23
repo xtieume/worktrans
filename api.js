@@ -204,3 +204,19 @@ function normalizeApiBaseUrl(value, example = ENDPOINTS.custom.urlExample) {
   url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '').replace(/\/v1\/messages$/, '/v1');
   return url.href.replace(/\/+$/, '');
 }
+
+// Popup và Side Panel hỏi background. Chrome báo "Receiving end does not exist" khi background chưa chạy:
+// tin chưa tới nơi nên gửi lại một lần là an toàn, vẫn không được thì nhắc tải lại extension.
+async function askBackground(message, retry = true) {
+  try {
+    const res = await chrome.runtime.sendMessage(message);
+    if (res) return res;
+  } catch (err) {
+    if (!/receiving end does not exist/i.test(err?.message)) throw err;
+    if (retry) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return askBackground(message, false);
+    }
+  }
+  throw new UiError('errNoResponse');
+}
