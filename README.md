@@ -13,9 +13,9 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
 
-[Xem video có âm thanh (24 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4)
+[Xem video có âm thanh (24 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@3310265bed0188d6c27e7130134e8f14e52a652e/docs/worktrans-demo-vi.mp4)
 
 </div>
 
