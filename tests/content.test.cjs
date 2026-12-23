@@ -749,7 +749,8 @@ test('quick translation shows the language the background chose', async t => {
   await page.locator('.cwt-free-btn').click();
   await page.fill('.cwt-free-input', 'Mai tôi gửi');
   await page.getByText('明日送ります。').waitFor();
-  assert.match(await page.locator('.cwt-free-label').innerText(), /ja/);
+  assert.equal(await page.locator('.cwt-free-label .cwt-compose-label-text').innerText(), 'Bản dịch');
+  assert.equal(await page.locator('.cwt-free-label .cwt-lang-badge').innerText(), 'Tiếng Nhật');
   assert.deepEqual(await requests(page), [{ type: 'quick-translate', text: 'Mai tôi gửi' }]);
 });
 
@@ -829,6 +830,42 @@ test('composer action buttons stay single-line and collapse cleanly to icons in 
     assert.ok(b.rect.height <= 32, `narrow height ${b.rect.height}`);
     assert.ok(b.title.length > 0 && b.ariaLabel.length > 0);
   }
+});
+
+test('draft preview and quick translate display a localized language badge instead of raw language code', async t => {
+  const html = `
+    <div id="_chatSendArea">
+      <div style="display:flex;align-items:center;">
+        <div><div><button data-testid="timeline_send-message-button">Send</button></div></div>
+      </div>
+      <textarea id="_chatText"></textarea>
+    </div>
+  `;
+  const page = await fixture(t, html, false, { uiLang: 'vi', targetLang: 'vi', replyLang: 'ja', autoTranslate: false });
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = (msg, cb) => {
+      window.requests.push(msg);
+      if (msg.type === 'quick-translate') return cb({ ok: true, target: 'ja', translated: 'おはようございます。' });
+      return cb({ ok: true, translated: msg.target === 'ja' ? 'ありがとうございます。' : 'Cảm ơn bạn.' });
+    };
+  });
+  await page.locator('#_chatText').fill('Cảm ơn bạn.');
+  await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-compose-label-text').innerText(), 'Bản dịch');
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-lang-badge').innerText(), 'Tiếng Nhật');
+  assert.doesNotMatch(await page.locator('.cwt-compose-panel .cwt-compose-label').innerText(), /\(ja\)/i);
+
+  // Đổi sang giao diện tiếng Anh -> badge tự chuyển sang "Japanese"
+  await page.evaluate(() => window.changeSettings({ uiLang: { oldValue: 'vi', newValue: 'en' } }));
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-compose-label-text').innerText(), 'Translation');
+  assert.equal(await page.locator('.cwt-compose-panel .cwt-lang-badge').innerText(), 'Japanese');
+
+  // Dịch nhanh cũng hiển thị badge ngôn ngữ
+  await page.locator('.cwt-free-btn').click();
+  await page.locator('.cwt-free-input').fill('Good morning');
+  await page.locator('.cwt-free-popover .cwt-lang-badge:not([hidden])').waitFor();
+  assert.equal(await page.locator('.cwt-free-popover .cwt-compose-label-text').innerText(), 'Translation');
+  assert.equal(await page.locator('.cwt-free-popover .cwt-lang-badge').innerText(), 'Japanese');
 });
 
 test('turning summaries off hides every summary button at once and turning them on brings them back', async t => {

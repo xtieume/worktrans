@@ -1019,6 +1019,36 @@ test('chat over CLI supports quota failover and reports the actual provider, mod
   assert.equal(app.session.cliFailoverStatus.fallback, 'claude');
 });
 
+test('Cursor CLI translates with auto default model and supports failover from Claude Code', async () => {
+  const calls = [];
+  const app = loadBackground({
+    engine: 'cli',
+    cliProvider: 'claude',
+    cliFailover: true,
+    cliFallbacks: ['cursor'],
+  }, undefined, true, 'vi', request => {
+    calls.push([request.cli, request.op, request.model]);
+    if (request.op === 'status') return { ok: true };
+    if (request.cli === 'claude') return { ok: false, code: 'limit' };
+    return { ok: true, text: 'Chào buổi sáng.' };
+  });
+  const res = await app.send({ type: 'chat', message: 'Good morning.', history: [], context: null });
+  assert.deepEqual({ ...res }, {
+    ok: true,
+    reply: 'Chào buổi sáng.',
+    provider: 'Cursor',
+    model: 'auto',
+    fallbackFrom: 'Claude Code',
+  });
+  assert.deepEqual(calls, [['claude', 'run', 'haiku'], ['cursor', 'status', undefined], ['cursor', 'run', 'auto']]);
+
+  const missingCursor = loadBackground({ engine: 'cli', cliProvider: 'cursor' }, undefined, true, 'vi', () => ({ ok: false, code: 'no-cli' }));
+  const err = await missingCursor.send({ type: 'cli-status', config: { engine: 'cli', cliProvider: 'cursor' } });
+  assert.equal(err.ok, false);
+  assert.equal(err.errorKey, 'errCliMissing');
+  assert.equal(err.errorParams.install, 'curl https://cursor.com/install -fsS | bash');
+});
+
 test('all prompt paths enforce preserving proper names with parenthetical romaji for Latin targets and no literal or Sino-Vietnamese translation', async () => {
   const captured = [];
   const app = loadBackground({

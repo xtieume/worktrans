@@ -83,7 +83,8 @@ test('empty state shows concise title, two shortcuts, and 1-row header controls'
   assert.equal(await page.locator('#emptyState h1').innerText(), 'Hỏi Worktrans');
   await page.getByRole('button', { name: /Tóm tắt trang này/ }).waitFor();
   await page.getByRole('button', { name: /Giải thích đoạn đã chọn/ }).waitFor();
-  assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
+  assert.equal(await page.locator('#enterToSend').isChecked(), false);
+  assert.equal(await page.locator('#composerHint').innerText(), 'Shift+Enter gửi · Enter xuống dòng');
   const headerRect = await page.locator('#chatView .sp-header').boundingBox();
   assert.ok(headerRect.height <= 48, `header stayed compact (${headerRect.height}px)`);
 });
@@ -133,8 +134,12 @@ test('the engine button opens the tool screen, and Back returns one level at a t
 
 test('plain chat sends no web context, displays provider label, persists to session, and resets on New chat', async t => {
   const { page, state } = await openPanel(t);
-  await page.fill('#chatInput', 'Xin chào Worktrans');
+  await page.fill('#chatInput', 'Xin chào');
   await page.locator('#chatInput').press('Enter');
+  assert.equal((await state()).sent.length, 0, 'Enter inserts a newline by default');
+  assert.equal(await page.locator('#chatInput').inputValue(), 'Xin chào\n');
+  await page.fill('#chatInput', 'Xin chào Worktrans');
+  await page.locator('#chatInput').press('Shift+Enter');
   await page.getByText('Xin chào! Tôi có thể giúp gì?').waitFor();
   const s1 = await state();
   assert.equal(s1.sent.length, 1);
@@ -143,6 +148,16 @@ test('plain chat sends no web context, displays provider label, persists to sess
   assert.equal(s1.sent[0].context, null);
   assert.equal(await page.locator('.sp-meta-model').innerText(), 'Claude Code · haiku');
   assert.equal(s1.session.sidePanelChat.length, 2);
+
+  // Tick "Enter để gửi": đảo ngược sang Enter gửi, Shift+Enter xuống dòng và lưu lại
+  await page.locator('#enterToSend').check();
+  assert.equal((await state()).stored.chatEnterToSend, true);
+  assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
+  await page.fill('#chatInput', 'Dòng 1');
+  await page.locator('#chatInput').press('Shift+Enter');
+  assert.equal((await state()).sent.length, 1, 'Shift+Enter inserts a newline when Enter to send is checked');
+  await page.locator('#chatInput').press('Enter');
+  await page.waitForFunction(() => sp.sent.length === 2);
 
   const reopened = await openPanel(t, { session: s1.session });
   await reopened.page.getByText('Xin chào! Tôi có thể giúp gì?').waitFor();
@@ -166,7 +181,7 @@ test('context chips attach selection or page, can be removed before sending, and
 
   await page.locator('#attachSelection').click();
   assert.equal(await pressed('#attachSelection'), 'false');
-  assert.equal(await page.locator('#composerHint').innerText(), 'Enter gửi · Shift+Enter xuống dòng');
+  assert.equal(await page.locator('#composerHint').innerText(), 'Shift+Enter gửi · Enter xuống dòng');
 
   await page.locator('#attachSelection').click();
   await page.locator('#attachPage').click();

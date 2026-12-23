@@ -41,10 +41,11 @@ const ENDPOINTS = {
 };
 // CLI chính chủ trên máy, dùng đăng nhập sẵn có của nó qua native/host.mjs. Không có key, không có địa chỉ.
 // Model mặc định là loại nhanh, rẻ.
-const CLI_PROVIDERS = ['claude', 'codex'];
+const CLI_PROVIDERS = ['claude', 'codex', 'cursor'];
 Object.assign(ENDPOINTS, {
   'cli-claude': { name: 'Claude Code', effortField: 'cliClaudeEffort', modelField: 'cliClaudeModel', defaultModel: 'haiku', cli: 'claude' },
   'cli-codex': { name: 'Codex', effortField: 'cliCodexEffort', modelField: 'cliCodexModel', defaultModel: 'gpt-6-luna', cli: 'codex' },
+  'cli-cursor': { name: 'Cursor', modelField: 'cliCursorModel', defaultModel: 'auto', cli: 'cursor' },
 });
 const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
@@ -62,6 +63,7 @@ const DEFAULT_SETTINGS = {
   cliProvider: 'claude',
   cliFailover: false,
   cliFallbacks: [],
+  chatEnterToSend: false,
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
   zaiDefaultsVersion: 0,
   langDefaults: false,

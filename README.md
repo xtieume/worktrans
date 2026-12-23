@@ -13,7 +13,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 8 công cụ và chat AI ở thanh bên"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
 
 [Xem video có âm thanh (24 giây)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-vi.mp4)
 
@@ -29,8 +29,8 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 - **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Đề xuất các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn.
 - **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ, kèm bản dịch ngược để đối chiếu ý.
 - **Dịch nhanh.** Dịch nhanh đoạn chữ bất kỳ trong khung riêng, không đụng tới ô chat.
-- **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, lịch sử tự xóa khi đóng Chrome.
-- **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
+- **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, mặc định `Enter` xuống dòng và `Shift+Enter` gửi (có ô tích **Enter để gửi** ngay trên khung nhập), lịch sử tự xóa khi đóng Chrome.
+- **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex, Cursor) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
 - **Giao diện sáng/tối & 7 ngôn ngữ dịch.** Dịch Việt, Anh, Nhật, Trung (giản thể), Hàn, Pháp và Thái. Giao diện hỗ trợ Tiếng Việt, English và 日本語.
 
 <p align="center">
@@ -78,15 +78,16 @@ Khi chưa chọn thủ công, hai ô ngôn ngữ tự đi theo ngôn ngữ giao 
 
 ### Tài khoản trên máy
 
-Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ tài khoản còn lại có được phép nhận nội dung thay thế hay không.
+Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude Code**, **Codex**, **Cursor**), không cần API key. Có thể bật **Tự chuyển khi hết hạn mức** và chỉ định rõ các tài khoản khác có được phép nhận nội dung thay thế hay không.
 
 1. Cài [Node.js](https://nodejs.org) 22 trở lên.
 2. Cài ít nhất một công cụ rồi đăng nhập trong Terminal (macOS) hoặc PowerShell / Command Prompt (Windows):
 
-   | Công cụ | Cài (macOS & Windows) | Đăng nhập |
+   | Công cụ | Cài đặt | Đăng nhập |
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
+   | Cursor | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Mở Terminal tại thư mục extension đã nạp vào Chrome, chạy một lần:
 

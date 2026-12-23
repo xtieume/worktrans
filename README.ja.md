@@ -13,7 +13,7 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、8 つのエンジン、サイドパネルの AI チャット"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
 
 [音声付きの動画を見る（24 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-ja.mp4)
 
@@ -29,8 +29,8 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 - **返信の候補（初期設定はオフ、AI エンジンが必要）：** 他の人のメッセージの下に、下書き言語での返信案と自分の言語での意味を表示します。
 - **自分の言語で下書き：** 入力中に訳文と逆翻訳を確認できます。
 - **クイック翻訳：** チャット入力欄とは別のパネルで、好きな文章をすぐに翻訳できます。
-- **Chrome サイドパネルチャット：** どの Web ページからでも設定済みの AI とチャット可能。必要なときだけ**選択テキスト**や**このページ**を添付でき、履歴は Chrome セッション内だけに保持されます。
-- **選べる AI エンジン：** **オンライン / API**（Google 翻訳、Gemini、OpenAI、Anthropic 互換、OpenCode Go、OpenAI 互換）と**ローカルアカウント**（Claude Code、Codex）に対応。**利用上限で自動切替**や**推論レベル**も設定できます。
+- **Chrome サイドパネルチャット：** どの Web ページからでも設定済みの AI とチャット可能。必要なときだけ**選択テキスト**や**このページ**を添付でき、初期設定は `Enter` で改行・`Shift+Enter` で送信（入力欄の上にある **Enter で送信** チェックで切替可能）、履歴は Chrome セッション内だけに保持されます。
+- **選べる AI エンジン：** **オンライン / API**（Google 翻訳、Gemini、OpenAI、Anthropic 互換、OpenCode Go、OpenAI 互換）と**ローカルアカウント**（Claude Code、Codex、Cursor）に対応。**利用上限で自動切替**や**推論レベル**も設定できます。
 - **ライト/ダーク切替と 7 言語対応：** ベトナム語・英語・日本語・中国語（簡体字）・韓国語・フランス語・タイ語の翻訳に対応。表示言語は日本語・英語・ベトナム語から選べます。
 
 <p align="center">
@@ -78,15 +78,16 @@ Chrome ツールバーの Worktrans アイコン（またはサイドパネル�
 
 ### ローカルアカウント
 
-このパソコンでログイン済みのアカウント（**Claude Code**、**Codex**）を API キーなしで利用できます。**利用上限で自動切替**を有効にすると、許可したもう一方のアカウントへ自動で切り替えられます。
+このパソコンでログイン済みのアカウント（**Claude Code**、**Codex**、**Cursor**）を API キーなしで利用できます。**利用上限で自動切替**を有効にすると、許可した別のアカウントへ自動で切り替えられます。
 
 1. [Node.js](https://nodejs.org) 22 以降をインストールします。
 2. ツールを 1 つ以上インストールし、ターミナル（macOS）または PowerShell / コマンド プロンプト（Windows）でログインします。
 
-   | ツール | インストール（macOS / Windows） | ログイン |
+   | ツール | インストール | ログイン |
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
+   | Cursor | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Chrome に読み込んだ拡張機能フォルダーをターミナルで開き、一度だけ実行します。
 

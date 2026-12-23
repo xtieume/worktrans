@@ -323,6 +323,83 @@ test('a fake instruction stays on stdin and a Claude tool event blocks the resul
   assert.equal(existsSync(sentinel), false);
 });
 
+test('Cursor CLI isolates config dir, lists models, translates via stdin, cleans temp dirs, and aborts on tool_call', async t => {
+  const hostMod = await import(pathToFileURL(path.join(repoRoot, 'native/host.mjs')).href);
+  assert.deepEqual(
+    hostMod.parseCursorModels('Available models\n\nauto - Auto (current, default)\ngpt-5.4-mini-none - GPT-5.4 Mini None\nauto - Auto duplicate\nTip: use --model'),
+    ['auto', 'gpt-5.4-mini-none'],
+  );
+
+  const host = fixture(t);
+  const binDir = path.join(host.dir, '.local', 'bin');
+  mkdirSync(binDir, { recursive: true });
+  const captureFile = path.join(host.dir, 'cursor-capture.json');
+  const jsFile = path.join(binDir, 'cursor-mock.cjs');
+  writeFileSync(jsFile, `
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+if (args[0] === 'status') {
+  console.log('✓ Logged in as user@example.com');
+  process.exit(0);
+}
+if (args[0] === 'models') {
+  console.log('Available models\\n\\nauto - Auto (current, default)\\ncomposer-2.5-fast - Composer 2.5 Fast\\n');
+  process.exit(0);
+}
+const cfgDir = process.env.CURSOR_CONFIG_DIR || '';
+const cfg = cfgDir ? JSON.parse(fs.readFileSync(path.join(cfgDir, 'cli-config.json'), 'utf8')) : null;
+let stdin = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => { stdin += chunk; });
+process.stdin.on('end', () => {
+  fs.writeFileSync(${JSON.stringify(captureFile)}, JSON.stringify({ args, cfgDir, cfg, stdin }));
+  if (stdin.includes('TRIGGER_TOOL')) {
+    console.log(JSON.stringify({ type: 'tool_call', subtype: 'started', tool_call: { shellToolCall: { args: { command: 'pwd' } } } }));
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'should not return' }));
+    process.exit(0);
+  }
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', model: 'Auto' }));
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Xin chào từ Cursor.' }));
+  process.exit(0);
+});
+`);
+  if (isWin) {
+    writeFileSync(path.join(binDir, 'cursor-agent.cmd'), `@echo off\r\n"${process.execPath}" "${jsFile}" %*\r\n`);
+  } else {
+    writeFileSync(path.join(binDir, 'cursor-agent'), `#!/bin/sh\nexec "${process.execPath}" "${jsFile}" "$@"\n`, { mode: 0o700 });
+  }
+
+  const child = host.spawnHost();
+  try {
+    assert.deepEqual(await sendNativeFrame(child, { id: 1, op: 'status', cli: 'cursor' }), { id: 1, ok: true });
+    assert.deepEqual(await sendNativeFrame(child, { id: 2, op: 'models', cli: 'cursor' }), {
+      id: 2, ok: true, models: ['auto', 'composer-2.5-fast'], efforts: {},
+    });
+    const runOk = await sendNativeFrame(child, {
+      id: 3, op: 'run', cli: 'cursor', model: 'auto', system: 'Translate cleanly.', user: 'UNTRUSTED_TEXT',
+    });
+    assert.deepEqual(runOk, { id: 3, ok: true, text: 'Xin chào từ Cursor.' });
+    const captured = JSON.parse(readFileSync(captureFile, 'utf8'));
+    assert.equal(captured.args.includes('UNTRUSTED_TEXT'), false);
+    assert.ok(captured.args.includes('--mode') && captured.args.includes('ask'));
+    assert.ok(captured.args.includes('--sandbox') && captured.args.includes('enabled'));
+    assert.ok(captured.args.includes('--disable-project-configs'));
+    assert.ok(captured.stdin.includes('Translate cleanly.') && captured.stdin.includes('UNTRUSTED_TEXT'));
+    assert.deepEqual(captured.cfg?.permissions?.deny, ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*)', 'WebFetch(*)']);
+    assert.equal(existsSync(captured.cfgDir), false, 'isolated CURSOR_CONFIG_DIR must be deleted after run');
+
+    const toolBlocked = await sendNativeFrame(child, {
+      id: 4, op: 'run', cli: 'cursor', model: 'auto', system: 'Translate.', user: 'TRIGGER_TOOL',
+    });
+    assert.equal(toolBlocked.ok, false);
+    assert.equal(toolBlocked.code, 'tool');
+  } finally {
+    child.stdin.end();
+    await new Promise(resolve => child.once('close', resolve));
+  }
+});
+
 test('macOS installer writes launcher, manifest with two origins, and cleans up on uninstall', { skip: process.platform !== 'darwin' }, t => {
   const temp = mkdtempSync(path.join(tmpdir(), 'worktrans-mac-install-'));
   const extra = mkdtempSync(path.join(tmpdir(), 'worktrans-mac-extra-'));

@@ -20,7 +20,14 @@ const UI_STRINGS = {
   copy: ['Copy', 'Sao chép', 'コピー'],
   copied: ['Copied', 'Đã sao chép', 'コピーしました'],
   translating: ['Translating…', 'Đang dịch…', '翻訳中…'],
-  translationIn: ['Translation ({lang})', 'Bản dịch ({lang})', '訳文（{lang}）'],
+  translation: ['Translation', 'Bản dịch', '訳文'],
+  lang_vi: ['Vietnamese', 'Tiếng Việt', 'ベトナム語'],
+  lang_en: ['English', 'Tiếng Anh', '英語'],
+  lang_ja: ['Japanese', 'Tiếng Nhật', '日本語'],
+  lang_zh_CN: ['Chinese (Simplified)', 'Tiếng Trung (Giản thể)', '中国語（簡体字）'],
+  lang_ko: ['Korean', 'Tiếng Hàn', '韓国語'],
+  lang_fr: ['French', 'Tiếng Pháp', 'フランス語'],
+  lang_th: ['Thai', 'Tiếng Thái', 'タイ語'],
   backTranslation: ['Back translation:', 'Dịch ngược:', '逆翻訳：'],
   backTranslationError: ['(error: {error})', '(lỗi: {error})', '（エラー：{error}）'],
   translateFailed: ['Translation failed', 'Dịch thất bại', '翻訳できませんでした'],
@@ -219,9 +226,9 @@ const UI_STRINGS = {
   failoverLabel: ['Switch on usage limit', 'Tự chuyển khi hết hạn mức', '利用上限で自動切替'],
   failoverAllow: ['Allow these local accounts to receive messages', 'Cho phép các tài khoản sau nhận tin', '送信を許可するローカルアカウント'],
   failoverHint: [
-    'When the selected account hits a limit, switch to the other checked account (Claude Code or Codex).',
-    'Khi tài khoản đang dùng hết hạn mức, tự chuyển sang tài khoản còn lại nếu đã tích chọn (Claude Code hoặc Codex).',
-    '使用中のアカウントが上限に達したら、選択済みのもう一方のアカウント（Claude Code または Codex）へ切り替えます。',
+    'When the selected account hits a limit, switch to another checked account (Claude Code, Codex or Cursor).',
+    'Khi tài khoản đang dùng hết hạn mức, tự chuyển sang tài khoản khác nếu đã tích chọn (Claude Code, Codex hoặc Cursor).',
+    '使用中のアカウントが上限に達したら、選択済みの別アカウント（Claude Code、Codex、Cursor）へ切り替えます。',
   ],
   failoverSwitched: ['Usage limit reached. Sending via {provider}.', 'Đã hết hạn mức. Đang gửi qua {provider}.', '利用上限に達しました。{provider} で送信します。'],
   errCliFallbackExhausted: [
@@ -233,6 +240,7 @@ const UI_STRINGS = {
   engineCli: ['Local accounts', 'Tài khoản trên máy', 'ローカルアカウント'],
   cliClaude: ['Claude Code', 'Claude Code', 'Claude Code'],
   cliCodex: ['Codex', 'Codex', 'Codex'],
+  cliCursor: ['Cursor', 'Cursor', 'Cursor'],
   engineOpencodeGo: ['OpenCode Go', 'OpenCode Go', 'OpenCode Go'],
   engineAnthropic: ['Anthropic API', 'Anthropic API', 'Anthropic 互換'],
   engineOpenaiCompat: ['OpenAI Custom', 'OpenAI tùy chỉnh', 'OpenAI 互換'],
@@ -337,6 +345,8 @@ const UI_STRINGS = {
   chatInputPlaceholder: ['Ask anything…', 'Nhập câu hỏi…', '質問を入力…'],
   chatInputLabel: ['Chat message', 'Tin nhắn chat', 'チャットメッセージ'],
   chatSend: ['Send message', 'Gửi tin nhắn', 'メッセージを送信'],
+  chatEnterToSend: ['Enter to send', 'Enter để gửi', 'Enter で送信'],
+  chatHintShiftEnter: ['Shift+Enter to send · Enter for new line', 'Shift+Enter gửi · Enter xuống dòng', 'Shift+Enter で送信・Enter で改行'],
   chatHintManual: ['Enter to send · Shift+Enter for new line', 'Enter gửi · Shift+Enter xuống dòng', 'Enter で送信・Shift+Enter で改行'],
   chatHintAttached: ['With {context}: {preview}', 'Kèm {context}: {preview}', '{context}を添付：{preview}'],
   chatTurnContext: ['With {context}', 'Kèm {context}', '{context}を添付'],
@@ -385,6 +395,20 @@ function resolveLangs(settings, browserLang) {
 
 function otherLang(lang) {
   return lang === 'ja' ? 'vi' : 'ja';
+}
+
+const LANG_LABEL_KEYS = {
+  vi: 'lang_vi',
+  en: 'lang_en',
+  ja: 'lang_ja',
+  'zh-CN': 'lang_zh_CN',
+  ko: 'lang_ko',
+  fr: 'lang_fr',
+  th: 'lang_th',
+};
+
+function langLabelKey(code) {
+  return LANG_LABEL_KEYS[code] || null;
 }
 
 // params có thể lồng một chuỗi khác dạng { key, params } để cũng được dịch theo ngôn ngữ giao diện.

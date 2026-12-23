@@ -366,6 +366,7 @@ const CLI_ERRORS = {
 const CLI_COMMANDS = {
   claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login' },
   codex: { install: 'npm install -g @openai/codex', login: 'codex login' },
+  cursor: { install: 'curl https://cursor.com/install -fsS | bash', login: 'agent login' },
 };
 
 async function callCli(settings, op, prompt) {

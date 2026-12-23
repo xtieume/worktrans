@@ -508,16 +508,16 @@ test('every tool has a local color logo and a one-line name, local accounts firs
       const label = tile.querySelector('span');
       return { value: tile.querySelector('input').value, src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, height: tile.offsetHeight, fits: label.scrollWidth <= tile.clientWidth - 14 };
     }));
-    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
+    assert.deepEqual(tiles.map(tile => tile.value), ['claude', 'codex', 'cursor', 'google', 'gemini', 'openai', 'zai', 'opencode-go', 'compat']);
     for (const tile of tiles) assert.deepEqual(tile, { value: tile.value, src: `icons/tools/${tile.value}.svg`, loaded: true, height: 52, fits: true }, lang);
-    // Hai thẻ Tài khoản trên máy chia đôi đều chiều ngang
-    const localWidths = await page.locator('#engine .tiles-2 .tile').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
-    assert.equal(localWidths.length, 2);
-    assert.ok(Math.abs(localWidths[0] - localWidths[1]) <= 1 && localWidths[0] > 150, `${lang} local tile widths: ${localWidths}`);
-    await chooseEngine(page, 'codex');
+    // Ba thẻ Tài khoản trên máy chia đều chiều ngang thành 3 cột
+    const localWidths = await page.locator('#engine .tool-group:first-child .tiles .tile').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
+    assert.equal(localWidths.length, 3);
+    assert.ok(Math.max(...localWidths) - Math.min(...localWidths) <= 1 && localWidths[0] > 100, `${lang} local tile widths: ${localWidths}`);
+    await chooseEngine(page, 'cursor');
     await go(page, 'home');
-    await page.locator('#selectedToolIcon[src="icons/tools/codex.svg"]').waitFor();
-    assert.equal(await text(page, 'selectedTool'), 'Codex');
+    await page.locator('#selectedToolIcon[src="icons/tools/cursor.svg"]').waitFor();
+    assert.equal(await text(page, 'selectedTool'), 'Cursor');
   }
 });
 

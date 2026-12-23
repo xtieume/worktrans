@@ -930,7 +930,7 @@
     composePanel = document.createElement('div');
     composePanel.className = 'cwt-compose-panel';
     composePanel.innerHTML =
-      '<div class="cwt-compose-head"><span class="cwt-compose-label"></span>' +
+      '<div class="cwt-compose-head"><span class="cwt-compose-label"><span class="cwt-compose-label-text"></span><span class="cwt-lang-badge" hidden></span></span>' +
       '<button type="button" class="cwt-compose-copy"></button></div>' +
       '<div class="cwt-compose-text"></div>' +
       '<div class="cwt-compose-back" hidden><span class="cwt-compose-back-label"></span> <span class="cwt-compose-back-text"></span></div>';
@@ -947,12 +947,23 @@
     return composePanel;
   }
 
+  function setComposeHeader(container, label, lang = null) {
+    const textEl = container.querySelector('.cwt-compose-label-text');
+    const badgeEl = container.querySelector('.cwt-lang-badge');
+    if (label) setUi(textEl, { text: label });
+    else setPlainText(textEl, '');
+    const key = lang && langLabelKey(lang);
+    badgeEl.hidden = !lang;
+    if (key) setUi(badgeEl, { text: [key] });
+    else setPlainText(badgeEl, lang || '');
+  }
+
   // label: [khóa, tham số] trong bảng chữ. error: tham số lỗi, thay cho text khi dịch hỏng.
-  function showCompose(textarea, label, text, state, error) {
+  function showCompose(textarea, label, text, state, error, lang = null) {
     const panel = getComposePanel(textarea);
     panel.hidden = false;
     panel.dataset.state = state;
-    setUi(panel.querySelector('.cwt-compose-label'), { text: label });
+    setComposeHeader(panel.querySelector('.cwt-compose-label'), label, lang);
     showResult(panel.querySelector('.cwt-compose-text'), text, error);
     panel.querySelector('.cwt-compose-copy').disabled = state !== 'done';
   }
@@ -994,7 +1005,7 @@
         return;
       }
       lastComposed = { source, translated: res.translated, tags };
-      showCompose(textarea, ['translationIn', { lang }], res.translated, 'done');
+      showCompose(textarea, ['translation'], res.translated, 'done', null, lang);
       showBackTranslation('…');
       const back = await sendTranslateRequest(res.translated, settings.targetLang);
       if (seq !== composeSeq) return;
@@ -1074,7 +1085,7 @@
     freePopover.popover = 'auto';
     freePopover.innerHTML =
       '<textarea class="cwt-free-input"></textarea>' +
-      '<div class="cwt-free-right"><div class="cwt-compose-head"><span class="cwt-free-label"></span>' +
+      '<div class="cwt-free-right"><div class="cwt-compose-head"><span class="cwt-free-label"><span class="cwt-compose-label-text"></span><span class="cwt-lang-badge" hidden></span></span>' +
       '<button type="button" class="cwt-compose-copy" disabled></button></div>' +
       '<div class="cwt-free-output"></div></div>';
     const input = freePopover.querySelector('.cwt-free-input');
@@ -1094,16 +1105,16 @@
       const mySeq = ++seq;
       copyBtn.disabled = true;
       if (!text) {
-        setPlainText(label, '');
+        setComposeHeader(label, null, null);
         setPlainText(output, '');
         return;
       }
       timer = setTimeout(async () => {
-        setUi(label, { text: ['translating'] });
+        setComposeHeader(label, ['translating'], null);
         // Chiều dịch do background chọn, vì có khi phải hỏi công cụ dịch.
         const res = await sendRequest({ type: 'quick-translate', text });
         if (mySeq !== seq) return;
-        setUi(label, { text: res?.ok ? ['translationIn', { lang: res.target }] : ['translateFailed'] });
+        setComposeHeader(label, res?.ok ? ['translation'] : ['translateFailed'], res?.ok ? res.target : null);
         showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
         copyBtn.disabled = !res?.ok;
       }, COMPOSE_DEBOUNCE_MS);
@@ -1216,6 +1227,7 @@
       'claudeApiEffort',
       'cliClaudeModel',
       'cliCodexModel',
+      'cliCursorModel',
       'opencodeGoApiKey',
       'opencodeGoModel',
       'geminiApiKey',

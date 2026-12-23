@@ -3,7 +3,7 @@
 // không ghi nội dung tin ra đĩa hay log. Nội dung tin là dữ liệu không tin cậy: chỉ đi qua stdin,
 // CLI chạy không công cụ, và hễ CLI định dùng công cụ thì lượt đó bị dừng và báo lỗi.
 import { spawn, spawnSync } from 'node:child_process';
-import { accessSync, constants, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +34,40 @@ const IS_WIN = process.platform === 'win32';
 const HOME = homedir();
 const WORK = path.join(import.meta.dirname, 'work'); // thư mục trống để CLI chạy trong đó
 const EMPTY_DIR = path.join(WORK, 'empty');
-const DIRS = { claude: EMPTY_DIR, codex: EMPTY_DIR };
+const DIRS = { claude: EMPTY_DIR, codex: EMPTY_DIR, cursor: EMPTY_DIR };
+const CLI_BINS = { claude: ['claude'], codex: ['codex'], cursor: ['cursor-agent', 'agent'] };
+const CURSOR_CONFIG = JSON.stringify({
+  version: 1,
+  approvalMode: 'allowlist',
+  autoAcceptWebSearch: false,
+  permissions: {
+    allow: [],
+    deny: ['Shell(*)', 'Read(*)', 'Write(*)', 'Mcp(*)', 'WebFetch(*)'],
+  },
+});
+const tempDirs = new Set();
+
+function makeCursorConfigDir() {
+  mkdirSync(WORK, { recursive: true, mode: 0o700 });
+  const dir = mkdtempSync(path.join(WORK, 'cursor-'));
+  writeFileSync(path.join(dir, 'cli-config.json'), CURSOR_CONFIG, { mode: 0o600 });
+  tempDirs.add(dir);
+  return dir;
+}
+
+function removeTempDir(dir) {
+  if (!dir) return;
+  tempDirs.delete(dir);
+  try { rmSync(dir, { recursive: true, force: true }); } catch { /* sẽ thử lại khi đóng */ }
+}
+
+function cleanStaleCursorDirs() {
+  try {
+    for (const entry of readdirSync(WORK)) {
+      if (entry.startsWith('cursor-')) removeTempDir(path.join(WORK, entry));
+    }
+  } catch { /* thư mục chưa tồn tại */ }
+}
 
 class HostError extends Error {
   constructor(code, detail = '') { super(code); this.code = code; this.detail = String(detail).slice(0, 300); }
@@ -48,6 +81,7 @@ function searchDirs() {
       path.dirname(process.execPath),
       process.env.APPDATA && path.join(process.env.APPDATA, 'npm'),
       process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'claude'),
+      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'cursor-agent'),
       ...(process.env.PATH ? process.env.PATH.split(path.delimiter) : []),
     ];
     return [...new Set(dirs.filter(Boolean))];
@@ -61,13 +95,17 @@ function searchDirs() {
   ];
 }
 
-function findCli(name) {
-  const candidates = IS_WIN ? [`${name}.cmd`, `${name}.exe`, `${name}.bat`, name] : [name];
+function findCli(cli) {
+  const names = CLI_BINS[cli] || [cli];
   const mode = IS_WIN ? constants.F_OK : constants.X_OK;
-  for (const dir of searchDirs()) {
-    for (const candidate of candidates) {
-      const file = path.join(dir, candidate);
-      try { accessSync(file, mode); return file; } catch { /* tìm chỗ khác */ }
+  const dirs = searchDirs();
+  for (const name of names) {
+    const candidates = IS_WIN ? [`${name}.cmd`, `${name}.exe`, `${name}.bat`, name] : [name];
+    for (const dir of dirs) {
+      for (const candidate of candidates) {
+        const file = path.join(dir, candidate);
+        try { accessSync(file, mode); return file; } catch { /* tìm chỗ khác */ }
+      }
     }
   }
   throw new HostError('no-cli');
@@ -118,6 +156,7 @@ function kill(child, opts) {
 }
 function shutdown() {
   for (const child of [...children]) kill(child, { sync: true });
+  for (const dir of [...tempDirs]) removeTempDir(dir);
   process.exit(0);
 }
 
@@ -395,18 +434,67 @@ async function runCodex({ model, system, user, effort: requested }, signal) {
   }
 }
 
+// --- Cursor CLI: chạy mỗi lượt với thư mục cấu hình cô lập (chặn toàn bộ công cụ/MCP/hook và xóa ngay sau lượt).
+const CURSOR_ARGS = model => [
+  '-p', '--output-format', 'stream-json', '--mode', 'ask', '--sandbox', 'enabled', '--trust',
+  '--workspace', EMPTY_DIR, '--disable-project-configs', '--disable-indexing', '--disable-codebase-ref',
+  '--disable-auto-update', '--single-turn', '--model', model,
+];
+
+function runCursor({ model, system, user }, signal) {
+  const cfgDir = makeCursorConfigDir();
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let child = null;
+    const finish = (settle, value) => {
+      if (settled) return;
+      settled = true;
+      if (child) kill(child);
+      removeTempDir(cfgDir);
+      settle(value);
+    };
+    try {
+      child = start('cursor', CURSOR_ARGS(model), {
+        env: { CURSOR_CONFIG_DIR: cfgDir },
+        onJson(data) {
+          if (data.type === 'tool_call' || data.tool_call ||
+              (data.type === 'assistant' && data.message?.content?.some(part => /tool/.test(part?.type || '')))) {
+            return finish(reject, new HostError('tool'));
+          }
+          if (data.type !== 'result') return;
+          if (data.is_error || data.subtype !== 'success') {
+            return finish(reject, failure(data.result || data.error || data.errors?.join(' ') || data.subtype));
+          }
+          finish(resolve, data.result);
+        },
+        onEnd(detail) {
+          removeTempDir(cfgDir);
+          finish(reject, failure(detail));
+        },
+      });
+    } catch (err) {
+      finish(reject, err);
+      return;
+    }
+    signal.addEventListener('abort', () => finish(reject, new HostError('timeout')));
+    const prompt = `<system_instructions>\n${system}\nYou have no tools. Do not call any tools, read files, or run commands. Output only the requested text.\n</system_instructions>\n\n${user}\n`;
+    child.stdin.end(prompt);
+  });
+}
+
 const CLIS = {
   claude: (request, signal) => runOneShot('claude', request, signal),
   codex: runCodex,
+  cursor: runCursor,
 };
 
 // --- Trạng thái và danh sách model, không tốn lượt gọi model nào.
-function output(cli, args) {
+function output(cli, args, env) {
   return new Promise((resolve, reject) => {
     const bin = findCli(cli);
     const child = spawnCli(bin, args, {
       cwd: DIRS[cli],
-      env: childEnv(cli),
+      env: childEnv(cli, env),
       detached: !IS_WIN,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -421,6 +509,7 @@ function output(cli, args) {
 }
 
 let claudeLogin;
+let cursorLogin;
 async function status({ cli }) {
   findCli(cli);
   if (cli === 'claude') {
@@ -444,6 +533,24 @@ async function status({ cli }) {
     const { account } = await server.call('account/read', {});
     if (account?.type !== 'chatgpt') throw new HostError('no-login');
   }
+  if (cli === 'cursor') {
+    cursorLogin ??= (async () => {
+      const cfgDir = makeCursorConfigDir();
+      try {
+        const text = await output(cli, ['status'], { CURSOR_CONFIG_DIR: cfgDir });
+        return /logged in/i.test(text) && !/not logged in/i.test(text);
+      } finally {
+        removeTempDir(cfgDir);
+      }
+    })().catch(err => {
+      cursorLogin = null;
+      throw err;
+    });
+    if (!await cursorLogin) {
+      cursorLogin = null;
+      throw new HostError('no-login');
+    }
+  }
   return {};
 }
 
@@ -456,10 +563,32 @@ async function codexModels(server) {
   return server.catalog;
 }
 
+export function parseCursorModels(text) {
+  const models = [];
+  const seen = new Set();
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const match = /^\s*([A-Za-z0-9][\w.:/[\]-]{0,99})\s+-\s+/.exec(line);
+    if (match && !seen.has(match[1])) {
+      seen.add(match[1]);
+      models.push(match[1]);
+    }
+  }
+  return models;
+}
+
 async function models({ cli }) {
   if (cli === 'claude') {
     findCli(cli);
     return { models: CLAUDE_MODELS, efforts: Object.fromEntries([...CLAUDE_MODELS, 'claude-haiku-5-5'].map(model => [model, claudeEfforts(model)])) };
+  }
+  if (cli === 'cursor') {
+    const cfgDir = makeCursorConfigDir();
+    try {
+      const text = await output(cli, ['models'], { CURSOR_CONFIG_DIR: cfgDir });
+      return { models: parseCursorModels(text), efforts: {} };
+    } finally {
+      removeTempDir(cfgDir);
+    }
   }
   const catalog = await codexModels(codexServer());
   return {
@@ -490,6 +619,7 @@ async function run({ cli, model, system, user, effort }) {
     return { text };
   } catch (err) {
     if (cli === 'claude' && err?.code === 'no-login') claudeLogin = null;
+    if (cli === 'cursor' && err?.code === 'no-login') cursorLogin = null;
     throw err;
   } finally {
     clearTimeout(timer);
@@ -540,6 +670,7 @@ if (isMain) {
   if (!IS_WIN) process.on('SIGHUP', shutdown);
 
   mkdirSync(EMPTY_DIR, { recursive: true, mode: 0o700 });
+  cleanStaleCursorDirs();
 
   let input = Buffer.alloc(0);
   process.stdin.on('data', chunk => {

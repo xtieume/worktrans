@@ -13,7 +13,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 8 engines and Side Panel AI chat"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 9 engines and Side Panel AI chat"></a>
 
 [Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4)
 
@@ -29,8 +29,8 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 - **Suggested replies (off by default, needs an AI engine).** Short reply suggestions in your **Translate my draft into** language, with their meaning in your reading language.
 - **Compose in your language.** Preview the translation as you type, plus a back translation to verify meaning.
 - **Quick translation.** Translate any text in a separate popover without touching the chat box.
-- **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, with session-only chat history.
-- **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex) with optional **Switch on usage limit** and **Reasoning effort**.
+- **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, press `Enter` for a new line and `Shift+Enter` to send by default (with an **Enter to send** toggle above the input box), with session-only chat history.
+- **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex, Cursor) with optional **Switch on usage limit** and **Reasoning effort**.
 - **Light/dark theme & 7 languages.** Translate across Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai. Interface available in English, Vietnamese and Japanese.
 
 <p align="center">
@@ -78,15 +78,16 @@ Until you choose manually, the two languages follow the interface language: Engl
 
 ### Local accounts
 
-Use accounts already signed in on your computer (**Claude Code**, **Codex**) without an API key. You can also enable **Switch on usage limit** and explicitly choose whether the other local account is allowed as a fallback.
+Use accounts already signed in on your computer (**Claude Code**, **Codex**, **Cursor**) without an API key. You can also enable **Switch on usage limit** and explicitly choose which other local accounts are allowed as fallbacks.
 
 1. Install [Node.js](https://nodejs.org) 22 or later.
 2. Install at least one tool, then sign in from Terminal (macOS) or PowerShell / Command Prompt (Windows):
 
-   | Tool | Install (macOS & Windows) | Sign in |
+   | Tool | Install | Sign in |
    |---|---|---|
    | Claude Code | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
    | Codex | `npm install -g @openai/codex` | `codex login` |
+   | Cursor | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
 3. Open a terminal in the extension folder you loaded into Chrome and run once:
 
