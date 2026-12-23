@@ -13,9 +13,9 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する Worktrans">
+<a href="docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、9 つのエンジン、サイドパネルの AI チャット"></a>
 
-<img src="docs/walkthrough-ja.gif" width="800" alt="メッセージを翻訳・要約し、サイドパネルで AI に質問して、ダークテーマに切り替える様子">
+[音声付きの動画を見る（24 秒）](docs/worktrans-demo-ja.mp4)
 
 </div>
 
@@ -32,6 +32,10 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 - **Chrome サイドパネルチャット：** どの Web ページからでも設定済みの AI とチャット可能。必要なときだけ**選択テキスト**や**このページ**を添付でき、履歴は Chrome セッション内だけに保持されます。
 - **選べる AI エンジン：** **オンライン / API**（Google 翻訳、Gemini、OpenAI、Anthropic 互換、OpenCode Go、OpenAI 互換）と**ローカルアカウント**（Claude Code、Codex、OpenCode Free）に対応。**利用上限で自動切替**や**推論レベル**も設定できます。
 - **ライト/ダーク切替と 7 言語対応：** ベトナム語・英語・日本語・中国語（簡体字）・韓国語・フランス語・タイ語の翻訳に対応。表示言語は日本語・英語・ベトナム語から選べます。
+
+<p align="center">
+  <img src="docs/demo-ja.png" width="640" alt="Chatwork でメッセージを翻訳・要約する Worktrans">
+</p>
 
 ## インストール
 

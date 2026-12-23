@@ -13,9 +13,9 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<img src="docs/demo-en.png" width="640" alt="Worktrans translating and summarizing messages in Chatwork">
+<a href="docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 9 engines and Side Panel AI chat"></a>
 
-<img src="docs/walkthrough-en.gif" width="800" alt="Translating and summarizing a message, asking AI in the Side Panel, then switching to the dark theme">
+[Watch the video with sound (24 seconds)](docs/worktrans-demo-en.mp4)
 
 </div>
 
@@ -32,6 +32,10 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 - **Chrome Side Panel chat.** Ask AI on any website using your configured engine; attach **Selected text** or **Current page** only when needed, with session-only chat history.
 - **Flexible AI engines.** Choose **Online & APIs** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI Custom) or **Local accounts** (Claude Code, Codex, OpenCode Free) with optional **Switch on usage limit** and **Reasoning effort**.
 - **Light/dark theme & 7 languages.** Translate across Vietnamese, English, Japanese, Simplified Chinese, Korean, French and Thai. Interface available in English, Vietnamese and Japanese.
+
+<p align="center">
+  <img src="docs/demo-en.png" width="640" alt="Worktrans translating and summarizing messages in Chatwork">
+</p>
 
 ## Installation
 

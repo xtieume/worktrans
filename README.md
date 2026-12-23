@@ -13,9 +13,9 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 
 **Tiếng Việt** · [English](README.en.md) · [日本語](README.ja.md)
 
-<img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
+<a href="docs/worktrans-demo-vi.mp4"><img src="docs/worktrans-demo-vi.gif" width="800" alt="Video giới thiệu Worktrans: dịch và tóm tắt Chatwork, popup sáng tối, 9 công cụ và chat AI ở thanh bên"></a>
 
-<img src="docs/walkthrough-vi.gif" width="800" alt="Dịch và tóm tắt tin nhắn, mở Side Panel để hỏi AI rồi đổi giao diện sáng tối">
+[Xem video có âm thanh (24 giây)](docs/worktrans-demo-vi.mp4)
 
 </div>
 
@@ -32,6 +32,10 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 - **Chat AI ở thanh bên (Chrome Side Panel).** Dùng trên mọi trang web với công cụ AI bạn đã chọn; đính kèm **Đoạn đã chọn** hoặc **Trang hiện tại** khi cần, lịch sử tự xóa khi đóng Chrome.
 - **Linh hoạt công cụ AI.** Chọn giữa **Trực tuyến & API** (Google Translate, Gemini, OpenAI, Anthropic API, OpenCode Go, OpenAI tùy chỉnh) hoặc **Tài khoản trên máy** (Claude Code, Codex, OpenCode Free) với tùy chọn **Tự chuyển khi hết hạn mức** và **Mức suy luận**.
 - **Giao diện sáng/tối & 7 ngôn ngữ dịch.** Dịch Việt, Anh, Nhật, Trung (giản thể), Hàn, Pháp và Thái. Giao diện hỗ trợ Tiếng Việt, English và 日本語.
+
+<p align="center">
+  <img src="docs/demo-vi.png" width="640" alt="Worktrans dịch và tóm tắt tin nhắn trên Chatwork">
+</p>
 
 ## Cài đặt
 
