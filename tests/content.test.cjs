@@ -1142,3 +1142,53 @@ test('TC-CACHE-009: cached auto-translations skip rate-limit drain delay while u
   const uncachedMs = await runBatch(3, false);
   assert.ok(uncachedMs >= 900, `uncached auto-translate took ${uncachedMs}ms instead of keeping 500ms rate-limit gap`);
 });
+
+test('translated message renders flat and flush-left without border-left while keeping summary and quote intact', async t => {
+  const html = `
+    <style>
+      .cw-msg { padding: 12px 16px; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+      .cw-body { padding-left: 44px; }
+      .cw-name { margin: 0 0 2px; font-size: 13px; font-weight: 700; }
+      .cw-pre { margin: 0; padding: 0; font-size: 14px; line-height: 1.5; font-family: inherit; }
+      .quoteText { border-left: 2px solid #999; padding-left: 8px; }
+    </style>
+    <div class="_message cw-msg" data-mid="1">
+      <div class="cw-body">
+        <p class="cw-name">Nguyen Van A</p>
+        <pre class="cw-pre"><span class="_replyMessage chatTimeLineReply" data-mid="99">RE</span><span>Tanakaさん</span>
+お疲れさまです。
+進捗をご共有します。
+<div class="quoteText">元の引用テキスト</div></pre>
+      </div>
+    </div>`;
+  const page = await fixture(t, html);
+  await translateButton(page).click();
+  await page.locator('.cwt-translated-text').waitFor();
+  await summarize(page, 1);
+  await page.locator('.cwt-summary-text').waitFor();
+
+  const style = await page.evaluate(() => {
+    const name = document.querySelector('.cw-name');
+    const tr = document.querySelector('.cwt-translated-text');
+    const sum = document.querySelector('.cwt-summary-text');
+    const quote = document.querySelector('.quoteText');
+    const trStyle = getComputedStyle(tr);
+    const sumStyle = getComputedStyle(sum);
+    return {
+      borderLeftWidth: trStyle.borderLeftWidth,
+      borderLeftStyle: trStyle.borderLeftStyle,
+      paddingLeft: trStyle.paddingLeft,
+      marginTop: trStyle.marginTop,
+      leftDelta: Math.abs(tr.getBoundingClientRect().left - name.getBoundingClientRect().left),
+      summaryBorderLeftWidth: sumStyle.borderLeftWidth,
+      quoteExists: !!quote,
+    };
+  });
+  assert.equal(style.borderLeftWidth, '0px');
+  assert.equal(style.borderLeftStyle, 'none');
+  assert.equal(style.paddingLeft, '0px');
+  assert.equal(style.marginTop, '0px');
+  assert.ok(style.leftDelta < 0.5, `expected flush-left alignment with sender name, delta=${style.leftDelta}`);
+  assert.equal(style.summaryBorderLeftWidth, '3px');
+  assert.equal(style.quoteExists, true);
+});

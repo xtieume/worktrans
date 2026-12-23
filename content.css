@@ -46,11 +46,11 @@
 }
 
 /* khối bản dịch: kế thừa class gốc của <pre> (font, cỡ chữ, xuống dòng),
-   chỉ thêm 1 viền trái nhạt để phân biệt với tin nhắn gốc */
+   hiển thị phẳng, căn thẳng mép trái giống tin nhắn gốc của Chatwork */
 .cwt-translated-text {
-  border-left: 3px solid #1f3a5f;
-  padding-left: 6px;
-  margin-top: 2px;
+  border-left: 0;
+  padding-left: 0;
+  margin-top: 0;
   white-space: pre-wrap;
 }
 
