@@ -238,17 +238,20 @@ function buildMessageElement(item) {
 
   const meta = document.createElement('div');
   meta.className = 'sp-meta';
+  const info = document.createElement('div');
+  info.className = 'sp-meta-info';
   const label = document.createElement('span');
   label.className = 'sp-meta-model';
   label.textContent = item.model ? `${item.provider} · ${item.model}` : (item.provider || '');
-  meta.append(label);
+  info.append(label);
 
   if (item.fallbackFrom) {
     const fb = document.createElement('span');
     fb.className = 'sp-fallback-tag';
     setUi(fb, { text: ['chatFallbackFrom', { provider: item.fallbackFrom }] });
-    meta.append(fb);
+    info.append(fb);
   }
+  meta.append(info);
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';

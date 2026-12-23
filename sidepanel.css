@@ -291,13 +291,21 @@ p, h1, h2 { margin: 0; overflow-wrap: anywhere; }
 
 .sp-meta {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 96%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(92%, 65ch);
   padding-inline: 2px;
   font-size: 12px;
   color: var(--muted);
+}
+.sp-meta-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  padding-top: 2px;
 }
 .sp-meta-model {
   overflow-wrap: anywhere;
@@ -312,7 +320,7 @@ p, h1, h2 { margin: 0; overflow-wrap: anywhere; }
   font-weight: 600;
 }
 .sp-copy-btn {
-  margin-left: auto;
+  flex: none;
   padding: 2px 7px;
   border: 1px solid var(--rule);
   border-radius: 6px;
@@ -321,6 +329,7 @@ p, h1, h2 { margin: 0; overflow-wrap: anywhere; }
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
