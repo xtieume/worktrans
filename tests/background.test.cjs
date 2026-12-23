@@ -5,12 +5,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true) {
+function loadBackground(config = {}, fetchImpl = async () => { throw new Error('Unexpected request'); }, granted = true, browserLang = 'vi') {
   let listener, onInstalled;
   const asked = [];
   const context = vm.createContext({
     URL, AbortController, fetch: fetchImpl, setTimeout, clearTimeout,
     chrome: {
+      i18n: { getUILanguage: () => browserLang },
       storage: { sync: { get: async defaults => ({ ...defaults, ...config }), set: async patch => Object.assign(config, patch) } },
       permissions: { contains: async ({ origins }) => { asked.push(...origins); return granted; } },
       runtime: { onMessage: { addListener: cb => { listener = cb; } }, onInstalled: { addListener: cb => { onInstalled = cb; } } },
@@ -19,7 +20,7 @@ function loadBackground(config = {}, fetchImpl = async () => { throw new Error('
   context.importScripts = (...names) => names.forEach(name => vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), context));
   vm.runInContext(fs.readFileSync(path.join(root, 'background.js'), 'utf8'), context);
   return {
-    context, asked, install: () => onInstalled(),
+    context, asked, install: (details = { reason: 'install' }) => onInstalled(details),
     send: message => new Promise(resolve => {
       if (listener(message, {}, resolve) !== true) resolve({ ok: false, error: 'No handler' });
     }),
@@ -530,7 +531,7 @@ test('settings saved by earlier versions move to the matching provider without l
     return config;
   };
   const official = await migrate({ zaiDefaultsVersion: 2, zaiBaseUrl: 'https://api.z.ai/api/anthropic', uiLang: 'ja', targetLang: 'en' });
-  assert.deepEqual(official, { engine: 'zai', zaiApiKey: 'old-key', zaiModel: 'my-model', zaiDefaultsVersion: 3, zaiBaseUrl: 'https://api.z.ai/api/anthropic', uiLang: 'ja', targetLang: 'en' });
+  assert.deepEqual(official, { engine: 'zai', zaiApiKey: 'old-key', zaiModel: 'my-model', zaiDefaultsVersion: 3, zaiBaseUrl: 'https://api.z.ai/api/anthropic', uiLang: 'ja', targetLang: 'en', replyLang: 'ja', langDefaults: true });
 
   const paas = await migrate({ zaiDefaultsVersion: 2, zaiBaseUrl: 'https://api.z.ai/api/paas/v4' });
   assert.deepEqual([paas.engine, paas.compatBaseUrl, paas.compatApiKey, paas.compatModel, paas.zaiApiKey], ['compat', 'https://api.z.ai/api/paas/v4', 'old-key', 'my-model', 'old-key']);
@@ -609,4 +610,102 @@ test('suggested replies stop at the first rate limit instead of retrying', async
   assert.equal(res.ok, false);
   assert.equal(res.stop, true);
   assert.equal(calls, 1);
+});
+
+const langsFor = (config, browserLang) => {
+  const { context } = loadBackground();
+  const settings = { uiLang: 'auto', targetLang: 'auto', replyLang: 'auto', zaiDefaultsVersion: 3, langDefaults: true, ...config };
+  return Object.values(vm.runInContext('resolveLangs', context)(settings, browserLang)).join('/');
+};
+
+test('languages the user never chose follow the interface language and never collide', () => {
+  assert.equal(langsFor({}, 'ja'), 'ja/vi');
+  assert.equal(langsFor({}, 'vi'), 'vi/ja');
+  assert.equal(langsFor({}, 'en-US'), 'en/ja');
+  assert.equal(langsFor({}, 'fr'), 'en/ja');
+  assert.equal(langsFor({ uiLang: 'ja' }, 'vi'), 'ja/vi');
+  // Ô đã chọn giữ nguyên, ô còn lại tránh nó. '' là Tắt.
+  assert.equal(langsFor({ targetLang: 'ko', replyLang: '' }, 'ja'), 'ko/');
+  assert.equal(langsFor({ targetLang: 'ja' }, 'vi'), 'ja/vi');
+  assert.equal(langsFor({ replyLang: 'vi' }, 'vi'), 'ja/vi');
+  for (const ui of ['vi', 'en', 'ja']) for (const lang of ['vi', 'en', 'ja', 'zh-CN', 'ko', 'fr', 'th']) {
+    for (const chosen of [{ targetLang: lang }, { replyLang: lang }]) {
+      const [read, draft] = langsFor(chosen, ui).split('/');
+      assert.notEqual(read, draft, `${ui} ${JSON.stringify(chosen)}`);
+    }
+  }
+  // Chưa kịp chuyển cấu hình cũ thì cũng không đổi.
+  assert.equal(langsFor({ langDefaults: false }, 'ja'), 'vi/ja');
+});
+
+test('updating keeps the languages of existing users, a new install does not pin them', async () => {
+  const install = async (config, details, browserLang = 'ja') => {
+    const app = loadBackground(config, undefined, true, browserLang);
+    await app.install(details);
+    await new Promise(setImmediate);
+    return [config.targetLang, config.replyLang, config.langDefaults];
+  };
+  const update = previousVersion => ({ reason: 'update', previousVersion });
+  assert.deepEqual(await install({}, { reason: 'install' }), [undefined, undefined, true]);
+  assert.deepEqual(await install({ zaiDefaultsVersion: 3 }, update('1.0.7')), ['vi', 'ja', true]);
+  assert.deepEqual(await install({}, update('1.0.0')), ['vi', 'ja', true]);
+  assert.deepEqual(await install({ zaiDefaultsVersion: 3, targetLang: 'en', replyLang: '' }, update('1.0.7')), ['en', '', true]);
+  // Người mới dùng 1.0.8 chưa chọn gì thì các lần cập nhật sau không ghim lại.
+  assert.deepEqual(await install({ zaiDefaultsVersion: 3, langDefaults: true }, update('1.0.8')), [undefined, undefined, true]);
+});
+
+// Công cụ giả: nhận ra ngôn ngữ theo bảng, "dịch" ra một câu cố định cho từng ngôn ngữ đích.
+const OUTPUT = { vi: 'Đây là bản dịch tiếng Việt.', en: 'This is the English translation.', ja: 'これは日本語の訳文です。', 'zh-CN': '这是中文译文。', ko: '한국어 번역문입니다.', fr: 'Ceci est la traduction.', th: 'นี่คือคำแปลภาษาไทย' };
+const NAMES = { Vietnamese: 'vi', English: 'en', Japanese: 'ja', 'Simplified Chinese': 'zh-CN', Korean: 'ko', French: 'fr', Thai: 'th' };
+async function quick(text, read, draft, actual, { ai = false, echo = false } = {}) {
+  const calls = [];
+  const app = loadBackground({ ...(ai ? cfg : { zaiDefaultsVersion: 3 }), targetLang: read, replyLang: draft, langDefaults: true }, async (url, options) => {
+    if (!ai) {
+      const target = new URL(url).searchParams.get('tl');
+      calls.push(target);
+      return success([[[echo && target === read ? text : OUTPUT[target], text]], null, actual]);
+    }
+    const [system, user] = JSON.parse(options.body).messages.map(m => m.content);
+    if (/Identify the main language/.test(system)) { calls.push('detect'); return success({ choices: [{ message: { content: actual } }] }); }
+    const target = NAMES[user.match(/Write the whole answer in ([\w ]+?)(?: \(|\.)/)[1]] || user.match(/Write the whole answer in (.*)/)[1];
+    calls.push(target);
+    return success({ choices: [{ message: { content: echo && target === read ? text : OUTPUT[target] || OUTPUT['zh-CN'] } }] });
+  });
+  const res = await app.send({ type: 'quick-translate', text });
+  assert.equal(res.ok, true, res.error);
+  return [res.target, calls.length];
+}
+
+test('quick translation never translates into the language of the text', async () => {
+  const SAMPLES = { vi: 'Chiều mai tôi gửi góp ý nhé', en: 'Please check the chart', ja: 'グラフを確認してください', 'zh-CN': '请确认图表的颜色', ko: '차트를 확인해 주세요', fr: 'Merci de vérifier le graphique', th: 'กรุณาตรวจสอบกราฟ' };
+  for (const ai of [false, true]) for (const read of Object.keys(SAMPLES)) for (const draft of Object.keys(SAMPLES)) {
+    if (read === draft) continue;
+    for (const [lang, text] of Object.entries(SAMPLES)) {
+      const [target] = await quick(text, read, draft, lang, { ai });
+      assert.equal(target, lang === read ? draft : read, `${ai ? 'AI' : 'Google'} ${read}/${draft}: ${lang}`);
+    }
+  }
+});
+
+test('quick translation asks the engine only when the script does not settle the language', async () => {
+  assert.deepEqual(await quick('確認', 'ja', 'vi', 'ja', { ai: true }), ['vi', 2]);
+  assert.deepEqual(await quick('確認', 'ja', 'vi', 'zh-CN', { ai: true }), ['ja', 2]);
+  assert.deepEqual(await quick('chieu mai toi gui gop y', 'vi', 'ja', 'vi', { ai: true }), ['ja', 2]);
+  assert.deepEqual(await quick('chieu mai toi gui gop y', 'vi', 'ja', 'vi'), ['ja', 2]);
+  // Nhận nhầm ngôn ngữ: bản dịch chỉ lặp lại đoạn gốc (có thể thêm dấu) thì đổi chiều.
+  assert.equal((await quick('chieu mai toi gui', 'vi', 'ja', 'en', { echo: true }))[0], 'ja');
+  assert.equal((await quick('chieu mai toi gui', 'vi', 'ja', 'other', { ai: true, echo: true }))[0], 'ja');
+  // Câu Nhật lẫn thuật ngữ tiếng Anh, và chữ rõ ràng, chỉ tốn một lượt gọi.
+  assert.deepEqual(await quick('Dashboard の URL を確認してください', 'ja', 'vi', 'ja', { ai: true }), ['vi', 1]);
+  assert.deepEqual(await quick('Chào buổi sáng', 'ja', 'vi', 'vi', { ai: true }), ['ja', 1]);
+  // Ô bản nháp đang Tắt, hoặc người dùng tự đặt hai ô trùng nhau.
+  assert.equal((await quick('確認してください', 'ja', '', 'ja'))[0], 'vi');
+  assert.equal((await quick('Chào buổi sáng', 'vi', '', 'vi'))[0], 'ja');
+  assert.equal((await quick('Chào buổi sáng', 'vi', 'vi', 'vi'))[0], 'ja');
+});
+
+test('the connection test and suggested replies do not reuse the reading language', () => {
+  const { context } = loadBackground();
+  assert.equal(vm.runInContext("testSample('ja')", context), 'Good morning.');
+  assert.equal(vm.runInContext("testSample('vi')", context), 'おはようございます。');
 });

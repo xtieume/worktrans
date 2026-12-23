@@ -48,7 +48,7 @@ Bấm biểu tượng worktrans trên thanh công cụ Chrome. Thay đổi đư�
 
 <img src="docs/popup-vi.png" width="520" alt="Popup cài đặt worktrans với giá trị mặc định">
 
-Mặc định, tin nhắn được dịch sang tiếng Việt và bản nháp được dịch sang tiếng Nhật. Hãy đặt **Dịch và tóm tắt sang** thành ngôn ngữ bạn đọc, và **Dịch bản nháp sang** thành ngôn ngữ của người nhận.
+Khi bạn chưa chọn, hai ô ngôn ngữ đi theo ngôn ngữ giao diện: giao diện tiếng Việt thì tin dịch sang tiếng Việt và bản nháp sang tiếng Nhật, tiếng Anh thì Anh và Nhật, tiếng Nhật thì Nhật và Việt. Nếu cần ngôn ngữ khác, hãy đổi **Dịch và tóm tắt sang** và **Dịch bản nháp sang**. Ai dùng từ trước bản 1.0.8 vẫn giữ nguyên ngôn ngữ cũ.
 
 | Công cụ | API key | Model mặc định | Tóm tắt và bối cảnh |
 | --- | --- | --- | :---: |
@@ -74,7 +74,7 @@ Mặc định, tin nhắn được dịch sang tiếng Việt và bản nháp đ
 | **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
 | **Dịch nhanh** | Mở khung dịch riêng. |
 
-- Dịch nhanh dịch đoạn có chữ Nhật hoặc chữ Hán sang ngôn ngữ ở ô **Dịch và tóm tắt sang**, các đoạn khác sang ngôn ngữ ở ô **Dịch bản nháp sang**.
+- Dịch nhanh dịch sang ngôn ngữ ở ô **Dịch và tóm tắt sang**. Đoạn đã ở ngôn ngữ đó thì được dịch sang ngôn ngữ ở ô **Dịch bản nháp sang**.
 - Phần trích dẫn trong tin không được dịch hay tóm tắt.
 
 ## Quyền riêng tư

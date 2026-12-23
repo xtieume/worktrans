@@ -323,3 +323,23 @@ test('text and controls keep WCAG AA contrast in both themes', async t => {
     assert.deepEqual(low, [], colorScheme);
   }
 });
+
+test('language defaults follow the interface until the user picks one', async t => {
+  const langs = page => page.evaluate(() => [document.getElementById('targetLang').value, document.getElementById('replyLang').value].join('/'));
+  for (const [browserLang, expected] of [['en-US', 'en/ja'], ['vi', 'vi/ja'], ['ja', 'ja/vi']]) {
+    const { page, app } = await open(t, { browserLang });
+    assert.equal(await langs(page), expected);
+    const { stored } = await app();
+    assert.equal('targetLang' in stored || 'replyLang' in stored, false);
+  }
+  const { page, app } = await open(t, { browserLang: 'vi' });
+  await page.selectOption('#uiLang', 'ja');
+  await page.getByText('保存しました').waitFor();
+  assert.equal(await langs(page), 'ja/vi');
+  await page.selectOption('#targetLang', 'vi');
+  await page.waitForFunction(() => document.getElementById('replyLang').value === 'ja');
+  assert.equal((await app()).stored.targetLang, 'vi');
+  // Người dùng cũ chưa từng chọn vẫn là Việt/Nhật.
+  const old = await open(t, { browserLang: 'ja', stored: { zaiDefaultsVersion: 3 } });
+  assert.equal(await langs(old.page), 'vi/ja');
+});

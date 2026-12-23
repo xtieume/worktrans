@@ -38,14 +38,15 @@ const ANTHROPIC_PROVIDERS = ['zai', 'anthropic', 'custom'];
 
 const DEFAULT_SETTINGS = {
   uiLang: 'auto',
-  targetLang: 'vi',
+  targetLang: 'auto', // xem resolveLangs
   autoTranslate: true,
-  replyLang: 'ja',
+  replyLang: 'auto',
   suggestReplies: false,
   engine: 'google',
   zaiProvider: 'zai',
   zaiBaseUrl: DEFAULT_ZAI_BASE_URL,
   zaiDefaultsVersion: 0,
+  langDefaults: false,
 };
 for (const { keyField, modelField, urlField, defaultModel = '' } of Object.values(ENDPOINTS)) {
   DEFAULT_SETTINGS[keyField] = '';
@@ -95,11 +96,26 @@ function getZaiDefaultsMigration(config) {
   return patch;
 }
 
-async function loadSettings() {
+// Bản trước 1.0.8 mặc định dịch sang tiếng Việt, nháp sang tiếng Nhật. Ghi hẳn ra để người đang dùng không bị đổi.
+function getLangDefaultsMigration(config, fromOldVersion) {
+  if (config.langDefaults && !fromOldVersion) return {};
+  const patch = { langDefaults: true };
+  if (fromOldVersion || config.zaiDefaultsVersion) {
+    if (config.targetLang === 'auto') patch.targetLang = 'vi';
+    if (config.replyLang === 'auto') patch.replyLang = 'ja';
+  }
+  return patch;
+}
+
+// Câu mẫu của nút "Dịch thử" không được cùng ngôn ngữ với đích.
+const testSample = target => target === 'ja' ? 'Good morning.' : 'おはようございます。';
+
+// targetLang và replyLang trả về còn có thể là 'auto', dùng resolveLangs để lấy ngôn ngữ thật.
+async function loadSettings(fromOldVersion = false) {
   const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
-  const migration = getZaiDefaultsMigration(settings);
+  const migration = { ...getLangDefaultsMigration(settings, fromOldVersion), ...getZaiDefaultsMigration(settings) };
   if (Object.keys(migration).length) {
-    await chrome.storage.sync.set(migration);
+    await chrome.storage.sync.set(migration).catch(() => {}); // không ghi được thì lần đọc sau chuyển lại
     Object.assign(settings, migration);
   }
   return settings;

@@ -20,7 +20,6 @@ const UI_STRINGS = {
   copy: ['Copy', 'Sao chép', 'コピー'],
   copied: ['Copied', 'Đã sao chép', 'コピーしました'],
   translating: ['Translating…', 'Đang dịch…', '翻訳中…'],
-  translatingTo: ['Translating to {lang}…', 'Đang dịch sang {lang}…', '{lang} に翻訳中…'],
   translationIn: ['Translation ({lang})', 'Bản dịch ({lang})', '訳文（{lang}）'],
   backTranslation: ['Back translation:', 'Dịch ngược:', '逆翻訳：'],
   backTranslationError: ['(error: {error})', '(lỗi: {error})', '（エラー：{error}）'],
@@ -253,6 +252,19 @@ function resolveUiLang(setting, browserLang) {
   if (UI_LANGS.includes(setting)) return setting;
   const base = String(browserLang || '').toLowerCase().split(/[-_]/)[0];
   return UI_LANGS.includes(base) ? base : 'en';
+}
+
+// Ngôn ngữ đọc và ngôn ngữ bản nháp. 'auto' là chưa từng chọn: đi theo ngôn ngữ giao diện và không bao giờ trùng ô kia.
+// Người dùng từ trước 1.0.8 (đã có zaiDefaultsVersion, chưa có langDefaults) giữ mặc định cũ là Việt/Nhật.
+function resolveLangs(settings, browserLang) {
+  const ui = settings.zaiDefaultsVersion && !settings.langDefaults ? 'vi' : resolveUiLang(settings.uiLang, browserLang);
+  const { targetLang: read, replyLang: draft } = settings;
+  const targetLang = read !== 'auto' ? read : ui !== draft ? ui : otherLang(draft);
+  return { targetLang, replyLang: draft !== 'auto' ? draft : otherLang(targetLang) };
+}
+
+function otherLang(lang) {
+  return lang === 'ja' ? 'vi' : 'ja';
 }
 
 // params có thể lồng một chuỗi khác dạng { key, params } để cũng được dịch theo ngôn ngữ giao diện.

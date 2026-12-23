@@ -48,7 +48,7 @@ Click the worktrans icon in the Chrome toolbar. Changes are saved immediately.
 
 <img src="docs/popup-en.png" width="520" alt="worktrans settings popup with default values">
 
-By default, messages are translated into Vietnamese and drafts into Japanese. Set **Translate, summarize into** to the language you read, and **Translate my draft into** to the language of the people you write to.
+Until you choose, the two languages follow the interface language. In English, messages are translated into English and drafts into Japanese. In Vietnamese, it is Vietnamese and Japanese. In Japanese, it is Japanese and Vietnamese. For other languages, change **Translate, summarize into** and **Translate my draft into**. If you used a version before 1.0.8, your languages stay the same.
 
 | Engine | API key | Default model | Summaries and context |
 | --- | --- | --- | :---: |
@@ -74,7 +74,7 @@ By default, messages are translated into Vietnamese and drafts into Japanese. Se
 | **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
 | **Quick translate** | Opens a separate translation panel. |
 
-- Quick translation translates text that contains Japanese or Chinese characters into the **Translate, summarize into** language, and any other text into the **Translate my draft into** language.
+- Quick translation translates into the **Translate, summarize into** language. Text already in that language is translated into the **Translate my draft into** language.
 - Quoted text inside a message is not translated or summarized.
 
 ## Privacy

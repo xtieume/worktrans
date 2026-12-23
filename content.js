@@ -12,7 +12,8 @@
   const TRANSLATE_ICON_SVG =
     '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
-  const DEFAULTS = { uiLang: 'auto', targetLang: 'vi', autoTranslate: true, engine: 'google', replyLang: 'ja', suggestReplies: false };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, zaiDefaultsVersion: 0, langDefaults: false };
+  let stored = { ...DEFAULTS }; // đúng như trong bộ nhớ, ngôn ngữ có thể là 'auto'
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
 
@@ -22,8 +23,9 @@
   function loadSettings() {
     return new Promise(resolve => {
       chrome.storage.sync.get(DEFAULTS, items => {
-        settings = items;
-        uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
+        stored = items;
+        uiLang = resolveUiLang(stored.uiLang, chrome.i18n.getUILanguage());
+        settings = { ...stored, ...resolveLangs(stored, chrome.i18n.getUILanguage()) };
         resolve();
       });
     });
@@ -733,7 +735,7 @@
       btn.type = 'button';
       btn.className = 'cwt-reply';
       setUi(btn, { title: ['suggestInsertTitle'] });
-      for (const [name, text, lang] of [['text', reply, settings.replyLang || 'ja'], ['meaning', meaning, settings.targetLang]]) {
+      for (const [name, text, lang] of [['text', reply, settings.replyLang || otherLang(settings.targetLang)], ['meaning', meaning, settings.targetLang]]) {
         if (!text) continue;
         const line = document.createElement('span');
         line.className = 'cwt-reply-' + name;
@@ -979,7 +981,6 @@
 
   // Nút "Dịch nhanh": popover nhỏ để gõ dịch tự do, không đụng tới ô chat.
   // Dùng popover native: tự đóng khi bấm ra ngoài / Esc, bấm lại nút thì toggle.
-  const JA_RE = /[\u3040-\u30ff\u4e00-\u9faf]/;
   let freePopover = null;
 
   function getFreePopover() {
@@ -1013,13 +1014,12 @@
         setPlainText(output, '');
         return;
       }
-      // ponytail: tự chọn chiều dịch theo chữ Nhật/Hán; cần dịch sang ngôn ngữ khác thì thêm select
-      const target = JA_RE.test(text) ? settings.targetLang : settings.replyLang || 'ja';
       timer = setTimeout(async () => {
-        setUi(label, { text: ['translatingTo', { lang: target }] });
-        const res = await sendTranslateRequest(text, target);
+        setUi(label, { text: ['translating'] });
+        // Chiều dịch do background chọn, vì có khi phải hỏi công cụ dịch.
+        const res = await new Promise(resolve => chrome.runtime.sendMessage({ type: 'quick-translate', text }, resolve));
         if (mySeq !== seq) return;
-        setUi(label, { text: res?.ok ? ['translationIn', { lang: target }] : ['translateFailed'] });
+        setUi(label, { text: res?.ok ? ['translationIn', { lang: res.target }] : ['translateFailed'] });
         showResult(output, res?.translated, res?.ok ? null : uiErrorParam(res));
         copyBtn.disabled = !res?.ok;
       }, COMPOSE_DEBOUNCE_MS);
@@ -1096,23 +1096,25 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
-    // Chỉ đổi chữ của nút và thông báo đang hiện. Bản dịch, tóm tắt và cache giữ nguyên, không gọi API.
+    // Chỉ đổi chữ của nút và thông báo đang hiện. Bản dịch và cache chỉ đổi khi ngôn ngữ đọc đổi theo (bên dưới).
     if (changes.uiLang) {
       uiLang = resolveUiLang(changes.uiLang.newValue, chrome.i18n.getUILanguage());
       refreshUi();
     }
-    if (changes.targetLang) {
-      settings.targetLang = changes.targetLang.newValue || DEFAULTS.targetLang;
+    // Ngôn ngữ chưa từng chọn thì đổi theo giao diện.
+    for (const key of ['uiLang', 'targetLang', 'replyLang', 'zaiDefaultsVersion', 'langDefaults']) {
+      if (changes[key]) stored[key] = changes[key].newValue ?? DEFAULTS[key];
     }
+    const langs = resolveLangs(stored, chrome.i18n.getUILanguage());
+    const targetChanged = langs.targetLang !== settings.targetLang;
+    const replyChanged = langs.replyLang !== settings.replyLang;
+    Object.assign(settings, langs);
     if (changes.autoTranslate) {
       settings.autoTranslate = changes.autoTranslate.newValue;
       if (settings.autoTranslate) scan(document);
     }
     if (changes.engine) {
       settings.engine = changes.engine.newValue;
-    }
-    if (changes.replyLang) {
-      settings.replyLang = changes.replyLang.newValue;
     }
     if (changes.suggestReplies) {
       settings.suggestReplies = changes.suggestReplies.newValue;
@@ -1136,13 +1138,13 @@
       'compatModel',
       'compatBaseUrl',
     ];
-    if (changes.targetLang || engineRelatedKeys.some(key => changes[key])) {
+    if (targetChanged || engineRelatedKeys.some(key => changes[key])) {
       settingsVersion++;
       document.querySelectorAll('.cwt-summary-text').forEach(node => node.remove());
       invalidateAllCache();
       refreshAllTranslations();
     }
-    if (['suggestReplies', 'targetLang', 'replyLang', ...engineRelatedKeys].some(key => changes[key])) resetSuggestions();
+    if (targetChanged || replyChanged || ['suggestReplies', ...engineRelatedKeys].some(key => changes[key])) resetSuggestions();
   });
 
   loadSettings().then(() => {
