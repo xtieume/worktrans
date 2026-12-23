@@ -13,9 +13,9 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 
 [Tiếng Việt](README.md) · **English** · [日本語](README.ja.md)
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 8 engines and Side Panel AI chat"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4"><img src="docs/worktrans-demo-en.gif" width="800" alt="Worktrans demo: Chatwork translation and summaries, light and dark popup, 8 engines and Side Panel AI chat"></a>
 
-[Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-en.mp4)
+[Watch the video with sound (24 seconds)](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-en.mp4)
 
 </div>
 

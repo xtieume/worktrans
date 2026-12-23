@@ -13,9 +13,9 @@ Chatwork のメッセージを会話画面のまま翻訳・要約し、Chrome �
 
 [Tiếng Việt](README.md) · [English](README.en.md) · **日本語**
 
-<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、8 つのエンジン、サイドパネルの AI チャット"></a>
+<a href="https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-ja.mp4"><img src="docs/worktrans-demo-ja.gif" width="800" alt="Worktrans の紹介動画：Chatwork の翻訳と要約、ライトとダークのポップアップ、8 つのエンジン、サイドパネルの AI チャット"></a>
 
-[音声付きの動画を見る（24 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@76147434c8d2651c0434738e1191345fafc4e981/docs/worktrans-demo-ja.mp4)
+[音声付きの動画を見る（24 秒）](https://cdn.jsdelivr.net/gh/xtieume/worktrans@4b164d28ec4b88cc7a906be0c285279c8b9ac96f/docs/worktrans-demo-ja.mp4)
 
 </div>
 
