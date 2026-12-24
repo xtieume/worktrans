@@ -700,11 +700,14 @@ test('closing the question or turning on a switch is never consent by itself', a
 });
 
 test('a failed save of a changed answer keeps the question open', async t => {
-  const { page } = await open(t, { stored: { autoConsent: 'auto', zaiDefaultsVersion: 3, langDefaults: true, uiLang: 'en' }, failSave: true, view: 'home' });
+  const { page } = await open(t, { stored: { autoConsent: 'auto', autoTranslate: false, zaiDefaultsVersion: 3, langDefaults: true, uiLang: 'en' }, failSave: true, view: 'home' });
   await page.click('#changeConsent');
-  await page.click('#consentManual');
-  await page.getByText('Could not save: QUOTA_BYTES').waitFor();
-  assert.equal(await visibleView(page), 'consentView');
+  for (const id of ['#consentManual', '#consentAuto']) { // chọn lại "Bật" cũng có thể đổi cài đặt khác
+    await page.click(id);
+    await page.getByText('Could not save: QUOTA_BYTES').waitFor();
+    await page.waitForTimeout(100);
+    assert.equal(await visibleView(page), 'consentView');
+  }
   await page.click('#consentClose');
   assert.equal(await visibleView(page), 'homeView');
 });

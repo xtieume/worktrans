@@ -70,8 +70,7 @@ function askConsent(patch = {}) {
   $('consentAuto').focus();
 }
 async function answerConsent(patch) {
-  if (patch) await save(patch);
-  if (patch && settings.autoConsent !== patch.autoConsent) return; // không lưu được thì vẫn đang hỏi, lỗi đã hiện bên dưới
+  if (patch && !await save(patch)) return; // không lưu được thì vẫn đang hỏi, lỗi đã hiện bên dưới
   askedFor = {};
   reviewing = false;
   renderView();
@@ -110,6 +109,7 @@ function showSaveStatus(strings) {
 
 // Giá trị undefined nghĩa là xóa khỏi bộ nhớ, để mục đó đi theo mặc định của bản mới sau này.
 async function save(patch) {
+  let ok = true;
   try {
     const removed = Object.keys(patch).filter(key => patch[key] === undefined);
     const changed = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
@@ -119,10 +119,12 @@ async function save(patch) {
     for (const key of removed) settings[key] = DEFAULT_SETTINGS[key];
     showSaveStatus(['saved']);
   } catch (err) {
+    ok = false;
     showSaveStatus(['saveFailed', { error: uiErrorParam(err) }]);
   }
   testLine = null; // kết quả dịch thử cũ không còn đúng với cấu hình mới
   await render();
+  return ok;
 }
 
 const currentLangs = () => resolveLangs(settings, chrome.i18n.getUILanguage());
