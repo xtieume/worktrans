@@ -34,12 +34,19 @@ function renderTheme() {
 }
 
 // Hai màn: màn chính và màn chọn công cụ. Màn đang mở nằm ở hash để Side Panel mở thẳng được từng màn.
+let shownView = '';
+let loaded = false;
+let reviewing = false; // đang mở lại câu hỏi từ màn chính
+let askedFor = {}; // công tắc vừa bật khi chưa đồng ý, chỉ có hiệu lực nếu người dùng đồng ý
 const embedded = document.body.classList.contains('embedded');
 function renderView() {
-  const view = location.hash === '#tools' ? 'tools' : 'home';
+  // Chưa chọn thì hỏi trước khi vào màn chính. Màn công cụ vẫn mở được để đổi nơi nhận trước khi quyết định.
+  const view = location.hash === '#tools' ? 'tools' : reviewing || (loaded && !settings.autoConsent) ? 'consent' : 'home';
+  $('consentView').hidden = view !== 'consent';
   $('homeView').hidden = view !== 'home';
   $('toolsView').hidden = view !== 'tools';
-  if (embedded) parent.postMessage({ type: 'settings-view', view }, '*'); // chỉ chứa tên màn, không có dữ liệu riêng
+  if (embedded && view !== shownView) parent.postMessage({ type: 'settings-view', view }, '*'); // chỉ chứa tên màn, không có dữ liệu riêng
+  shownView = view;
 }
 function showView(view) {
   history.replaceState(null, '', `#${view}`);
@@ -52,8 +59,29 @@ $('openTools').addEventListener('click', () => {
 });
 $('backHome').addEventListener('click', () => {
   showView('home');
-  $('openTools').focus();
+  $($('consentView').hidden ? 'openTools' : 'consentEngine').focus();
 });
+
+function askConsent(patch = {}) {
+  askedFor = patch;
+  reviewing = true;
+  render();
+  renderView();
+  $('consentAuto').focus();
+}
+async function answerConsent(patch) {
+  if (patch && !await save(patch)) return; // không lưu được thì vẫn đang hỏi, lỗi đã hiện bên dưới
+  askedFor = {};
+  reviewing = false;
+  renderView();
+  $('changeConsent').focus();
+}
+$('changeConsent').addEventListener('click', () => askConsent());
+$('consentEngine').addEventListener('click', () => $('openTools').click());
+$('consentAuto').addEventListener('click', () => answerConsent({ ...askedFor, ...CONSENT_ON }));
+$('consentManual').addEventListener('click', () => answerConsent({ autoConsent: 'manual' }));
+// Đóng khi chưa từng chọn nghĩa là không đồng ý. Đóng lúc xem lại thì giữ lựa chọn cũ.
+$('consentClose').addEventListener('click', () => answerConsent(settings.autoConsent ? null : { autoConsent: 'manual' }));
 renderView();
 
 $('themeToggle').addEventListener('click', () => save({ popupTheme: darkTheme() ? 'light' : 'dark' }));
@@ -81,6 +109,7 @@ function showSaveStatus(strings) {
 
 // Giá trị undefined nghĩa là xóa khỏi bộ nhớ, để mục đó đi theo mặc định của bản mới sau này.
 async function save(patch) {
+  let ok = true;
   try {
     const removed = Object.keys(patch).filter(key => patch[key] === undefined);
     const changed = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
@@ -90,10 +119,12 @@ async function save(patch) {
     for (const key of removed) settings[key] = DEFAULT_SETTINGS[key];
     showSaveStatus(['saved']);
   } catch (err) {
+    ok = false;
     showSaveStatus(['saveFailed', { error: uiErrorParam(err) }]);
   }
   testLine = null; // kết quả dịch thử cũ không còn đúng với cấu hình mới
   await render();
+  return ok;
 }
 
 const currentLangs = () => resolveLangs(settings, chrome.i18n.getUILanguage());
@@ -101,21 +132,6 @@ const currentLangs = () => resolveLangs(settings, chrome.i18n.getUILanguage());
 function currentEndpoint() {
   const id = getEndpointId(settings);
   return id && { id, ...ENDPOINTS[id] };
-}
-
-function hostOf(url) {
-  try {
-    return new URL(normalizeApiBaseUrl(url)).host;
-  } catch {
-    return '';
-  }
-}
-
-// Tên nơi thật sự nhận tin nhắn. Gemini và OpenAI chưa có key thì vẫn dịch bằng Google.
-function receiverName(endpoint) {
-  if (!endpoint || (!endpoint.protocol && !endpoint.cli && !settings[endpoint.keyField])) return 'Google Translate';
-  return endpoint.name || hostOf(settings[endpoint.urlField]) ||
-    { key: endpoint.id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
 }
 
 // Dòng nhỏ dưới tên công cụ ở màn chính: kết quả dịch thử, điều còn thiếu, hoặc model đang dùng.
@@ -140,7 +156,8 @@ async function render() {
   setUi($('openChat'), { title: ['openChatTitle'] });
   setUi($('backHome'), { title: ['chatBack'], label: ['chatBack'] });
   const endpoint = currentEndpoint();
-  const engine = receiverName(endpoint);
+  const engine = receiverName(settings);
+  const auto = settings.autoConsent === 'auto';
 
   $('uiLang').value = UI_LANGS.includes(settings.uiLang) ? settings.uiLang : 'auto';
   const langs = currentLangs();
@@ -163,19 +180,18 @@ async function render() {
   $('cursorWarning').hidden = settings.engine !== 'cli' ||
     (settings.cliProvider !== 'cursor' && !(settings.cliFailover && settings.cliFallbacks?.includes('cursor')));
   renderFailoverStatus();
-  for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = settings[id];
+  for (const id of ['autoTranslate', 'suggestReplies']) $(id).checked = auto && settings[id];
   const missing = await missingSetup(settings);
   if (currentEndpoint()?.id !== endpoint?.id) return; // đã đổi công cụ trong lúc chờ
   setUi($('suggestHint'), { text: [missing ? 'suggestNeedsAi' : 'suggestDesc'] });
   // Nói rõ nội dung nào tự được gửi tới đâu. Bấm dịch hay tóm tắt từng tin là người dùng tự gửi.
-  const sends = [
-    settings.autoTranslate && 'sendsMessages',
-    langs.replyLang && 'sendsDraft',
-    settings.suggestReplies && !missing && 'sendsOthers',
-  ].filter(Boolean);
+  const sends = autoSends(settings, missing, chrome.i18n.getUILanguage());
   setUi($('sentLead'), { text: sends.length ? ['sentLead', { engine }] : ['sentNothing'] });
-  if (sends.length) setUi($('sentText'), { text: [`sentList${sends.length}`, { a: { key: sends[0] }, b: { key: sends[1] }, c: { key: sends[2] } }] });
+  if (sends.length) setUi($('sentText'), { text: sendListText(sends) });
   else setPlainText($('sentText'), '');
+  setUi($('changeConsent'), { title: ['consentChangeTitle'] });
+  setUi($('consentClose'), { title: ['close'], label: ['close'] });
+  renderConsent($('consentView'), engine, autoSends({ ...settings, ...askedFor, ...CONSENT_ON }, missing, chrome.i18n.getUILanguage()));
 
   // Google Translate không tóm tắt và không nhận bối cảnh.
   const usesAi = !!endpoint && engine !== 'Google Translate';
@@ -286,7 +302,9 @@ function showApiStatus(strings, state = '') {
 
 function showApiError(error) {
   showApiStatus(['errPlain', { error: uiErrorParam(error) }], 'error');
-  const command = error.errorKey === 'errCliMissing' && error.errorParams?.install;
+  const setup = error.errorParams?.setup; // lệnh cài cầu nối, có sẵn ID của chính bản đang chạy
+  const command = setup || (error.errorKey === 'errCliMissing' && error.errorParams?.install);
+  $('bridgeSteps').hidden = !setup;
   $('installCommand').hidden = !command;
   $('installCode').textContent = command || '';
   setUi($('copyInstall'), { text: ['copy'] });
@@ -319,6 +337,7 @@ chrome.storage.onChanged?.addListener(async (changes, area) => {
     uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
     refreshUi();
     await render();
+    renderView(); // có thể vừa trả lời ở tab Chatwork
   }
 });
 
@@ -331,6 +350,7 @@ function setKeyVisible(visible) {
 function resetApiPanel() {
   $('modelListRow').hidden = true;
   $('installCommand').hidden = true;
+  $('bridgeSteps').hidden = true;
   $('installCode').textContent = '';
   showApiStatus(null);
   setKeyVisible(false);
@@ -342,7 +362,14 @@ $('uiLang').addEventListener('change', () => {
   save({ uiLang: $('uiLang').value });
 });
 for (const id of ['targetLang', 'replyLang']) $(id).addEventListener('change', () => save({ [id]: $(id).value }));
-for (const id of ['autoTranslate', 'suggestReplies', 'showSummary', 'useContext']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
+for (const id of ['showSummary', 'useContext']) $(id).addEventListener('change', () => save({ [id]: $(id).checked }));
+for (const id of ['autoTranslate', 'suggestReplies']) {
+  $(id).addEventListener('change', () => {
+    if (settings.autoConsent === 'auto') return save({ [id]: $(id).checked });
+    $(id).checked = false;
+    askConsent({ [id]: true });
+  });
+}
 for (const input of document.querySelectorAll('[name="tool"], [name="zaiProvider"]')) {
   input.addEventListener('change', () => {
     checkedCli = null;
@@ -389,6 +416,7 @@ async function runApiAction(type) {
   controls.forEach(el => { el.disabled = true; });
   try {
     $('installCommand').hidden = true;
+    $('bridgeSteps').hidden = true;
     // Google Translate không có mục nào trong ENDPOINTS và không cần cấu hình.
     const { keyField, modelField, urlField, effortField, cli, defaultModel } = currentEndpoint() || {};
     // Đọc thẳng từ ô nhập, phòng khi ô chưa kịp lưu.
@@ -444,8 +472,10 @@ $('loadModels').addEventListener('click', () => runApiAction('api-models'));
 loadSettings().then(async items => {
   failoverStatus = (await chrome.storage.session?.get('cliFailoverStatus'))?.cliFailoverStatus;
   settings = items;
+  loaded = true;
   uiLang = resolveUiLang(settings.uiLang, chrome.i18n.getUILanguage());
   setKeyVisible(false);
   refreshUi();
+  renderView();
   return render();
 });

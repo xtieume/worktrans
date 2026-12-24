@@ -30,10 +30,10 @@ function loadBackground(config = {}, fetchImpl = async () => { throw new Error('
           set: async values => Object.assign(session, values),
           remove: async keys => { for (const k of Array.isArray(keys) ? keys : [keys]) delete session[k]; },
         },
-        sync: { get: async defaults => ({ ...defaults, ...config }), set: async patch => Object.assign(config, patch) },
+        sync: { get: async defaults => ({ ...defaults, autoConsent: 'auto', ...config }), set: async patch => Object.assign(config, patch) },
       },
       permissions: { contains: async ({ origins }) => { asked.push(...origins); return granted; } },
-      runtime: { connectNative: () => {
+      runtime: { id: 'egfpkfldapecomjnkjjfjhklmdfgmlmn', connectNative: () => {
         let receive;
         return {
           onMessage: { addListener: callback => { receive = callback; } },
@@ -1640,4 +1640,69 @@ test('TC-CACHE-012: stored cache keys are 32-char hex SHA-256 digests and contai
   assert.equal(keys.length, 1);
   assert.match(keys[0], /^[0-9a-f]{32}$/);
   assert.equal(JSON.stringify(sharedLocal).includes(cacheBaseCfg.openaiApiKey), false);
+});
+
+
+test('without consent the background blocks every automatic request before any engine is called', async () => {
+  for (const autoConsent of ['', 'manual', true, 'AUTO']) {
+    for (const engine of [{ engine: 'google' }, cfg, { engine: 'cli', cliProvider: 'claude' }]) {
+      let calls = 0;
+      const count = async () => { calls++; return success([[['Chào buổi sáng.']], null, 'en']); };
+      const app = loadBackground({ ...engine, autoConsent, suggestReplies: true }, count, true, 'vi', async () => { calls++; return { ok: true, text: 'Chào buổi sáng.' }; });
+      for (const message of [
+        { type: 'translate', text: 'Hello', target: 'vi' },
+        { type: 'translate', text: 'Hello', target: 'vi', fresh: true },
+        { type: 'translate', text: 'Hello', target: 'vi', draft: true },
+        { type: 'translate', text: 'Hello', target: 'vi', manual: 'yes' },
+        { type: 'suggest', text: 'Hello' },
+        { type: 'suggest', text: 'Hello', manual: true },
+      ]) assert.equal((await app.send(message)).errorKey, 'errNeedsConsent', JSON.stringify([autoConsent, message]));
+      assert.equal((await app.send({ type: 'can-suggest' })).ok, false);
+      assert.equal(calls, 0);
+    }
+  }
+});
+
+test('a click still translates without consent, and its saved result is not served to an automatic request', async () => {
+  let calls = 0;
+  const config = { engine: 'google', autoConsent: 'manual' };
+  const app = loadBackground(config, async () => { calls++; return success([[['Chào buổi sáng.']], null, 'en']); });
+  for (const extra of [{}, { draft: true }]) {
+    assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi', manual: true, ...extra })).translated, 'Chào buổi sáng.');
+  }
+  assert.equal(calls, 2);
+  assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).errorKey, 'errNeedsConsent');
+  config.autoConsent = 'auto';
+  assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).cached, true);
+});
+
+test('the consent question lists what would be sent and the engine that really receives it', async () => {
+  const ask = async config => JSON.parse(JSON.stringify(await loadBackground({ autoConsent: '', ...config }).send({ type: 'consent-info' })));
+  assert.deepEqual(await ask({}), { ok: true, engine: 'Google Translate', sends: ['sendsMessages', 'sendsDraft'] });
+  // Người dùng cũ đã tắt tự động dịch: chọn "Bật" là bật lại, nên câu hỏi vẫn phải ghi mục này.
+  assert.deepEqual(await ask({ autoTranslate: false, replyLang: '' }), { ok: true, engine: 'Google Translate', sends: ['sendsMessages'] });
+  assert.equal((await ask({ engine: 'gemini' })).engine, 'Google Translate'); // chưa có key
+  assert.deepEqual(await ask({ engine: 'gemini', geminiApiKey: 'k', suggestReplies: true }), { ok: true, engine: 'Gemini', sends: ['sendsMessages', 'sendsDraft', 'sendsOthers'] });
+  assert.equal((await ask(cfg)).engine, 'proxy.example');
+  // Tài khoản được phép nhận thay cũng là nơi nhận.
+  const cli = { engine: 'cli', cliProvider: 'codex', cliFallbacks: ['cursor', 'codex', 'claude'] };
+  assert.equal((await ask(cli)).engine, 'Codex');
+  assert.equal((await ask({ ...cli, cliFailover: true })).engine, 'Codex, Claude Code, Cursor');
+});
+
+test('updating from an older version asks again without touching any saved setting', async () => {
+  const old = { engine: 'gemini', geminiApiKey: 'k', autoTranslate: true, suggestReplies: true, targetLang: 'vi', replyLang: 'ja', zaiDefaultsVersion: 3, langDefaults: true, autoConsent: '' };
+  const config = { ...old };
+  const app = loadBackground(config);
+  app.install({ reason: 'update', previousVersion: '1.2.0' });
+  assert.equal((await app.send({ type: 'translate', text: 'Hello', target: 'vi' })).errorKey, 'errNeedsConsent');
+  assert.deepEqual(config, old);
+});
+
+test('local bridge errors carry an install command with the real extension ID', async () => {
+  for (const code of ['no-host', 'host-stopped', 'bad-request']) {
+    const app = loadBackground({ engine: 'cli', cliProvider: 'claude' }, undefined, true, 'vi', async () => ({ ok: false, code }));
+    const res = await app.send({ type: 'cli-status', config: { engine: 'cli', cliProvider: 'claude' } });
+    assert.equal(res.errorParams.setup, 'node native/install.mjs --extension-id egfpkfldapecomjnkjjfjhklmdfgmlmn', code);
+  }
 });

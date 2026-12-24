@@ -403,6 +403,8 @@ async function callCli(settings, op, prompt) {
   if (reply.ok) return reply;
   if (reply.code === 'timeout') throw Object.assign(new UiError('errTimeout', { provider, seconds: Number(reply.detail) || 60 }), { cliCode: 'timeout' });
   const err = new UiError(CLI_ERRORS[reply.code] || 'errCliFailed', { provider, ...getCliCommands(cli), detail: reply.detail || reply.code });
+  // ID khác nhau giữa bản từ Chrome Web Store và bản nạp từ thư mục, nên lệnh cài cầu nối luôn kèm ID thật.
+  if (['no-host', 'host-stopped', 'bad-request'].includes(reply.code)) err.params.setup = `node native/install.mjs --extension-id ${chrome.runtime.id}`;
   // Tự gợi ý trả lời phải dừng khi gọi tiếp cũng vô ích.
   err.cliCode = reply.code;
   err.status = { limit: 429, 'no-host': 401, 'no-cli': 401, 'no-login': 401, 'bad-request': 401, tool: 403 }[reply.code];
@@ -903,11 +905,18 @@ async function handleChat(message, history = [], context = null) {
   return { reply, provider: endpoint.provider, model: endpoint.model, fallbackFrom: null };
 }
 
+// Chốt chặn cho mọi nội dung Chatwork tự gửi đi. Chỉ yêu cầu ghi rõ là người dùng bấm mới được qua khi chưa đồng ý,
+// nên một đường gọi mới quên khai báo sẽ bị chặn chứ không lọt.
+async function requireAutoConsent(msg) {
+  const automatic = msg.type === 'suggest' || (msg.type === 'translate' && msg.manual !== true);
+  if (automatic && (await loadSettings()).autoConsent !== 'auto') throw new UiError('errNeedsConsent');
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'cli-status', 'cli-efforts', 'api-models', 'api-test', 'chat'].includes(msg.type)) return;
+  if (!['translate', 'quick-translate', 'summarize', 'suggest', 'can-suggest', 'consent-info', 'cli-status', 'cli-efforts', 'api-models', 'api-test', 'chat'].includes(msg.type)) return;
 
   const incognito = sender?.tab?.incognito === true;
-  Promise.resolve().then(async () => {
+  requireAutoConsent(msg).then(async () => {
     if (msg.type === 'api-models') return { ok: true, models: await listModels(msg.config) };
     if (msg.type === 'cli-efforts') {
       if (!CLI_PROVIDERS.includes(msg.config?.cliProvider)) return { ok: true, efforts: {} };
@@ -915,7 +924,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return { ok: true, efforts: result.efforts };
     }
     if (msg.type === 'cli-status') return checkCliReady(msg.config).then(() => ({ ok: true }));
-    if (msg.type === 'can-suggest') return { ok: !await missingSetup(await loadSettings()) };
+    if (msg.type === 'can-suggest') {
+      const cfg = await loadSettings();
+      return { ok: cfg.autoConsent === 'auto' && !await missingSetup(cfg) };
+    }
+    if (msg.type === 'consent-info') {
+      const cfg = { ...await loadSettings(), ...CONSENT_ON };
+      return { ok: true, engine: receiverName(cfg), sends: autoSends(cfg, await missingSetup(cfg), chrome.i18n.getUILanguage()) };
+    }
     if (msg.type === 'suggest') {
       const { suggestions, cached } = await handleSuggestWithMeta(msg.text, msg.context, { noStore: incognito });
       return cached ? { ok: true, suggestions, cached: true } : { ok: true, suggestions };

@@ -92,5 +92,7 @@ test('the package holds only the extension files, the local account bridge and t
   execFileSync(process.execPath, ['native/install.mjs', '--base', base, '--hosts', hosts], { cwd: app });
   const bridge = JSON.parse(fs.readFileSync(path.join(hosts, 'com.worktrans.cli.json'), 'utf8'));
   assert.ok(fs.existsSync(bridge.path));
-  assert.match(bridge.allowed_origins.join(), /^chrome-extension:\/\/[a-p]{32}\/$/);
+  assert.equal(bridge.allowed_origins[0], 'chrome-extension://egfpkfldapecomjnkjjfjhklmdfgmlmn/'); // bản trên Chrome Web Store
+  assert.equal(bridge.allowed_origins.length, 2);
+  for (const origin of bridge.allowed_origins) assert.match(origin, /^chrome-extension:\/\/[a-p]{32}\/$/);
 });

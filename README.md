@@ -20,14 +20,14 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 </div>
 
 > [!IMPORTANT]
-> Tự động dịch **bật** sẵn và dùng Google Translate. Sau khi cài, khi mở một phòng Chatwork, các tin đang hiển thị sẽ được gửi tới Google. Xem [Quyền riêng tư](#quyền-riêng-tư) trước khi dùng.
+> Worktrans hỏi bạn trước khi tự động gửi bất cứ nội dung nào. Khi bạn chưa bật tự động dịch, nội dung chỉ được gửi lúc bạn bấm. Xem [Quyền riêng tư](#quyền-riêng-tư) trước khi dùng.
 
 ## Tính năng
 
 - **Dịch tin nhắn Chatwork.** Dịch từng tin bằng một nút, hoặc tự động dịch mọi tin. Link, ảnh và tệp đính kèm giữ nguyên.
 - **Tóm tắt tin nhắn.** Hiện tóm tắt ngắn ngay dưới tin, kèm ảnh đính kèm.
 - **Gợi ý trả lời (tắt sẵn, cần công cụ AI).** Đề xuất các câu trả lời ngắn theo ngôn ngữ ở ô **Dịch bản nháp sang**, kèm nghĩa bằng ngôn ngữ của bạn.
-- **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ, kèm bản dịch ngược để đối chiếu ý.
+- **Soạn tin bằng ngôn ngữ của bạn.** Xem bản dịch ngay khi gõ (hoặc khi bấm, nếu chưa bật tự động dịch), kèm bản dịch ngược để đối chiếu ý.
 - **Dịch nhanh.** Dịch đoạn chữ bất kỳ trong khung riêng, chọn ngôn ngữ đích ngay trên khung, không đụng tới ô chat.
 - **Tải lại là có ngay.** Bản dịch, tóm tắt và gợi ý đã có được lưu trên máy tối đa 7 ngày, nên mở lại phòng chat không phải chờ hay tốn thêm lượt gọi. Muốn làm lại, giữ Shift rồi bấm **Xem bản gốc** hoặc **Tóm tắt**.
 - **Thông báo gọn.** Khi có việc cần chú ý, Worktrans hiện thông báo nhỏ ở góc trang, không chặn thao tác.
@@ -49,7 +49,7 @@ Dịch, tóm tắt tin nhắn Chatwork và trò chuyện AI ngay trong thanh bê
 2. Giải nén vào một thư mục cố định. Chrome nạp extension từ thư mục này nên đừng di chuyển hay xóa.
 3. Mở `chrome://extensions`, bật **Developer mode** (Chế độ dành cho nhà phát triển).
 4. Bấm **Load unpacked** (Tải tiện ích đã giải nén), chọn thư mục chứa `manifest.json`.
-5. Nếu không muốn tự động dịch, bấm biểu tượng Worktrans để tắt trước khi tải lại các tab Chatwork.
+5. Tải lại tab Chatwork. Worktrans sẽ hỏi bạn muốn tự động dịch hay chỉ dịch khi bấm. Bạn có thể đổi lại trong popup.
 
 **Khi cập nhật:** chép đè toàn bộ file bản mới vào **đúng thư mục cũ**, bấm nút tải lại ở thẻ Worktrans trong `chrome://extensions`, rồi tải lại Chatwork. Nếu dùng tài khoản trên máy, chạy lại `node native/install.mjs` trong thư mục đó. Không bấm **Remove** hay nạp từ thư mục khác để tránh mất cài đặt.
 
@@ -95,15 +95,16 @@ Dùng trực tiếp tài khoản đã đăng nhập sẵn trên máy (**Claude C
    | Codex | `npm install -g @openai/codex` | `codex login` |
    | Cursor (Cursor CLI) | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
-3. Mở Terminal tại thư mục extension đã nạp vào Chrome, chạy một lần:
+3. Chuẩn bị thư mục `native`. Thư mục này có trong file ZIP ở [bản phát hành mới nhất](https://github.com/xtieume/worktrans/releases/latest), nên nếu bạn cài Worktrans từ Chrome Web Store, hãy tải ZIP đó và giải nén vào một thư mục cố định.
+4. Mở Terminal tại thư mục vừa giải nén, chạy lệnh hiện trong popup ở mục **Tài khoản trên máy**. Lệnh đã có sẵn ID extension của bạn:
 
    ```sh
-   node native/install.mjs
+   node native/install.mjs --extension-id <ID>
    ```
 
-4. Mở popup Worktrans, bấm vào công cụ đang dùng, chọn tài khoản ở mục **Tài khoản trên máy** rồi bấm **Dịch thử**.
+5. Mở popup Worktrans, bấm vào công cụ đang dùng, chọn tài khoản ở mục **Tài khoản trên máy** rồi bấm **Dịch thử**.
 
-Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 3.
+Lệnh này chỉ cấp quyền cho ID bạn nhập và bản Worktrans trên Chrome Web Store, đồng thời giữ các ID đã thêm trước đó. Nếu chuyển thư mục sang chỗ khác, hãy chạy lại bước 4.
 
 > [!WARNING]
 > **Cursor:** nếu tài khoản Cursor có bật plugin, hook hoặc MCP, chúng có thể đọc được nội dung bạn gửi. Hãy tắt chúng hoặc chọn tài khoản khác trước khi dùng với nội dung riêng tư.
@@ -118,7 +119,7 @@ Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 
 | **Dịch** | Thay tin nhắn bằng bản dịch. Bấm **Xem bản gốc** để quay lại. |
 | **Tóm tắt** | Hiện hoặc ẩn tóm tắt ngay dưới tin nhắn. |
 | **Một câu gợi ý** | Chèn câu gợi ý vào sau bản nháp trong ô chat, không tự gửi. Bạn tự điền chỗ `＿＿`. |
-| **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. |
+| **Gửi bản dịch** | Thay bản nháp bằng bản dịch và **gửi đi ngay**. Khi chưa bật tự động dịch, lần bấm đầu hiện bản dịch để bạn xem, lần bấm sau mới gửi. |
 | **Dịch nhanh** | Mở khung dịch tự do. Bấm tên ngôn ngữ trên khung để đổi ngôn ngữ đích. |
 | **Mở chat** | Mở Chrome Side Panel để hỏi đáp, tóm tắt trang hoặc giải thích đoạn đang bôi đen. |
 
@@ -135,15 +136,17 @@ Nếu chuyển thư mục extension sang chỗ khác, hãy chạy lại bước 
 
 Worktrans không có máy chủ trung gian. Trình duyệt gửi trực tiếp nội dung tới công cụ bạn chọn theo điều khoản của nhà cung cấp đó.
 
-- **Tự động dịch bật sẵn:** mọi tin đã tải trong phòng Chatwork đang mở được gửi đi tự động.
-- **Bản nháp được gửi khi bạn gõ** (kể cả khi chưa bấm gửi) nếu bật **Dịch bản nháp sang**.
-- **Gợi ý trả lời** chỉ gửi tin của người khác trên màn hình khi bạn chủ động bật.
+- **Không tự động gửi gì khi bạn chưa đồng ý.** Lần đầu mở Chatwork hoặc popup, Worktrans cho biết nội dung nào sẽ được gửi, gửi tới công cụ nào, rồi để bạn chọn. Đóng câu hỏi không có nghĩa là đồng ý.
+- **Nếu bạn bật tự động dịch:** mọi tin đã tải trong phòng Chatwork đang mở được gửi đi tự động.
+- **Bản nháp khi đó cũng được gửi trong lúc bạn gõ** (kể cả khi chưa bấm gửi) nếu bật **Dịch bản nháp sang**.
+- **Gợi ý trả lời** gửi thêm tin của người khác trên màn hình, chỉ khi bạn đã cho phép tự động gửi và bật mục này.
+- **Nếu bạn chọn "Chỉ dịch khi tôi bấm":** nội dung chỉ được gửi khi bạn bấm **Dịch**, **Tóm tắt**, **Gửi bản dịch**, hoặc nhập vào khung Dịch nhanh hay Side Panel.
 - **Side Panel chat:** chỉ gửi nội dung bạn nhập; chỉ gửi thêm nội dung trang web hoặc đoạn văn bản khi bạn bấm đính kèm (hiển thị chip rõ ràng và gỡ được trước khi gửi). Lịch sử chat chỉ lưu trong phiên Chrome hiện tại (`chrome.storage.session`).
 - **Ảnh và tệp đính kèm không được gửi đi.**
 - **Kết quả đã dịch, tóm tắt và gợi ý** lưu trên máy bạn (`chrome.storage.local`), tối đa 500 mục và 7 ngày. Chữ bạn gõ trong ô chat, Dịch nhanh và mọi thứ trong cửa sổ ẩn danh không được lưu.
 - **Cursor CLI** tự ghi phiên chạy ra một thư mục tạm; Worktrans xóa thư mục đó ngay sau mỗi lượt.
 - **API key và cài đặt** lưu trong `chrome.storage.sync`; mỗi key chỉ gửi đúng tới nhà cung cấp tương ứng.
-- Để ngừng mọi gửi tự động trên Chatwork, tắt **Tự động dịch**, tắt **Gợi ý trả lời**, và đặt **Dịch bản nháp sang** thành **Tắt**.
+- Để ngừng mọi gửi tự động trên Chatwork, mở popup, bấm **Đổi** ở dòng ghi nội dung tự động gửi rồi chọn **Chỉ dịch khi tôi bấm**.
 
 ## Phát triển
 

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { chmodSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readdirSync, readFileSync, realpathSync, rmSync, existsSync, utimesSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -504,7 +504,61 @@ test('a killed bridge leaves no Cursor data behind', { skip: process.platform ==
   await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }); // Cursor còn chạy thì có thể ghi lại file
 });
 
-test('macOS installer writes launcher, manifest with two origins, and cleans up on uninstall', { skip: process.platform !== 'darwin' }, t => {
+const STORE_ORIGIN = 'chrome-extension://egfpkfldapecomjnkjjfjhklmdfgmlmn/';
+
+test('--extension-id accepts only exact extension IDs', async () => {
+  const { extensionIdOrigins, STORE_ORIGIN: granted } = await import(pathToFileURL(path.join(repoRoot, 'native/install.mjs')).href);
+  assert.equal(granted, STORE_ORIGIN);
+  const id = 'a'.repeat(32);
+  assert.deepEqual(extensionIdOrigins([]), []);
+  assert.deepEqual(extensionIdOrigins(['--extension-id', id, `--extension-id=${'p'.repeat(32)}`]), [`chrome-extension://${id}/`, `chrome-extension://${'p'.repeat(32)}/`]);
+  for (const bad of ['', '*', 'a'.repeat(31), 'a'.repeat(33), 'q'.repeat(32), 'A'.repeat(32), `${id}\n`, `chrome-extension://${id}/`, `${id},*`]) {
+    assert.throws(() => extensionIdOrigins(['--extension-id', bad]), /ID extension/, JSON.stringify(bad));
+    assert.throws(() => extensionIdOrigins(['--extension-id', id, `--extension-id=${bad}`]), /ID extension/, JSON.stringify(bad));
+  }
+  assert.throws(() => extensionIdOrigins(['--extension-id']), /ID extension/);
+});
+
+test('the installer keeps earlier IDs, never keeps wildcards, and writes nothing for a bad ID', { skip: process.platform === 'linux' }, t => {
+  const temp = mkdtempSync(path.join(tmpdir(), 'worktrans-ids-'));
+  const regKey = `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.worktrans.cli.test_ids_${process.pid}`;
+  const [base, hosts] = ['bridge', 'hosts'].map(name => path.join(temp, name));
+  const run = (...args) => spawnSync(process.execPath, [path.join(repoRoot, 'native/install.mjs'), '--base', base, '--hosts', hosts, '--reg-key', regKey, ...args], { encoding: 'utf8' });
+  t.after(() => { run('--uninstall'); rmSync(temp, { recursive: true, force: true }); });
+  const file = path.join(hosts, 'com.worktrans.cli.json');
+  const origins = () => JSON.parse(readFileSync(file, 'utf8')).allowed_origins;
+  const origin = id => `chrome-extension://${id}/`;
+  const [one, two] = ['b'.repeat(32), 'c'.repeat(32)];
+
+  const bad = run('--extension-id', '*');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /ID extension/);
+  assert.deepEqual([existsSync(base), existsSync(hosts)], [false, false]);
+
+  assert.equal(run('--extension-id', one).status, 0);
+  assert.deepEqual(origins(), [STORE_ORIGIN, origin(one)]);
+  assert.equal(run('--extension-id', two).status, 0);
+  assert.deepEqual(origins(), [STORE_ORIGIN, origin(one), origin(two)]);
+  assert.equal(run().status, 0); // chạy lại không kèm ID vẫn giữ đủ, thêm thư mục này
+  assert.equal(origins().length, 4);
+  assert.deepEqual(origins().slice(0, 3), [STORE_ORIGIN, origin(one), origin(two)]);
+  const launcher = readFileSync(JSON.parse(readFileSync(file, 'utf8')).path, 'utf8');
+  for (const item of origins()) assert.ok(launcher.includes(item), item);
+
+  const before = readFileSync(file, 'utf8');
+  assert.equal(run('--extension-id', 'x').status, 1);
+  assert.equal(readFileSync(file, 'utf8'), before);
+
+  writeFileSync(file, JSON.stringify({ allowed_origins: ['chrome-extension://*/', origin(one)] }));
+  const cleaned = run('--extension-id', two);
+  assert.match(cleaned.stderr, /không hợp lệ/);
+  assert.deepEqual(origins(), [origin(one), STORE_ORIGIN, origin(two)]);
+  writeFileSync(file, '{broken');
+  assert.match(run('--extension-id', two).stderr, /Không đọc được/);
+  assert.deepEqual(origins(), [STORE_ORIGIN, origin(two)]);
+});
+
+test('macOS installer writes launcher, manifest with the granted origins, and cleans up on uninstall', { skip: process.platform !== 'darwin' }, t => {
   const temp = mkdtempSync(path.join(tmpdir(), 'worktrans-mac-install-'));
   const extra = mkdtempSync(path.join(tmpdir(), 'worktrans-mac-extra-'));
   t.after(() => {
@@ -522,7 +576,8 @@ test('macOS installer writes launcher, manifest with two origins, and cleans up 
   assert.equal(manifest.name, 'com.worktrans.cli');
   assert.equal(manifest.type, 'stdio');
   assert.equal(manifest.path, launcherPath);
-  assert.equal(manifest.allowed_origins.length, 2);
+  assert.equal(manifest.allowed_origins.length, 3); // bản trên Chrome Web Store, thư mục này và --allow-folder
+  assert.equal(manifest.allowed_origins[0], STORE_ORIGIN);
   execFileSync(process.execPath, [path.join(repoRoot, 'native/install.mjs'), '--uninstall', '--base', base, '--hosts', hosts]);
   assert.equal(existsSync(manifestPath), false);
   assert.equal(existsSync(base), false);
@@ -553,7 +608,8 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
   assert.equal(manifest.name, 'com.worktrans.cli');
   assert.equal(manifest.type, 'stdio');
   assert.equal(manifest.path, launcherPath);
-  assert.equal(manifest.allowed_origins.length, 2);
+  assert.equal(manifest.allowed_origins.length, 3); // bản trên Chrome Web Store, thư mục này và --allow-folder
+  assert.equal(manifest.allowed_origins[0], STORE_ORIGIN);
 
   // Đối chiếu trực tiếp với thuật toán UTF-16LE chuẩn Chromium trên Windows
   const expectedWinOrigin = folderPath => {
@@ -564,8 +620,8 @@ test('Windows installer creates .cmd launcher, registers HKCU Registry, handshak
     const hex = createHash('sha256').update(Buffer.from(p, 'utf16le')).digest('hex').slice(0, 32);
     return `chrome-extension://${[...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('')}/`;
   };
-  assert.equal(manifest.allowed_origins[0], expectedWinOrigin(repoRoot));
-  assert.equal(manifest.allowed_origins[1], expectedWinOrigin(extra));
+  assert.equal(manifest.allowed_origins[1], expectedWinOrigin(repoRoot));
+  assert.equal(manifest.allowed_origins[2], expectedWinOrigin(extra));
 
   // 2. Verify Windows HKCU Registry registration points to manifest JSON
   const regOut = execFileSync('reg', ['query', regKey, '/ve'], { encoding: 'utf8' });

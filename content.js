@@ -12,7 +12,7 @@
   const TRANSLATE_ICON_SVG =
     '<svg viewBox="0 0 128 128" fill="currentColor" aria-hidden="true"><path d="M22 8H72V56H120V92A14 14 0 0 1 106 106H62L36 126V106H22A14 14 0 0 1 8 92V22A14 14 0 0 1 22 8Z"/><path opacity=".5" d="M72 8L120 56H72Z"/></svg>';
 
-  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, showSummary: true, popupTheme: 'auto', zaiDefaultsVersion: 0, langDefaults: false };
+  const DEFAULTS = { uiLang: 'auto', targetLang: 'auto', autoConsent: '', autoTranslate: true, engine: 'google', replyLang: 'auto', suggestReplies: false, showSummary: true, popupTheme: 'auto', zaiDefaultsVersion: 0, langDefaults: false };
   let stored = { ...DEFAULTS }; // đúng như trong bộ nhớ, ngôn ngữ có thể là 'auto'
   let settings = { ...DEFAULTS };
   let settingsVersion = 0;
@@ -32,6 +32,9 @@
     if (freePopover) freePopover.dataset.cwtTheme = theme;
   }
   darkMedia?.addEventListener?.('change', applyWorktransTheme);
+
+  // Chưa đồng ý thì không tự gửi gì. Background cũng chặn, ở đây chỉ để không gửi yêu cầu vô ích.
+  const autoAllowed = () => settings.autoConsent === 'auto';
 
   // Tắt tóm tắt thì content.css ẩn mọi nút Tóm tắt.
   function renderSummaryOption() {
@@ -86,7 +89,8 @@
       existing._cwtResetTimer?.();
       return existing;
     }
-    while (stack.children.length >= TOAST_MAX) stack.firstElementChild?.remove();
+    const shown = stack.getElementsByClassName('cwt-toast'); // không tính khung hỏi đồng ý
+    while (shown.length >= TOAST_MAX) shown[0].remove();
 
     const toast = document.createElement('div');
     toast.className = 'cwt-toast';
@@ -138,6 +142,59 @@
     return toast;
   }
 
+  // Hỏi trước khi tự gửi nội dung. Nằm cùng cột với Toast nên không che nhau, không chặn trang và không cướp focus.
+  let consentCard = null;
+  let consentSeq = 0;
+  async function updateConsentCard() {
+    const seq = ++consentSeq;
+    if (settings.autoConsent) {
+      consentCard?.remove();
+      consentCard = null;
+      return;
+    }
+    const info = await sendRequest({ type: 'consent-info' });
+    if (seq !== consentSeq || !info?.ok) return;
+    if (!consentCard) {
+      consentCard = document.createElement('section');
+      consentCard.className = 'cwt-consent';
+      consentCard.innerHTML =
+        `<div class="cwt-consent-head"><span class="cwt-free-logo">${TRANSLATE_ICON_SVG}</span><strong></strong>` +
+        `<button type="button" class="cwt-toast-close">${CLOSE_ICON_SVG}</button></div>` +
+        '<dl><dt></dt><dd class="consent-what"></dd><dt></dt><dd class="consent-who"></dd><dt></dt><dd class="consent-why"></dd></dl>' +
+        '<p></p><a class="consent-privacy" target="_blank" rel="noopener noreferrer"></a>' +
+        '<div class="cwt-consent-choices"><button type="button"></button><button type="button"></button></div>';
+      const [auto, manual] = consentCard.querySelectorAll('.cwt-consent-choices button');
+      const close = consentCard.querySelector('.cwt-toast-close');
+      const answer = async patch => {
+        try {
+          await chrome.storage.sync.set(patch);
+        } catch (err) {
+          showToast(['saveFailed', { error: uiErrorParam(err) }], 'error');
+        }
+      };
+      setUi(consentCard, { label: ['consentTitle'] });
+      setUi(consentCard.querySelector('strong'), { text: ['consentTitle'] });
+      setUi(close, { title: ['close'], label: ['close'] });
+      ['consentWhat', 'consentWho', 'consentWhy'].forEach((key, i) => setUi(consentCard.querySelectorAll('dt')[i], { text: [key] }));
+      setUi(consentCard.querySelector('p'), { text: ['consentNote'] });
+      setUi(consentCard.querySelector('a'), { text: ['consentPrivacy'] });
+      setUi(auto, { text: ['consentAuto'] });
+      setUi(manual, { text: ['consentManual'] });
+      auto.addEventListener('click', () => answer(CONSENT_ON));
+      // Đóng là không đồng ý, giống chỉ dịch khi bấm.
+      const decline = () => answer({ autoConsent: 'manual' });
+      manual.addEventListener('click', decline);
+      close.addEventListener('click', decline);
+      consentCard.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        decline();
+      });
+      getToastStack().prepend(consentCard);
+    }
+    renderConsent(consentCard, info.engine, info.sends);
+  }
+
   let contextInvalidated = false;
   let pageObserver;
 
@@ -150,6 +207,7 @@
           pageObserver?.disconnect();
           composerResizeObserver?.disconnect();
           settingsVersion++;
+          consentCard?.remove(); // nút không còn lưu được lựa chọn
           clearSuggestions();
           clearTimeout(composeTimer);
           lastComposed = null;
@@ -169,7 +227,7 @@
     });
   }
 
-  // options: { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không đọc cũng không lưu.
+  // options: { manual: true } người dùng vừa bấm, thiếu cờ này thì background coi là tự động; { fresh: true } dịch lại thay vì lấy kết quả đã lưu; { draft: true } chữ đang soạn, không đọc cũng không lưu.
   function sendTranslateRequest(text, target, context, options) {
     return sendRequest({ type: 'translate', text, target, context, ...options });
   }
@@ -405,8 +463,8 @@
 
   // Gọi API (nếu chưa có cache đúng ngôn ngữ). Kiểm tra cache lúc thực sự chạy,
   // vì task trong hàng đợi có thể đã bị bản dịch bấm tay làm trước.
-  async function fetchTranslation(messageEl, pre, target, fresh) {
-    if (target !== settings.targetLang) return null;
+  async function fetchTranslation(messageEl, pre, target, manual, fresh) {
+    if (target !== settings.targetLang || (!manual && !autoAllowed())) return null;
     const cached = translateCache.get(messageEl);
 
     // Chỉ có ảnh thì không dịch nhãn tải file và không ẩn preview gốc.
@@ -425,7 +483,7 @@
     try {
       res = links.size && !text.replace(LINK_TOKEN, '').trim()
         ? { ok: true, translated: text }
-        : await sendTranslateRequest(text, target, context || undefined, fresh ? { fresh } : undefined);
+        : await sendTranslateRequest(text, target, context || undefined, { ...(manual && { manual }), ...(fresh && { fresh }) });
     } finally {
       if (btn) setBtnLoading(btn, false);
     }
@@ -443,7 +501,7 @@
 
   async function translateMessage(messageEl, pre, manual = false, fresh = false) {
     const target = settings.targetLang;
-    const run = () => fetchTranslation(messageEl, pre, target, fresh);
+    const run = () => fetchTranslation(messageEl, pre, target, manual, fresh);
     const cached = await (manual ? run() : enqueue(run));
     if (!cached) return null;
     // người dùng đã bấm "Xem bản gốc" trong lúc task tự động còn chờ thì đừng lật lại
@@ -726,6 +784,8 @@
     messageEl.setAttribute(AUTO_ATTR, '1');
     translateMessage(messageEl, pre).catch(() => {
       // ponytail: lỗi mạng lẻ tẻ thì bỏ qua, người dùng vẫn có thể dịch tay qua nút
+    }).finally(() => {
+      if (!autoAllowed()) messageEl.removeAttribute(AUTO_ATTR); // vừa rút đồng ý: bật lại sau này vẫn dịch được tin này
     });
   }
 
@@ -733,7 +793,13 @@
     document.querySelectorAll(MESSAGE_SELECTOR).forEach(messageEl => {
       if (messageEl.dataset.cwtState === 'translated') {
         const pre = messageEl.querySelector(TEXT_SELECTOR);
-        if (pre) translateMessage(messageEl, pre).catch(() => {});
+        if (!pre) return;
+        if (autoAllowed()) translateMessage(messageEl, pre).catch(() => {});
+        else {
+          showOriginal(messageEl, pre); // dịch lại là tự gửi, nên trả về bản gốc để người dùng tự bấm
+          delete messageEl.dataset.cwtState; // không phải người dùng tự chọn xem bản gốc
+          messageEl.removeAttribute(AUTO_ATTR); // bật tự động lại thì tin này được dịch theo cấu hình mới
+        }
       }
     });
   }
@@ -749,7 +815,8 @@
   function processMessage(messageEl) {
     attachButton(messageEl);
     if (canSuggest) addSuggestRow(messageEl);
-    if (settings.autoTranslate) autoTranslateMessage(messageEl);
+    if (autoAllowed() && settings.autoTranslate) autoTranslateMessage(messageEl);
+    if (!settings.autoConsent && !consentSeq) updateConsentCard(); // chỉ hỏi ở trang có tin nhắn
   }
 
   function scan(root) {
@@ -971,7 +1038,7 @@
 
   async function resetSuggestions() {
     clearSuggestions();
-    if (contextInvalidated || !settings.suggestReplies) return;
+    if (contextInvalidated || !autoAllowed() || !settings.suggestReplies) return;
     const version = suggestVersion;
     const res = await sendRequest({ type: 'can-suggest' });
     if (version !== suggestVersion || !res?.ok) return;
@@ -1113,27 +1180,32 @@
   function onComposerInput(textarea) {
     if (contextInvalidated) return;
     clearTimeout(composeTimer);
+    if (!autoAllowed() || !settings.replyLang || !parseComposer(textarea.value).text) return hideCompose();
+    composeTimer = setTimeout(translateDraft, COMPOSE_DEBOUNCE_MS, textarea);
+  }
+
+  // manual: người dùng bấm "Gửi bản dịch" khi chưa bật tự động, nên bản nháp chỉ được gửi đi dịch ở lần bấm này.
+  async function translateDraft(textarea, manual = false) {
     const lang = settings.replyLang;
     const { text, tags, context } = parseComposer(textarea.value);
     const source = textarea.value;
-    if (!lang || !text) return hideCompose();
-    composeTimer = setTimeout(async () => {
-      const seq = ++composeSeq;
-      showCompose(textarea, ['translating'], composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
-      const res = await sendTranslateRequest(text, lang, context, { draft: true });
-      if (seq !== composeSeq) return; // người dùng đã gõ tiếp
-      if (!res || !res.ok) {
-        showCompose(textarea, ['translateFailed'], '', 'error', uiErrorParam(res));
-        showBackTranslation('');
-        return;
-      }
-      lastComposed = { source, translated: res.translated, tags };
-      showCompose(textarea, ['translation'], res.translated, 'done', null, lang);
-      showBackTranslation('…');
-      const back = await sendTranslateRequest(res.translated, settings.targetLang, undefined, { draft: true });
-      if (seq !== composeSeq) return;
-      showBackTranslation(back?.ok ? back.translated : '', back?.ok ? null : uiErrorParam(back));
-    }, COMPOSE_DEBOUNCE_MS);
+    const options = { draft: true, ...(manual && { manual }) };
+    const seq = ++composeSeq;
+    showCompose(textarea, ['translating'], composePanel && !composePanel.hidden ? composePanel.querySelector('.cwt-compose-text').textContent : '', 'loading');
+    const res = await sendTranslateRequest(text, lang, context, options);
+    if (seq !== composeSeq) return; // người dùng đã gõ tiếp
+    if (!res || !res.ok) {
+      showCompose(textarea, ['translateFailed'], '', 'error', uiErrorParam(res));
+      showBackTranslation('');
+      return;
+    }
+    lastComposed = { source, translated: res.translated, tags };
+    showCompose(textarea, ['translation'], res.translated, 'done', null, lang);
+    showBackTranslation('…');
+    if (manual) showToast(['previewReady'], 'notice');
+    const back = await sendTranslateRequest(res.translated, settings.targetLang, undefined, options);
+    if (seq !== composeSeq) return;
+    showBackTranslation(back?.ok ? back.translated : '', back?.ok ? null : uiErrorParam(back));
   }
 
   // Nút "Gửi bản dịch" cạnh nút Gửi thật: thay phần mình gõ bằng bản dịch (giữ thẻ reply/To) rồi bấm Gửi thật.
@@ -1396,6 +1468,8 @@
     const ta = document.getElementById(COMPOSER_ID);
     // chỉ gửi khi bản dịch khớp đúng nội dung hiện tại, tránh gửi bản dịch cũ lúc vừa gõ thêm
     if (!ta || !lastComposed || lastComposed.source !== ta.value) {
+      const waiting = composePanel && !composePanel.hidden && composePanel.dataset.state === 'loading';
+      if (ta && !autoAllowed() && !waiting && settings.replyLang && parseComposer(ta.value).text) return void translateDraft(ta, true);
       showToast(['staleTranslation'], 'notice');
       return;
     }
@@ -1448,10 +1522,17 @@
     const targetChanged = langs.targetLang !== settings.targetLang;
     const replyChanged = langs.replyLang !== settings.replyLang;
     Object.assign(settings, langs);
-    if (changes.autoTranslate) {
-      settings.autoTranslate = changes.autoTranslate.newValue;
-      if (settings.autoTranslate) scan(document);
+    if (changes.autoConsent) {
+      settings.autoConsent = changes.autoConsent.newValue ?? '';
+      if (!autoAllowed()) {
+        clearTimeout(composeTimer);
+        hideCompose();
+        lastComposed = null; // khung xem trước đã đóng, lần bấm gửi tới phải cho xem lại
+      }
     }
+    if (changes.autoTranslate) settings.autoTranslate = changes.autoTranslate.newValue;
+    if ((changes.autoConsent || changes.autoTranslate) && autoAllowed() && settings.autoTranslate) scan(document);
+    if (consentSeq) updateConsentCard(); // đã trả lời ở nơi khác, hoặc vừa đổi công cụ, ngôn ngữ
     if (changes.engine) {
       settings.engine = changes.engine.newValue;
     }
@@ -1503,7 +1584,7 @@
       invalidateAllCache();
       refreshAllTranslations();
     }
-    if (targetChanged || replyChanged || ['suggestReplies', ...engineRelatedKeys].some(key => changes[key])) resetSuggestions();
+    if (targetChanged || replyChanged || ['autoConsent', 'suggestReplies', ...engineRelatedKeys].some(key => changes[key])) resetSuggestions();
   });
 
   loadSettings().then(() => {

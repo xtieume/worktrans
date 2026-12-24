@@ -20,14 +20,14 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 </div>
 
 > [!IMPORTANT]
-> Automatic translation is **on** by default and uses Google Translate. After installation, opening a Chatwork room sends its loaded messages to Google. Read [Privacy](#privacy) before you start.
+> Worktrans asks before it sends anything automatically. Until you turn on automatic translation, text is sent only when you click. Read [Privacy](#privacy) before you start.
 
 ## Features
 
 - **Chatwork message translation.** Translate one message with a click, or every message automatically. Links, images and attachments stay intact.
 - **Summaries.** Show a concise summary right below a message, along with its images.
 - **Suggested replies (off by default, needs an AI engine).** Short reply suggestions in your **Translate my draft into** language, with their meaning in your reading language.
-- **Compose in your language.** Preview the translation as you type, plus a back translation to verify meaning.
+- **Compose in your language.** Preview the translation as you type (or on a click when automatic translation is off), plus a back translation to verify meaning.
 - **Quick translation.** Translate any text in a separate popover, pick the target language right there, and leave the chat box untouched.
 - **Instant after a reload.** Finished translations, summaries and suggested replies are kept on your computer for up to 7 days, so reopening a room needs no second wait or extra requests. To redo one, hold Shift and click **Show original** or **Summarize**.
 - **Small notices.** When something needs your attention, Worktrans shows a small notice in the corner that never blocks the page.
@@ -49,7 +49,7 @@ Translate and summarize Chatwork messages, and chat with AI right in the Chrome 
 2. Extract it to a permanent folder. Chrome loads the extension from this folder, so do not move or delete it.
 3. Open `chrome://extensions` and turn on **Developer mode**.
 4. Click **Load unpacked** and select the folder that contains `manifest.json`.
-5. To keep automatic translation off, click the Worktrans icon and turn it off before reloading open Chatwork tabs.
+5. Reload your Chatwork tab. Worktrans asks whether to translate automatically or only when you click. You can change this later in the popup.
 
 **To update:** overwrite all files in the **same folder** with the new release, click Reload on the Worktrans card in `chrome://extensions`, then reload Chatwork. If you use Local accounts, run `node native/install.mjs` in that folder again. Do not click **Remove** or load another folder, or your settings will be lost.
 
@@ -95,15 +95,16 @@ Use accounts already signed in on your computer (**Claude Code**, **Codex**, **C
    | Codex | `npm install -g @openai/codex` | `codex login` |
    | Cursor (Cursor CLI) | macOS: `curl https://cursor.com/install -fsS \| bash`<br>Windows (PowerShell): `irm 'https://cursor.com/install?win32=true' \| iex` | `agent login` |
 
-3. Open a terminal in the extension folder you loaded into Chrome and run once:
+3. Get the `native` folder. It comes with the ZIP from the [latest release](https://github.com/xtieume/worktrans/releases/latest), so if you installed Worktrans from the Chrome Web Store, download that ZIP and extract it to a permanent folder.
+4. Open a terminal in that folder and run the command shown in the popup under **Local accounts**. It already contains the ID of your extension:
 
    ```sh
-   node native/install.mjs
+   node native/install.mjs --extension-id <ID>
    ```
 
-4. Open the Worktrans popup, click the current engine, pick an account under **Local accounts**, then click **Test translation**.
+5. Open the Worktrans popup, click the current engine, pick an account under **Local accounts**, then click **Test translation**.
 
-If you move the extension folder, run step 3 again.
+The command gives access only to the ID you enter and the Chrome Web Store version of Worktrans, and keeps the IDs you added before. If you move the folder, run step 4 again.
 
 > [!WARNING]
 > **Cursor:** if your Cursor account has plugins, hooks or MCP servers turned on, they may be able to read what you send. Turn them off, or choose another account, before you use Worktrans with private content.
@@ -118,7 +119,7 @@ If you move the extension folder, run step 3 again.
 | **Translate** | Replaces the message with its translation. Click **Show original** to switch back. |
 | **Summarize** | Shows or hides a summary below the message. |
 | **A suggested reply** | Appends the reply to your draft in the chat box without sending. Fill in any `＿＿` yourself. |
-| **Send translation** | Replaces your draft with its translation and **sends it immediately**. |
+| **Send translation** | Replaces your draft with its translation and **sends it immediately**. When automatic translation is off, the first click shows the translation and the second click sends it. |
 | **Quick translate** | Opens a separate free-translation box. Click the language name in it to change the target language. |
 | **Open chat** | Opens the Chrome Side Panel to ask questions, summarize the current page, or explain highlighted text. |
 
@@ -135,15 +136,17 @@ If you move the extension folder, run step 3 again.
 
 Worktrans has no server of its own. Your browser sends text directly to the engine you select under that provider's terms.
 
-- **Automatic translation is on by default:** messages loaded in open Chatwork rooms are sent automatically.
-- **Drafts are sent while you type** (even if never sent) when **Translate my draft into** is enabled.
-- **Suggested replies** only send other people's messages on screen once you turn the switch on.
+- **Nothing is sent automatically until you agree.** The first time you open Chatwork or the popup, Worktrans shows what would be sent and to which engine, and asks you to choose. Closing the question is not consent.
+- **If you turn on automatic translation:** messages loaded in open Chatwork rooms are sent automatically.
+- **Drafts are then sent while you type** (even if never sent) when **Translate my draft into** is enabled.
+- **Suggested replies** also send other people's messages on screen, only while automatic sending and this switch are both on.
+- **If you choose "Only when I click":** text is sent only when you click **Translate**, **Summarize** or **Send translation**, or type in Quick translate or the Side Panel.
 - **Side Panel chat:** only sends what you type; webpage text or selections are only included when you explicitly attach them (shown as removable chips). Chat history stays in the current Chrome session (`chrome.storage.session`) only.
 - **Images and files are not sent.**
 - **Finished translations, summaries and suggestions** are stored on your computer (`chrome.storage.local`), up to 500 items for 7 days. Text you type in the chat box or Quick translate, and anything in an Incognito window, is not saved.
 - **Cursor CLI** writes its session to a temporary folder; Worktrans deletes that folder after every request.
 - **API keys and settings** are stored in `chrome.storage.sync`; each key is sent only to its matching provider.
-- To stop automatic sending in Chatwork, turn off **Auto-translate** and **Suggested replies**, and set **Translate my draft into** to **Off**.
+- To stop all automatic sending in Chatwork, open the popup, click **Change** next to the automatic sending line, then choose **Only when I click**.
 
 ## Development
 
