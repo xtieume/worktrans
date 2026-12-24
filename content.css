@@ -346,6 +346,50 @@
   height: 14px;
   display: block;
 }
+/* Hỏi trước khi tự gửi nội dung: thẻ nổi cùng cột với Toast, hai lựa chọn cùng kiểu và cùng cỡ. */
+.cwt-consent {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--cwt-line);
+  border-radius: 14px;
+  background: var(--cwt-bg);
+  color: var(--cwt-text);
+  box-shadow: var(--cwt-shadow);
+  font-size: 13px;
+  line-height: 18px;
+  animation: cwt-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cwt-consent-head { display: flex; align-items: center; gap: 8px; }
+.cwt-consent-head strong { flex: 1; font-size: 15px; line-height: 20px; font-weight: 600; }
+.cwt-consent dl { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--cwt-surface); }
+.cwt-consent dt { margin: 0; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--cwt-muted); }
+.cwt-consent dd { margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+.cwt-consent dd:last-child { margin-bottom: 0; }
+.cwt-consent dd::first-letter { text-transform: uppercase; }
+.cwt-consent p { margin: 0 0 6px; font-size: 12px; line-height: 16px; color: var(--cwt-muted); }
+.cwt-consent a { font-size: 12px; font-weight: 600; color: var(--cwt-accent); text-decoration: underline; }
+.cwt-consent-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.cwt-consent-choices button {
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--cwt-accent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cwt-accent);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.cwt-consent-choices button:hover { background: var(--cwt-raised); }
+.cwt-consent :is(a, .cwt-consent-choices button):focus-visible { outline: 2px solid var(--cwt-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .cwt-consent { animation: none; } }
 @keyframes cwt-toast-in {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }

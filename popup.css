@@ -19,7 +19,7 @@ h1 { flex: 1; font-size: 15px; line-height: 20px; font-weight: 700; letter-spaci
   white-space: nowrap;
 }
 #openChat svg { width: 14px; height: 14px; }
-#homeView > main { justify-content: space-between; gap: 8px; padding: 2px 14px 6px; }
+#homeView > main { justify-content: space-between; gap: 7px; padding: 2px 14px 6px; }
 .primary { border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 
@@ -60,7 +60,11 @@ h1 { flex: 1; font-size: 15px; line-height: 20px; font-weight: 700; letter-spaci
 .checks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 28px; padding: 0 13px; border-bottom: 1px solid var(--line); }
 .checks label { min-height: 34px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .checks label:has(:disabled) { color: var(--muted); cursor: not-allowed; }
-#sentTo { padding: 7px 13px; min-height: 30px; background: var(--surface); font-size: 12px; line-height: 16px; color: var(--muted); }
+.sent { display: flex; align-items: center; background: var(--surface); }
+#changeConsent { flex: none; min-height: 34px; padding: 0 13px; border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#changeConsent:hover { text-decoration: underline; }
+#changeConsent:focus-visible { outline-offset: -3px; border-radius: 10px; }
+#sentTo { flex: 1; min-width: 0; padding: 5px 0 5px 13px; font-size: 12px; line-height: 16px; color: var(--muted); }
 #sentLead { font-weight: 600; color: var(--text); }
 
 input[type="checkbox"] { appearance: none; flex: none; margin: 0; border: 1px solid var(--off); background: transparent; cursor: inherit; }
@@ -112,6 +116,23 @@ button:disabled { opacity: .6; }
 #repoLink { height: 34px; display: flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 10px; color: var(--muted); text-decoration: none; }
 #repoLink svg { width: 14px; height: 14px; }
 #repoLink:hover { color: var(--text); }
+
+#installCode { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* Hỏi trước khi tự gửi nội dung */
+#consentView > header { display: flex; align-items: center; gap: 6px; padding: 9px 6px 4px 18px; }
+#consentView > header h1 { font-size: 17px; line-height: 24px; }
+#consentView > main { gap: 12px; padding: 4px 18px 18px; }
+.consent-facts { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.consent-facts dt { font-size: 12px; line-height: 16px; color: var(--muted); }
+.consent-facts dd { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+.consent-facts dd:last-child { margin-bottom: 0; }
+.consent-facts dd::first-letter { text-transform: uppercase; }
+.consent-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font-size: 12px; font-weight: 600; }
+.consent-links > * { min-height: 34px; display: flex; align-items: center; padding: 0; border: 0; background: transparent; color: var(--accent); text-decoration: underline; }
+.consent-choices { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.consent-choices button { min-height: 44px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--accent); font-weight: 600; }
+.consent-choices button:hover { background: var(--raised); }
 
 /* Màn chọn công cụ */
 #toolsView > header { display: flex; align-items: center; gap: 6px; padding: 6px 14px 4px 6px; }
@@ -183,6 +204,9 @@ button:disabled { opacity: .6; }
 .hint, #keyLink { font-size: 12px; line-height: 16px; }
 .hint { color: var(--muted); }
 .notice { padding: 6px 10px; border: 1px solid var(--notice-line); border-radius: 10px; background: var(--notice); font-size: 12px; line-height: 16px; }
+#bridgeSteps h2 { font-size: 13px; }
+#bridgeSteps ol { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 17px; }
+#bridgeSteps li + li { margin-top: 4px; }
 .install-command { display: flex; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .install-command code { flex: 1; min-width: 0; padding: 10px 14px; font-size: 12px; overflow-wrap: anywhere; }
 .install-command button { flex: none; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--accent); font-size: 13px; font-weight: 600; }

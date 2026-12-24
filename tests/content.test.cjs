@@ -36,10 +36,11 @@ async function fixture(t, html, autoTranslate = false, extra = {}) {
   await page.evaluate(([autoTranslate, extra]) => {
     window.requests = [];
     window.chrome = window.chrome || {};
-    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, engine: 'openai', autoTranslate, uiLang: 'vi', ...extra }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
+    chrome.storage = { sync: { get: (defaults, cb) => cb({ ...defaults, autoConsent: 'auto', engine: 'openai', autoTranslate, uiLang: 'vi', ...extra }) }, onChanged: { addListener(cb) { window.changeSettings = patch => cb(patch, 'sync'); } } };
     chrome.i18n = { getUILanguage: () => 'vi' };
     chrome.runtime = { sendMessage(msg, cb) {
       window.requests.push(msg);
+      if (msg.type === 'consent-info') return cb(window.info || { ok: true, engine: 'Google Translate', sends: ['sendsMessages', 'sendsDraft'] });
       if (msg.type === 'suggest') return window.answerSuggest(msg, cb);
       cb({ ok: true, translated: msg.type === 'summarize' ? '- summary' : 'translated' });
     } };
@@ -72,7 +73,7 @@ test('reply without quote uses only original author text and ignores quoted atta
     message(1, '<span class="_replyMessage" data-mid="2">Reply</span>Yes'));
   await summarize(page);
   await page.locator('[data-mid="1"] .cwt-translate-btn:not(.cwt-summary-btn)').click();
-  assert.deepEqual(await requests(page), [summary('Yes'), { type: 'translate', text: 'Yes', context: 'Question', target: 'vi' }]);
+  assert.deepEqual(await requests(page), [summary('Yes'), { type: 'translate', text: 'Yes', context: 'Question', target: 'vi', manual: true }]);
   assert.equal(await page.locator('.cwt-summary-image').count(), 0);
 });
 
@@ -1035,11 +1036,11 @@ test('stale translation and message errors show Worktrans Toast without window.a
 
 test('an error Toast stays until closed so its command can be selected and copied', async t => {
   const page = await fixture(t, message(1, 'Yes'));
-  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliNoHost' }); });
+  await page.evaluate(() => { chrome.runtime.sendMessage = (msg, cb) => cb({ ok: false, errorKey: 'errCliLogin', errorParams: { provider: 'Codex', login: 'codex login' } }); });
   await translateButton(page).click();
   const text = page.locator('.cwt-toast[data-tone="error"] .cwt-toast-msg');
   await text.click({ clickCount: 3 });
-  assert.match(await page.evaluate(() => getSelection().toString()), /node native\/install\.mjs/);
+  assert.match(await page.evaluate(() => getSelection().toString()), /codex login/);
   await page.mouse.move(2, 600);
   await page.waitForTimeout(4300); // lâu hơn thời gian tự ẩn của thông báo thường
   assert.equal(await text.count(), 1);
@@ -1227,7 +1228,7 @@ test('remounting composer keeps a single beforetoggle listener on freePopover an
       return origDisconnect.apply(this, args);
     };
     window.chrome = {
-      storage: { sync: { get: (d, cb) => cb({ ...d, engine: 'openai', autoTranslate: false, uiLang: 'vi' }) }, onChanged: { addListener() {} } },
+      storage: { sync: { get: (d, cb) => cb({ ...d, autoConsent: 'auto', engine: 'openai', autoTranslate: false, uiLang: 'vi' }) }, onChanged: { addListener() {} } },
       i18n: { getUILanguage: () => 'vi' },
       runtime: { sendMessage(_msg, cb) { cb({ ok: true, translated: 'ok' }); } },
     };
@@ -1278,7 +1279,7 @@ test('TC-CACHE-009: cached auto-translations skip rate-limit drain delay while u
         window.chrome = {
           i18n: { getUILanguage: () => 'vi' },
           storage: {
-            sync: { get: (d, cb) => cb({ ...d, uiLang: 'vi', targetLang: 'vi', engine: 'zai', autoTranslate: true }) },
+            sync: { get: (d, cb) => cb({ ...d, autoConsent: 'auto', uiLang: 'vi', targetLang: 'vi', engine: 'zai', autoTranslate: true }) },
             onChanged: { addListener() {} },
           },
           runtime: {
@@ -1354,4 +1355,142 @@ test('translated message renders flat and flush-left without border-left while k
   assert.ok(style.leftDelta < 0.5, `expected flush-left alignment with sender name, delta=${style.leftDelta}`);
   assert.equal(style.summaryBorderLeftWidth, '3px');
   assert.equal(style.quoteExists, true);
+});
+
+
+// ===== Xin đồng ý trước khi tự gửi =====
+// Background thật chặn yêu cầu không có manual; ở đây giả lập đúng phần trả lời của nó.
+async function consentPage(t, extra = {}) {
+  const page = await fixture(t, room(from(200, 1, '確認お願いします。') + from(200, 2, '明日送ります。')), true, { ...ON, autoConsent: '', targetLang: 'vi', replyLang: 'ja', ...extra });
+  await page.evaluate(() => {
+    const saved = [];
+    window.saved = saved;
+    chrome.storage.sync.set = async patch => {
+      saved.push(patch);
+      window.changeSettings(Object.fromEntries(Object.entries(patch).map(([key, newValue]) => [key, { newValue }])));
+    };
+  });
+  return page;
+}
+const cardShown = page => page.locator('.cwt-consent').waitFor();
+const automatic = async page => (await requests(page)).filter(r => r.type === 'suggest' || (r.type === 'translate' && !r.manual));
+
+test('before an answer nothing is sent automatically, typing included, and the question never takes focus', async t => {
+  const page = await consentPage(t);
+  await cardShown(page);
+  await page.locator('#_chatText').fill('Bản nháp riêng tư');
+  await settle(page);
+  assert.deepEqual(await automatic(page), []);
+  assert.equal(await page.evaluate(() => document.activeElement.id), '_chatText');
+  const card = page.locator('.cwt-consent');
+  assert.equal(await card.locator('.consent-what').textContent(), 'tin đã tải trong phòng bạn mở, bản nháp khi bạn gõ.');
+  assert.equal(await card.locator('.consent-who').textContent(), 'Google Translate');
+  assert.equal(await card.locator('.consent-privacy').getAttribute('href'), 'https://github.com/xtieume/worktrans/blob/main/README.md#quyền-riêng-tư');
+  const looks = await card.locator('.cwt-consent-choices button').evaluateAll(all => all.map(el => {
+    const css = getComputedStyle(el);
+    return [el.offsetWidth, el.offsetHeight, css.color, css.backgroundColor, css.borderColor, css.fontWeight].join();
+  }));
+  assert.equal(looks[0], looks[1]);
+
+  // Đổi công cụ và ngôn ngữ ở nơi khác thì câu hỏi cập nhật theo.
+  await page.evaluate(() => {
+    window.info = { ok: true, engine: 'Gemini', sends: ['sendsMessages', 'sendsDraft', 'sendsOthers'] };
+    window.changeSettings({ engine: { newValue: 'gemini' }, uiLang: { newValue: 'ja' } });
+  });
+  await card.locator('.consent-who', { hasText: 'Gemini' }).waitFor();
+  assert.equal(await card.locator('.consent-why').textContent(), '翻訳と返信候補の作成のため。');
+  assert.match(await card.locator('.consent-privacy').getAttribute('href'), /README\.ja\.md/);
+  // Toast không đẩy câu hỏi ra ngoài.
+  await page.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector('.cwt-send-btn').click(); });
+  assert.equal(await card.count(), 1);
+});
+
+test('turning it on starts automatic translation and suggestions at once', async t => {
+  const page = await consentPage(t);
+  await cardShown(page);
+  await page.locator('.cwt-consent-choices button').first().focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.cwt-consent').waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => window.saved), [{ autoConsent: 'auto', autoTranslate: true }]);
+  await page.waitForFunction(() => document.querySelectorAll('.cwt-translated-text').length === 2);
+  await page.locator('.cwt-reply').first().waitFor();
+  await page.locator('#_chatText').fill('Chào');
+  await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
+
+  // Rút lại ở popup: bản nháp đang chờ không được gửi, và bật lại thì tin mới vẫn dịch được.
+  await page.locator('#_chatText').fill('Chưa muốn gửi');
+  await page.evaluate(() => chrome.storage.sync.set({ autoConsent: 'manual' }));
+  const count = (await automatic(page)).length;
+  await page.evaluate(html => document.getElementById('room').insertAdjacentHTML('beforeend', html), from(200, 3, '新しいメッセージ。'));
+  await settle(page);
+  assert.equal((await automatic(page)).length, count);
+  assert.equal(await page.locator('.cwt-replies').count(), 0);
+  assert.equal(await page.locator('.cwt-consent').count(), 0); // đã trả lời thì không hỏi lại
+  await page.evaluate(() => chrome.storage.sync.set({ autoConsent: 'auto' }));
+  await page.waitForFunction(() => document.querySelectorAll('.cwt-translated-text').length === 3);
+});
+
+for (const how of ['button', 'close', 'Escape']) {
+  test(`choosing not to send automatically (${how}) keeps manual buttons working`, async t => {
+    const page = await consentPage(t);
+    await cardShown(page);
+    if (how === 'button') await page.locator('.cwt-consent-choices button').nth(1).click();
+    else if (how === 'close') await page.locator('.cwt-consent .cwt-toast-close').click();
+    else {
+      await page.locator('.cwt-consent .cwt-toast-close').focus();
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('.cwt-consent').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => window.saved), [{ autoConsent: 'manual' }]);
+    await page.locator('[data-mid="1"] .cwt-translate-btn').first().click();
+    await page.locator('[data-mid="1"] .cwt-translated-text').waitFor();
+    await summarize(page, 1);
+
+    // Đổi công cụ thì bản dịch cũ được gỡ xuống chứ không tự gửi lại tới nơi mới.
+    await page.evaluate(() => window.changeSettings({ engine: { newValue: 'openai' } }));
+    assert.equal(await page.locator('[data-mid="1"] .cwt-translated-text').isVisible(), false);
+
+    // Gửi bản dịch: lần bấm đầu chỉ dịch để xem trước, lần sau mới gửi.
+    await page.evaluate(() => {
+      window.sentMessages = [];
+      document.querySelector('[data-testid="timeline_send-message-button"]').addEventListener('click', () => window.sentMessages.push(document.getElementById('_chatText').value));
+    });
+    await page.locator('#_chatText').fill('Chào');
+    await settle(page);
+    assert.deepEqual(await automatic(page), []);
+    await page.locator('.cwt-send-btn').click();
+    await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
+    await page.locator('.cwt-toast', { hasText: 'lần nữa để gửi' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.sentMessages), []);
+    await page.locator('.cwt-send-btn').click();
+    await page.waitForFunction(() => window.sentMessages.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.sentMessages), ['translated']);
+    assert.deepEqual(await automatic(page), []);
+  });
+}
+
+test('the question fits a narrow, short window with readable contrast in every language and theme', async t => {
+  for (const uiLang of ['vi', 'en', 'ja']) {
+    for (const popupTheme of ['light', 'dark']) {
+      const page = await consentPage(t, { uiLang, popupTheme });
+      await page.setViewportSize({ width: 320, height: 360 });
+      await cardShown(page);
+      const bad = await page.evaluate(() => {
+        const card = document.querySelector('.cwt-consent');
+        const box = card.getBoundingClientRect();
+        const list = box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || card.scrollWidth > card.clientWidth ? ['card'] : [];
+        const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const rgb = s => s.match(/[\d.]+/g).map(Number);
+        for (const el of card.querySelectorAll('strong, dt, dd, p, a, button')) {
+          if (parseFloat(getComputedStyle(el).fontSize) < 12) list.push('small');
+          let bg = el;
+          while ((rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
+          const [a, b] = [el, bg].map((x, i) => lum(rgb(getComputedStyle(x)[i ? 'backgroundColor' : 'color']).slice(0, 3)));
+          if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) list.push(el.textContent);
+        }
+        return list;
+      });
+      assert.deepEqual(bad, [], `${uiLang} ${popupTheme}`);
+    }
+  }
 });

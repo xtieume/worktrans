@@ -61,14 +61,6 @@ function currentEndpoint() {
   return id && { id, ...ENDPOINTS[id] };
 }
 
-function hostOf(url) {
-  try {
-    return new URL(normalizeApiBaseUrl(url)).host;
-  } catch {
-    return '';
-  }
-}
-
 function activeProviderInfo() {
   const endpoint = currentEndpoint();
   if (!endpoint) return { name: 'Google Translate', model: '', icon: 'google' };

@@ -28,7 +28,7 @@ async function open(t, { stored = {}, response = { ok: true, translated: 'Chào 
         contains: async ({ origins }) => origins.every(o => app.allowed.includes(o)),
       },
       storage: { sync: {
-        get: async defaults => ({ ...defaults, ...app.stored }),
+        get: async defaults => ({ ...defaults, autoConsent: 'auto', ...app.stored }),
         set: async patch => { if (failSave) throw new Error('QUOTA_BYTES'); Object.assign(app.stored, patch); },
         remove: async keys => keys.forEach(key => delete app.stored[key]),
       } },
@@ -193,7 +193,7 @@ test('the interface language is separate, applies at once and is remembered', as
 test('the popup always says what is sent automatically and to which engine', async t => {
   const { page, app } = await open(t, { view: 'home' });
   const sent = expected => page.waitForFunction(value => document.getElementById('sentTo').innerText.trim() === value, expected);
-  await sent('Sent automatically to Google Translate: every message on screen, your draft as you type.');
+  await sent('Sent automatically to Google Translate: messages loaded in open rooms, your draft as you type.');
   assert.equal(await text(page, 'toolLine'), 'Machine translation');
   for (const id of ['showSummary', 'useContext']) {
     assert.deepEqual([await page.isDisabled('#' + id), await page.isChecked('#' + id)], [true, false], id);
@@ -204,12 +204,12 @@ test('the popup always says what is sent automatically and to which engine', asy
   await page.fill('#apiKey', 'k');
   await page.locator('#apiKey').blur();
   await go(page, 'home');
-  await sent('Sent automatically to Gemini: every message on screen, your draft as you type.');
+  await sent('Sent automatically to Gemini: messages loaded in open rooms, your draft as you type.');
   await page.check('#suggestReplies');
-  await sent('Sent automatically to Gemini: every message on screen, your draft as you type; other people’s messages on screen.');
+  await sent('Sent automatically to Gemini: messages loaded in open rooms, your draft as you type; other people’s messages on screen.');
   await page.uncheck('#suggestReplies');
   await page.selectOption('#replyLang', '');
-  await sent('Sent automatically to Gemini: every message on screen.');
+  await sent('Sent automatically to Gemini: messages loaded in open rooms.');
   await page.uncheck('#autoTranslate');
   await sent('Nothing is sent automatically.');
   await page.selectOption('#replyLang', 'ja');
@@ -545,7 +545,7 @@ test('embedded settings keep both screens usable at side panel width and tell th
     addEventListener('message', event => window.views.push(event.data.view));
     window.chrome = {
       i18n: { getUILanguage: () => 'vi' }, permissions: { contains: async () => true },
-      storage: { sync: { get: async defaults => ({ ...defaults, engine: 'cli' }), set: async () => {} } },
+      storage: { sync: { get: async defaults => ({ ...defaults, autoConsent: 'auto', engine: 'cli' }), set: async () => {} } },
       runtime: { sendMessage: async () => ({ ok: true, efforts: { haiku: ['low'] } }) },
     };
   });
@@ -624,4 +624,130 @@ test('popup gracefully migrates legacy opencode local account settings to Claude
   assert.equal(await text(page, 'selectedTool'), 'Claude Code');
   assert.equal((await app()).stored.cliProvider, 'claude');
   assert.deepEqual((await app()).stored.cliFallbacks, ['codex']);
+});
+
+
+// ===== Xin đồng ý trước khi tự gửi =====
+const visibleView = page => page.evaluate(() => ['homeView', 'toolsView', 'consentView'].find(id => !document.getElementById(id).hidden));
+
+test('the popup asks first, sends nothing by itself, and gives both choices the same weight', async t => {
+  const { page, app } = await open(t, { stored: { autoConsent: '', uiLang: 'en', suggestReplies: false }, view: 'home' });
+  await page.locator('#consentView').waitFor();
+  assert.equal(await visibleView(page), 'consentView');
+  assert.equal(await page.locator('.consent-what').textContent(), 'messages loaded in open rooms, your draft as you type.');
+  assert.equal(await page.locator('.consent-who').textContent(), 'Google Translate');
+  assert.equal(await page.locator('.consent-why').textContent(), 'To translate them for you.');
+  assert.equal(await page.locator('.consent-privacy').getAttribute('href'), 'https://github.com/xtieume/worktrans/blob/main/README.en.md#privacy');
+  const look = id => page.locator(id).evaluate(el => {
+    const css = getComputedStyle(el);
+    return [el.offsetWidth, el.offsetHeight, css.color, css.backgroundColor, css.borderColor, css.fontWeight, css.fontSize];
+  });
+  assert.deepEqual(await look('#consentAuto'), await look('#consentManual'));
+  // Đổi nơi nhận ngay từ câu hỏi, quay lại thì câu hỏi ghi đúng nơi nhận mới và vẫn chưa coi là đồng ý.
+  await page.click('#consentEngine');
+  await page.locator('[name="tool"][value="codex"]').check();
+  await page.click('#backHome');
+  assert.equal(await visibleView(page), 'consentView');
+  await page.locator('.consent-who', { hasText: 'Codex' }).waitFor();
+  assert.equal((await app()).stored.autoConsent, '');
+  assert.equal((await app()).sent.some(msg => ['translate', 'suggest'].includes(msg.type)), false);
+});
+
+test('each answer in the popup is saved, keeps other settings, and can be changed later with the keyboard', async t => {
+  const old = { autoConsent: '', uiLang: 'en', autoTranslate: false, suggestReplies: true, engine: 'gemini', geminiApiKey: 'k', targetLang: 'vi', replyLang: 'ja', zaiDefaultsVersion: 3, langDefaults: true };
+  const { page, app } = await open(t, { stored: old, view: 'home' });
+  await page.locator('#consentManual').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#homeView').waitFor();
+  assert.deepEqual((await app()).stored, { ...old, autoConsent: 'manual' });
+  assert.equal(await text(page, 'sentTo'), 'Nothing is sent automatically.');
+  assert.deepEqual([await page.isChecked('#autoTranslate'), await page.isChecked('#suggestReplies')], [false, false]);
+
+  await page.locator('#changeConsent').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.consent-what').textContent(), 'messages loaded in open rooms, your draft as you type; other people’s messages on screen.');
+  assert.equal(await page.locator('.consent-why').textContent(), 'To translate them and suggest replies.');
+  await page.click('#consentClose'); // đóng lúc xem lại thì giữ lựa chọn cũ
+  assert.equal(await visibleView(page), 'homeView');
+  assert.equal((await app()).stored.autoConsent, 'manual');
+
+  await page.click('#changeConsent');
+  await page.keyboard.press('Enter');
+  await page.locator('#homeView').waitFor();
+  assert.deepEqual((await app()).stored, { ...old, autoConsent: 'auto', autoTranslate: true });
+  assert.match(await text(page, 'sentTo'), /^Sent automatically to Gemini/);
+  assert.equal(await page.isChecked('#suggestReplies'), true);
+});
+
+test('closing the question or turning on a switch is never consent by itself', async t => {
+  const { page, app } = await open(t, { stored: { autoConsent: '', uiLang: 'en', engine: 'gemini', geminiApiKey: 'k' }, view: 'home' });
+  await page.click('#consentClose');
+  await page.locator('#homeView').waitFor();
+  assert.equal((await app()).stored.autoConsent, 'manual');
+  await page.locator('#suggestReplies').click();
+  assert.equal(await visibleView(page), 'consentView');
+  assert.equal('suggestReplies' in (await app()).stored, false);
+  await page.locator('.consent-why', { hasText: 'suggest replies' }).waitFor();
+  await page.click('#consentManual');
+  await page.locator('#homeView').waitFor();
+  assert.equal('suggestReplies' in (await app()).stored, false);
+  await page.locator('#suggestReplies').click();
+  await page.click('#consentAuto');
+  await page.locator('#homeView').waitFor();
+  const { stored } = await app();
+  assert.deepEqual([stored.autoConsent, stored.autoTranslate, stored.suggestReplies], ['auto', true, true]);
+});
+
+test('a failed save keeps asking instead of assuming an answer', async t => {
+  const { page } = await open(t, { stored: { autoConsent: '', zaiDefaultsVersion: 3, langDefaults: true, uiLang: 'en' }, failSave: true, view: 'home' });
+  await page.click('#consentAuto');
+  await page.getByText('Could not save: QUOTA_BYTES').waitFor();
+  assert.equal(await visibleView(page), 'consentView');
+});
+
+test('the question and the local account steps fit in every language and theme, also inside the Side Panel', async t => {
+  const id = 'egfpkfldapecomjnkjjfjhklmdfgmlmn';
+  const setup = `node native/install.mjs --extension-id ${id}`;
+  for (const colorScheme of ['light', 'dark']) {
+    for (const lang of ['vi', 'en', 'ja']) {
+      for (const width of [390, 320]) {
+        const { page } = await open(t, {
+          stored: { autoConsent: '', uiLang: lang, engine: 'cli', suggestReplies: true }, colorScheme, view: 'home',
+          response: { ok: false, errorKey: 'errCliNoHost', errorParams: { provider: 'Claude Code', setup } },
+        });
+        if (width === 320) {
+          await page.setViewportSize({ width, height: 560 });
+          await page.evaluate(() => document.body.classList.add('embedded'));
+        }
+        const problems = () => page.evaluate(() => {
+          const bad = document.documentElement.scrollWidth > innerWidth ? ['page'] : [];
+          const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const rgb = s => s.match(/[\d.]+/g).map(Number);
+          for (const el of document.querySelectorAll('#consentView :is(h1, dt, dd, p, a, button), #bridgeSteps :is(h2, li, a), #installCommand *')) {
+            if (!el.offsetParent) continue;
+            const name = el.id || el.className || el.textContent;
+            if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.push('cut ' + name);
+            if (el.getBoundingClientRect().right > innerWidth) bad.push('outside ' + name);
+            if (parseFloat(getComputedStyle(el).fontSize) < 12) bad.push('small ' + name);
+            if (el.closest('.consent-choices, #consentClose, .consent-links') && el.offsetHeight < 34) bad.push('short ' + name);
+            let bg = el;
+            while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) === 0) bg = bg.parentElement;
+            const [a, b] = [rgb(getComputedStyle(el).color), rgb(getComputedStyle(bg || document.body).backgroundColor)].map(c => lum(c.slice(0, 3)));
+            if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) bad.push('contrast ' + name);
+          }
+          const main = document.querySelector('#consentView > main');
+          if (main.scrollHeight > main.clientHeight) bad.push('scroll');
+          return bad;
+        });
+        assert.deepEqual(await problems(), [], `consent ${lang} ${colorScheme} ${width}`);
+        await go(page, 'tools');
+        await page.locator('#bridgeSteps').waitFor();
+        assert.equal(await page.locator('#installCode').innerText(), setup);
+        assert.equal(await page.locator('#bridgeSteps a').getAttribute('href'), 'https://github.com/xtieume/worktrans/releases/latest');
+        assert.deepEqual(await problems(), [], `bridge ${lang} ${colorScheme} ${width}`);
+        await chooseEngine(page, 'google');
+        assert.equal(await page.locator('#bridgeSteps').isVisible(), false);
+      }
+    }
+  }
 });

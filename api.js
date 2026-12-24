@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS = {
   uiLang: 'auto',
   popupTheme: 'auto',
   targetLang: 'auto', // xem resolveLangs
+  autoConsent: '', // '' chưa chọn, 'auto' cho phép tự gửi, 'manual' chỉ gửi khi bấm
   autoTranslate: true,
   replyLang: 'auto',
   suggestReplies: false,
@@ -196,6 +197,33 @@ async function missingSetup(settings) {
   } catch {
     return ['noKeyBlocked'];
   }
+}
+
+function hostOf(url) {
+  try {
+    return new URL(normalizeApiBaseUrl(url)).host;
+  } catch {
+    return '';
+  }
+}
+
+// Tên nơi thật sự nhận tin nhắn. Gemini và OpenAI chưa có key thì vẫn dịch bằng Google.
+function receiverName(settings) {
+  const id = getEndpointId(settings);
+  const endpoint = id && ENDPOINTS[id];
+  if (!endpoint || (!endpoint.protocol && !endpoint.cli && !settings[endpoint.keyField])) return 'Google Translate';
+  return endpoint.name || hostOf(settings[endpoint.urlField]) ||
+    { key: id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
+}
+
+// Những nội dung Chatwork tự được gửi đi với cấu hình này. missing: kết quả của missingSetup.
+function autoSends(settings, missing, browserLang) {
+  if (settings.autoConsent !== 'auto') return [];
+  return [
+    settings.autoTranslate && 'sendsMessages',
+    resolveLangs(settings, browserLang).replyLang && 'sendsDraft',
+    settings.suggestReplies && !missing && 'sendsOthers',
+  ].filter(Boolean);
 }
 
 function anthropicApiBaseUrl(baseUrl) {

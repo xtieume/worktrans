@@ -46,7 +46,7 @@ async function openPanel(t, {
       },
       storage: {
         sync: {
-          get: async defaults => ({ ...defaults, ...window.sp.stored }),
+          get: async defaults => ({ ...defaults, autoConsent: 'auto', ...window.sp.stored }),
           set: async patch => Object.assign(window.sp.stored, patch),
         },
         session: {

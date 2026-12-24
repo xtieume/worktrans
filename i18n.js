@@ -137,19 +137,19 @@ const UI_STRINGS = {
     'モデルから使える返信が返されませんでした。',
   ],
   errCliNoHost: [
-    'Local bridge is not installed. In Terminal, open the extension folder and run: node native/install.mjs',
-    'Chưa cài cầu nối tài khoản trên máy. Mở Terminal tại thư mục extension và chạy: node native/install.mjs',
-    'ローカルアカウント用ブリッジが未インストールです。ターミナルで拡張機能フォルダーを開き、node native/install.mjs を実行してください。',
+    'Local accounts are not set up yet. Open the Worktrans popup, choose this account and follow the steps.',
+    'Chưa thiết lập tài khoản trên máy. Mở popup Worktrans, chọn tài khoản này rồi làm theo các bước.',
+    'ローカルアカウントが未設定です。Worktrans のポップアップでこのアカウントを選び、手順に従ってください。',
   ],
   errCliStopped: [
-    'Local bridge stopped. Try again, or run: node native/install.mjs',
-    'Cầu nối trên máy đã dừng. Hãy thử lại, hoặc chạy lại: node native/install.mjs',
-    'ローカルブリッジが停止しました。もう一度試すか、node native/install.mjs を再実行してください。',
+    'The local bridge stopped. Try again. If it keeps failing, follow the steps in the Worktrans popup.',
+    'Cầu nối trên máy đã dừng. Hãy thử lại. Nếu vẫn lỗi, làm theo các bước trong popup Worktrans.',
+    'ローカルブリッジが停止しました。もう一度お試しください。続く場合は、Worktrans のポップアップの手順に従ってください。',
   ],
   errCliOutdated: [
-    'The local bridge is from an older version. In Terminal, open the extension folder and run: node native/install.mjs',
-    'Cầu nối trên máy là bản cũ. Mở Terminal tại thư mục extension và chạy lại: node native/install.mjs',
-    'ローカルブリッジが古いバージョンです。ターミナルで拡張機能フォルダーを開き、node native/install.mjs を再実行してください。',
+    'The local bridge is from an older version. Follow the steps in the Worktrans popup to update it.',
+    'Cầu nối trên máy là bản cũ. Làm theo các bước trong popup Worktrans để cập nhật.',
+    'ローカルブリッジが古いバージョンです。Worktrans のポップアップの手順に従って更新してください。',
   ],
   errCliMissing: [
     'Install {provider} on this computer.',
@@ -185,6 +185,36 @@ const UI_STRINGS = {
     '拡張機能から応答がありません。再読み込みしてからもう一度お試しください。',
   ],
 
+  errNeedsConsent: [
+    'Automatic sending is off. Turn it on in the Worktrans popup.',
+    'Chưa bật tự động gửi. Bật trong popup Worktrans.',
+    '自動送信はオフです。Worktrans のポップアップでオンにできます。',
+  ],
+
+  // Hỏi trước khi tự gửi nội dung, hiện ở Chatwork và popup
+  consentTitle: ['Translate automatically?', 'Bật tự động dịch?', '自動で翻訳しますか？'],
+  consentWhat: ['What is sent', 'Nội dung gửi', '送信する内容'],
+  consentWho: ['Sent to', 'Gửi tới', '送信先'],
+  consentWhy: ['Purpose', 'Mục đích', '目的'],
+  consentWhyTranslate: ['To translate them for you.', 'Để dịch cho bạn.', '翻訳のため。'],
+  consentWhySuggest: ['To translate them and suggest replies.', 'Để dịch và gợi ý câu trả lời.', '翻訳と返信候補の作成のため。'],
+  consentNote: [
+    'Images and files are not sent. You can change this in the Worktrans popup.',
+    'Ảnh và tệp không được gửi. Bạn có thể đổi lại trong popup Worktrans.',
+    '画像とファイルは送信しません。Worktrans のポップアップでいつでも変更できます。',
+  ],
+  consentAuto: ['Turn on auto-translate', 'Bật tự động dịch', '自動翻訳をオンにする'],
+  consentManual: ['Only when I click', 'Chỉ dịch khi tôi bấm', '押したときだけ翻訳'],
+  consentPrivacy: ['Privacy details', 'Quyền riêng tư', 'プライバシー'],
+  consentEngine: ['Choose another engine', 'Chọn công cụ khác', '別のエンジンを選ぶ'],
+  consentChange: ['Change', 'Đổi', '変更'],
+  consentChangeTitle: ['Change automatic sending', 'Đổi cách tự động gửi', '自動送信の設定を変更'],
+  previewReady: [
+    'Check the translation, then press “Send translation” again to send it.',
+    'Xem lại bản dịch, rồi bấm “Gửi bản dịch” lần nữa để gửi.',
+    '訳文を確認し、もう一度「翻訳して送信」を押すと送信されます。',
+  ],
+
   // Popup
   uiLangAuto: ['Automatic', 'Tự động', '自動'],
   targetLang: ['Translate, summarize into', 'Dịch và tóm tắt sang', '翻訳・要約先の言語'],
@@ -198,7 +228,11 @@ const UI_STRINGS = {
   sentList1: ['{a}.', '{a}.', '{a}。'],
   sentList2: ['{a}, {b}.', '{a}, {b}.', '{a}、{b}。'],
   sentList3: ['{a}, {b}; {c}.', '{a}, {b}; {c}.', '{a}、{b}、{c}。'],
-  sendsMessages: ['every message on screen', 'mọi tin nhắn đang hiện', '表示中の全メッセージ'],
+  sendsMessages: [
+    'messages loaded in open rooms',
+    'tin đã tải trong phòng bạn mở',
+    '開いたチャットの読み込み済みメッセージ',
+  ],
   sendsDraft: ['your draft as you type', 'bản nháp khi bạn gõ', '入力中の下書き'],
   sendsOthers: ['other people’s messages on screen', 'tin của người khác trên màn hình', '画面上の他の人のメッセージ'],
   suggestDesc: ['Prepares replies to other people’s messages', 'Soạn sẵn câu trả lời cho tin của người khác', '他の人のメッセージへの返信を用意'],
@@ -233,6 +267,23 @@ const UI_STRINGS = {
   engineOpenai: ['OpenAI', 'OpenAI', 'OpenAI'],
   providerZai: ['Z.AI (GLM)', 'Z.AI (GLM)', 'Z.AI (GLM)'],
   providerClaude: ['Anthropic (Claude)', 'Anthropic (Claude)', 'Anthropic (Claude)'],
+  bridgeTitle: ['Set up local accounts', 'Thiết lập tài khoản trên máy', 'ローカルアカウントの設定'],
+  bridgeStep1: [
+    'Install Node.js 22 or later from nodejs.org.',
+    'Cài Node.js 22 trở lên từ nodejs.org.',
+    'nodejs.org から Node.js 22 以降をインストールします。',
+  ],
+  bridgeStep2: [
+    'Download the Worktrans ZIP and extract it. Already loaded Worktrans from a folder? Use that folder.',
+    'Tải ZIP của Worktrans rồi giải nén. Nếu đã nạp Worktrans từ một thư mục thì dùng luôn thư mục đó.',
+    'Worktrans の ZIP をダウンロードして展開します。フォルダーから読み込んでいる場合は、そのフォルダーを使います。',
+  ],
+  bridgeDownload: ['Download ZIP from GitHub', 'Tải ZIP từ GitHub', 'GitHub から ZIP を入手'],
+  bridgeStep3: [
+    'Open Terminal (macOS) or PowerShell (Windows) in the folder that contains manifest.json and run:',
+    'Mở Terminal (macOS) hoặc PowerShell (Windows) tại thư mục có file manifest.json rồi chạy:',
+    'manifest.json があるフォルダーをターミナル（macOS）または PowerShell（Windows）で開き、実行します：',
+  ],
   failoverLabel: ['Switch on usage limit', 'Tự chuyển khi hết hạn mức', '利用上限で自動切替'],
   failoverAllow: ['Allow these local accounts to receive messages', 'Cho phép các tài khoản sau nhận tin', '送信を許可するローカルアカウント'],
   failoverHint: [
@@ -390,6 +441,9 @@ const UI_STRINGS = {
   chatDismiss: ['Dismiss notice', 'Đóng thông báo', '通知を閉じる'],
 };
 
+// Thay đổi khi người dùng chọn bật tự động dịch. Các cài đặt khác giữ nguyên.
+const CONSENT_ON = { autoConsent: 'auto', autoTranslate: true };
+
 let uiLang = 'en';
 
 // setting: 'auto' hoặc một mã trong UI_LANGS. Không hỗ trợ ngôn ngữ của trình duyệt thì dùng tiếng Anh.
@@ -475,4 +529,19 @@ function setPlainText(el, text) {
 
 function refreshUi(root = document) {
   root.querySelectorAll('[data-cwt-ui]').forEach(applyUi);
+}
+
+// ['sentList2', { a, b }] từ danh sách khóa của autoSends
+function sendListText(sends) {
+  return [`sentList${sends.length}`, { a: { key: sends[0] }, b: { key: sends[1] }, c: { key: sends[2] } }];
+}
+
+const PRIVACY_PAGES = { en: 'README.en.md#privacy', vi: 'README.md#quyền-riêng-tư', ja: 'README.ja.md#プライバシー' };
+
+// Điền phần thay đổi theo cấu hình của thông báo xin đồng ý, dùng chung cho Chatwork và popup.
+function renderConsent(root, engine, sends) {
+  setUi(root.querySelector('.consent-what'), { text: sendListText(sends) });
+  setUi(root.querySelector('.consent-who'), { text: ['errPlain', { error: engine }] });
+  setUi(root.querySelector('.consent-why'), { text: [sends.includes('sendsOthers') ? 'consentWhySuggest' : 'consentWhyTranslate'] });
+  root.querySelector('.consent-privacy').href = `https://github.com/xtieume/worktrans/blob/main/${PRIVACY_PAGES[uiLang]}`;
 }

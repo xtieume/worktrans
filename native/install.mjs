@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Cài: node native/install.mjs          Gỡ: node native/install.mjs --uninstall
-// Mặc định chỉ cấp quyền cho extension chứa script. Có thể chỉ định thêm một bản cài với --allow-folder.
+// Cấp sẵn quyền cho bản Worktrans trên Chrome Web Store và extension chứa script. Có thể chỉ định thêm một bản cài với --allow-folder.
+// Bản có ID khác: node native/install.mjs --extension-id <ID 32 chữ a-p> (popup hiện sẵn lệnh này).
+// ID đã cấp ở lần cài trước luôn được giữ lại. Muốn bỏ hết thì --uninstall rồi cài lại.
 // Host được chép ra ngoài vì macOS/Windows có thể chặn Chrome chạy file trong Desktop/Documents.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'com.worktrans.cli';
+export const STORE_ORIGIN = 'chrome-extension://egfpkfldapecomjnkjjfjhklmdfgmlmn/';
 const option = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
@@ -36,6 +39,29 @@ export function originForPath(folderPath, win = isWin) {
 export function formatWinLauncher(execPath, hostPath, allowedOrigins) {
   const esc = text => String(text).replaceAll('%', '%%');
   return `@echo off\r\n"${esc(execPath)}" "${esc(hostPath)}" "${esc(allowedOrigins.join(','))}" %*\r\n`;
+}
+
+// Lấy mọi giá trị của --extension-id, cả dạng "--extension-id=...", để không giá trị nào bị bỏ qua lặng lẽ.
+export function extensionIdOrigins(args) {
+  const ids = args.flatMap((arg, i) => arg === '--extension-id' ? [args[i + 1] ?? ''] : arg.startsWith('--extension-id=') ? [arg.slice(15)] : []);
+  const bad = ids.find(id => !/^[a-p]{32}$/.test(id));
+  if (bad !== undefined) throw new Error(`ID extension không hợp lệ: "${bad}". ID gồm đúng 32 chữ cái từ a đến p, xem ở chrome://extensions.`);
+  return ids.map(id => `chrome-extension://${id}/`);
+}
+
+// Các ID đã cấp ở lần cài trước. Mục sai dạng (kể cả ký tự đại diện) không bao giờ được giữ, và luôn được báo ra.
+function previousOrigins(registration) {
+  let saved;
+  try {
+    saved = JSON.parse(readFileSync(registration, 'utf8')).allowed_origins;
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error(`Không đọc được danh sách ID đã cấp trong ${registration}. Hãy chạy lại lệnh cài cho từng extension đang dùng.`);
+    return [];
+  }
+  const origins = Array.isArray(saved) ? saved : [];
+  const valid = origins.filter(origin => typeof origin === 'string' && /^chrome-extension:\/\/[a-p]{32}\/$/.test(origin));
+  if (valid.length < origins.length) console.error('Đã bỏ các mục không hợp lệ trong danh sách ID đã cấp.');
+  return valid;
 }
 
 function main() {
@@ -70,7 +96,17 @@ function main() {
   const folder = realpathSync(path.join(import.meta.dirname, '..'));
   const originFor = folderPath => originForPath(realpathSync(folderPath), isWin);
   const extraFolder = option('--allow-folder');
-  const allowedOrigins = [...new Set([originFor(folder), ...(extraFolder ? [originFor(extraFolder)] : [])])];
+  let requested;
+  try {
+    requested = extensionIdOrigins(process.argv.slice(2));
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  // Đã chỉ rõ ID thì thư mục này chỉ là nơi giải nén, không cần cấp quyền cho nó.
+  if (!requested.length) requested.push(originFor(folder));
+  if (extraFolder) requested.push(originFor(extraFolder));
+  const allowedOrigins = [...new Set([...previousOrigins(registration), STORE_ORIGIN, ...requested])];
 
   mkdirSync(base, { recursive: true, mode: 0o700 });
   mkdirSync(hosts, { recursive: true });
