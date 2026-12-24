@@ -1684,6 +1684,10 @@ test('the consent question lists what would be sent and the engine that really r
   assert.equal((await ask({ engine: 'gemini' })).engine, 'Google Translate'); // chưa có key
   assert.deepEqual(await ask({ engine: 'gemini', geminiApiKey: 'k', suggestReplies: true }), { ok: true, engine: 'Gemini', sends: ['sendsMessages', 'sendsDraft', 'sendsOthers'] });
   assert.equal((await ask(cfg)).engine, 'proxy.example');
+  // Tài khoản được phép nhận thay cũng là nơi nhận.
+  const cli = { engine: 'cli', cliProvider: 'codex', cliFallbacks: ['cursor', 'codex', 'claude'] };
+  assert.equal((await ask(cli)).engine, 'Codex');
+  assert.equal((await ask({ ...cli, cliFailover: true })).engine, 'Codex, Claude Code, Cursor');
 });
 
 test('updating from an older version asks again without touching any saved setting', async () => {

@@ -1418,16 +1418,25 @@ test('turning it on starts automatic translation and suggestions at once', async
   await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
 
   // Rút lại ở popup: bản nháp đang chờ không được gửi, và bật lại thì tin mới vẫn dịch được.
-  await page.locator('#_chatText').fill('Chưa muốn gửi');
+  await page.evaluate(() => {
+    window.sentMessages = [];
+    document.querySelector('[data-testid="timeline_send-message-button"]').addEventListener('click', () => window.sentMessages.push(document.getElementById('_chatText').value));
+  });
   await page.evaluate(() => chrome.storage.sync.set({ autoConsent: 'manual' }));
+  await page.locator('.cwt-send-btn').click(); // nháp đã dịch từ trước, nhưng khung xem trước vừa đóng
+  await page.locator('.cwt-compose-panel[data-state="done"]').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.sentMessages), []);
+  await page.locator('#_chatText').fill('Chưa muốn gửi');
   const count = (await automatic(page)).length;
   await page.evaluate(html => document.getElementById('room').insertAdjacentHTML('beforeend', html), from(200, 3, '新しいメッセージ。'));
   await settle(page);
   assert.equal((await automatic(page)).length, count);
   assert.equal(await page.locator('.cwt-replies').count(), 0);
   assert.equal(await page.locator('.cwt-consent').count(), 0); // đã trả lời thì không hỏi lại
+  await page.evaluate(() => window.changeSettings({ engine: { newValue: 'gemini' } })); // bản dịch cũ được gỡ, bật lại thì dịch lại
+  await page.waitForFunction(() => !document.querySelector('._message[data-cwt-state="translated"]'));
   await page.evaluate(() => chrome.storage.sync.set({ autoConsent: 'auto' }));
-  await page.waitForFunction(() => document.querySelectorAll('.cwt-translated-text').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('._message[data-cwt-state="translated"]').length === 3);
 });
 
 for (const how of ['button', 'close', 'Escape']) {

@@ -71,7 +71,7 @@ function askConsent(patch = {}) {
 }
 async function answerConsent(patch) {
   if (patch) await save(patch);
-  if (!settings.autoConsent) return; // không lưu được thì vẫn đang hỏi, lỗi đã hiện bên dưới
+  if (patch && settings.autoConsent !== patch.autoConsent) return; // không lưu được thì vẫn đang hỏi, lỗi đã hiện bên dưới
   askedFor = {};
   reviewing = false;
   renderView();

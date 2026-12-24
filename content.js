@@ -795,7 +795,11 @@
         const pre = messageEl.querySelector(TEXT_SELECTOR);
         if (!pre) return;
         if (autoAllowed()) translateMessage(messageEl, pre).catch(() => {});
-        else showOriginal(messageEl, pre); // dịch lại là tự gửi, nên trả về bản gốc để người dùng tự bấm
+        else {
+          showOriginal(messageEl, pre); // dịch lại là tự gửi, nên trả về bản gốc để người dùng tự bấm
+          delete messageEl.dataset.cwtState; // không phải người dùng tự chọn xem bản gốc
+          messageEl.removeAttribute(AUTO_ATTR); // bật tự động lại thì tin này được dịch theo cấu hình mới
+        }
       }
     });
   }
@@ -1523,6 +1527,7 @@
       if (!autoAllowed()) {
         clearTimeout(composeTimer);
         hideCompose();
+        lastComposed = null; // khung xem trước đã đóng, lần bấm gửi tới phải cho xem lại
       }
     }
     if (changes.autoTranslate) settings.autoTranslate = changes.autoTranslate.newValue;

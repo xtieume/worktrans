@@ -320,6 +320,7 @@ const LAYOUTS = {
   Cursor: { engine: 'cli', cliProvider: 'cursor', zaiDefaultsVersion: 3 },
   'missing key': { engine: 'zai', zaiDefaultsVersion: 3 },
   'everything automatic': { ...ZAI, suggestReplies: true },
+  'every local account': { engine: 'cli', cliProvider: 'claude', cliFailover: true, cliFallbacks: ['codex', 'cursor'], suggestReplies: true, zaiDefaultsVersion: 3 },
 };
 for (const [name, stored] of Object.entries(LAYOUTS)) {
   test(`the popup keeps its size and fits without scrolling: ${name}`, async t => {
@@ -331,7 +332,7 @@ for (const [name, stored] of Object.entries(LAYOUTS)) {
           return [document.body.offsetWidth, document.body.offsetHeight, Math.max(0, main.scrollHeight - main.clientHeight)];
         }, view);
         assert.deepEqual(await extra('homeView'), [390, 460, 0], `home ${lang} ${colorScheme}`);
-        if (stored.engine === 'zai') continue; // thêm hàng nhà cung cấp nên được phép cuộn
+        if (stored.engine === 'zai' || stored.cliFailover) continue; // thêm hàng cài đặt nên được phép cuộn
         await go(page, 'tools');
         assert.deepEqual(await extra('toolsView'), [390, 460, 0], `tools ${lang} ${colorScheme}`);
       }
@@ -696,6 +697,16 @@ test('closing the question or turning on a switch is never consent by itself', a
   await page.locator('#homeView').waitFor();
   const { stored } = await app();
   assert.deepEqual([stored.autoConsent, stored.autoTranslate, stored.suggestReplies], ['auto', true, true]);
+});
+
+test('a failed save of a changed answer keeps the question open', async t => {
+  const { page } = await open(t, { stored: { autoConsent: 'auto', zaiDefaultsVersion: 3, langDefaults: true, uiLang: 'en' }, failSave: true, view: 'home' });
+  await page.click('#changeConsent');
+  await page.click('#consentManual');
+  await page.getByText('Could not save: QUOTA_BYTES').waitFor();
+  assert.equal(await visibleView(page), 'consentView');
+  await page.click('#consentClose');
+  assert.equal(await visibleView(page), 'homeView');
 });
 
 test('a failed save keeps asking instead of assuming an answer', async t => {

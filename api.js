@@ -207,11 +207,15 @@ function hostOf(url) {
   }
 }
 
-// Tên nơi thật sự nhận tin nhắn. Gemini và OpenAI chưa có key thì vẫn dịch bằng Google.
+// Tên nơi thật sự nhận tin nhắn, kể cả tài khoản được phép nhận thay khi hết hạn mức. Gemini và OpenAI chưa có key thì vẫn dịch bằng Google.
 function receiverName(settings) {
   const id = getEndpointId(settings);
   const endpoint = id && ENDPOINTS[id];
   if (!endpoint || (!endpoint.protocol && !endpoint.cli && !settings[endpoint.keyField])) return 'Google Translate';
+  if (endpoint.cli && settings.cliFailover && Array.isArray(settings.cliFallbacks)) {
+    const others = CLI_PROVIDERS.filter(cli => cli !== endpoint.cli && settings.cliFallbacks.includes(cli));
+    return [endpoint.cli, ...others].map(cli => ENDPOINTS[`cli-${cli}`].name).join(', ');
+  }
   return endpoint.name || hostOf(settings[endpoint.urlField]) ||
     { key: id === 'compat' ? 'engineOpenaiCompat' : 'engineAnthropic' };
 }
