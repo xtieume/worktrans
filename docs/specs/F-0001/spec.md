@@ -1,0 +1,35 @@
+---
+id: F-0001
+title: "Project verification setup"
+revision: 2
+issue: null
+allowed_paths: [".harness/**", "scripts/harness", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", "manifest.json"]
+required_checks: [agent-rules, packaging, "./manifest.json:1"]
+risk: low
+---
+
+## Overview
+
+Keep the existing commit approval workflow and add repeatable project discovery.
+
+## Requirements
+
+| REQ | Requirement | Dimension | Source | Quote |
+| --- | --- | --- | --- | --- |
+| REQ-0001-01 | Discover extension tests and detect drift | State | CLAUDE.md | Refresh detected commands |
+| REQ-0001-02 | Retain approval per commit | Permission | AGENTS.md | the pre-push hook blocks anything else |
+
+## Test cases
+
+| ID | REQ | Type | Case | Preconditions | Steps | Expected | Distinguishes | Priority | Automation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-CFG-001 | REQ-0001-01 | Boundary | Added test | Clean copy | Add tests/demo.test.cjs then lint and sync | Lint fails until sync | Missing discovery | P1 | Y | Exit status |
+| TC-CFG-002 | REQ-0001-02 | Negative | Unreviewed commit | New commit | Run scripts/harness check | Rejected until approved | Missing review | P1 | Y | Exit status |
+
+## Case review
+
+Check drift and approval independently. A clean configuration cannot approve a commit.
+
+## Out of scope
+
+Changing extension behavior or publishing a release.

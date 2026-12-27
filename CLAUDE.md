@@ -46,3 +46,13 @@ Run every Chrome test and screenshot script headless (`--headless=new`; in Playw
 - Use unstyled default browser dropdowns (`<select>` without `.wt-select` from `dropdown.css`) or duplicate dropdown picker CSS in feature stylesheets; every dropdown across Popup, Side Panel, and Chatwork content scripts must reuse the shared `.wt-select` styles in `dropdown.css`.
 - Translate personal, company, or team names literally or into Sino-Vietnamese readings in translation, summary, reply, or chat prompts.
 - Claim UI work is done without inspecting real Chrome screenshots (light, dark, expanded controls, narrow composer).
+
+## Project checks
+
+Run `scripts/harness lint` before work and delivery. Refresh detected commands with
+`scripts/harness sync` and review the diff. Project checks live in `.harness/profile.json`.
+Use `scripts/harness feature --title "Title"` for new feature folders and
+`scripts/harness verify` for the prepared verification run. Keep the separate
+review approval gate. Fill all 15 sections in the change template. Use N/A
+with a reason where appropriate. Check the draft with
+`python3 .harness/tools/description.py BODY.md`.

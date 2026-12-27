@@ -1,0 +1,74 @@
+{
+  "features": {
+    "F-0001": {
+      "requirements": [
+        "REQ-0001-01",
+        "REQ-0001-02"
+      ],
+      "revision": 2,
+      "spec": "fbefc825f002a32b6a815928a6f229375adc0a35b6481a31d33dfaa11d4cc0dd"
+    }
+  },
+  "generated_checks": {
+    "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
+  },
+  "generated_sha256": "0d5d9dea01d69cb130198127583aa57dbf418c141fd6b1e3d6c3c13670846a9a",
+  "inputs": {
+    ".harness/profile.json": "a27db8f5e31377ca3a424159953931aba5e24aa2cee0eae3d656be473259476b",
+    "manifest.json": "8b742324a9b64829f58f8e4b0cfb8eadc7150c2c2d23170c6fc276cdddcc69da"
+  },
+  "managed": {
+    ".github/ISSUE_TEMPLATE/feature.yml": "f42f0d0e76339a16b0a880094eead0673539013871758e4051efae7948daff2a",
+    ".github/workflows/description.yml": "1812cc0a188c675e6088c8bd86ab20505e2e7d3898d820a9a91f9ae814b11025",
+    ".github/workflows/harness.yml": "6744a8f5ef80cd707a580514d7939b9895cfefd9211c535c35ce18cb61e5767d",
+    ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
+    ".harness/tools/check.py": "a88eb429081377a14f6e40c7f0fc355b2c852435f9df993e7a8f15eb85228796",
+    ".harness/tools/description.py": "134a78aa1f9bc26a01a76e1aab95e9a1ab323c3393636f72fa5b0fa1de13c84f",
+    ".harness/tools/harness.py": "eb60818febde55f5168d1fa1119f01f0d64d9a9ca264e67d7f3c27bf84a01dfc"
+  },
+  "modules": [
+    {
+      "cwd": ".",
+      "fallback_argv": [
+        [
+          "node",
+          "--test",
+          "tests/background.test.cjs",
+          "tests/content.test.cjs",
+          "tests/i18n.test.cjs",
+          "tests/native.test.cjs",
+          "tests/popup.test.cjs",
+          "tests/release.test.cjs",
+          "tests/sidepanel.test.cjs"
+        ]
+      ],
+      "language": "javascript",
+      "manifest": "manifest.json",
+      "profile_refs": [
+        "checks../manifest.json:1",
+        "checks.agent-rules",
+        "checks.packaging"
+      ],
+      "status": "candidate"
+    }
+  ],
+  "platform": "github",
+  "runners": [
+    {
+      "cwd": ".",
+      "ref": "checks../manifest.json:1",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.agent-rules",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.packaging",
+      "status": "candidate"
+    }
+  ],
+  "schema": 1
+}

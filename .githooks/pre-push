@@ -8,5 +8,6 @@ while read -r _ sha remote_ref _; do
     exit 1
   fi
   [[ $sha =~ ^0+$ ]] && continue # deleting another remote branch
+  "$root/scripts/harness" lint
   "$root/scripts/harness" check "$sha"
 done

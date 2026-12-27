@@ -1,0 +1,39 @@
+{
+  "checks": {
+    "./manifest.json:1": {
+      "argv": [
+        "node",
+        "--test",
+        "tests/background.test.cjs",
+        "tests/content.test.cjs",
+        "tests/i18n.test.cjs",
+        "tests/native.test.cjs",
+        "tests/popup.test.cjs",
+        "tests/release.test.cjs",
+        "tests/sidepanel.test.cjs"
+      ],
+      "cwd": ".",
+      "timeout": 300
+    },
+    "agent-rules": {
+      "argv": [
+        "node",
+        "scripts/sync-agents.mjs",
+        "--check"
+      ],
+      "cwd": ".",
+      "timeout": 30
+    },
+    "packaging": {
+      "argv": [
+        "node",
+        "--test",
+        "tests/release.test.cjs"
+      ],
+      "cwd": ".",
+      "timeout": 90
+    }
+  },
+  "discovery": "auto",
+  "schema": 1
+}
