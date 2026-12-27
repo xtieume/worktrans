@@ -55,7 +55,7 @@
         "03-testing": "46a6eb240d75e5c29ddd728700f24447223247459d05c2f8bbeb637dd42999e1",
         "04-security": "8e8e43f5d5cb9c656b19ed65dc973e21bbc98bc89a28485e28dd2b4f7253ccb9",
         "05-feature-management": "b57bd79622d2b6ef71506d2b2bb41864493324ced42986d90b23394f6ea242aa",
-        "06-code-review": "36a38b4993959940ad46e112336165fd5b5f381c09e23072c2de2acca270cbbf",
+        "06-code-review": "6d9ff9432c435a069641a73078185d3350a9225167f9cd11a72d0c62cac63a10",
         "07-git-workflow": "a7179e729dd4164c5ef3a993ae36f9603f8669d71a15c8b9da578ad352eb6221",
         "08-release": "72c4048e598e0fc491da822f71c4cc854d4d95011b0caf0820ad0fa8570cc215"
       },
@@ -68,7 +68,7 @@
         "open-pr": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
         "plan-feature": "cf5a357788c04f6f2003af932fee0a546a71a43ad055ead9344b96bdbd0e6cea",
         "release": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
-        "review-code": "292500fa1ae82638bd374886a4dc06a37d1e62a99a5b6a5931d034725305e333",
+        "review-code": "3ecb904c610e5d7c421a71a22cd69565f0afbb43c10545a102093bc67403547c",
         "verify-worktrans": "bf8af7d7cb2285028799a1c3a91147963ba29bbe0d7fa8243f9ce15208576796",
         "write-tests": "958f84a397b2b057d8a9b29228382418194e0f8a3f7b98e0a4b292316a3c109b"
       },
@@ -78,7 +78,10 @@
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "0a31acb606efab6f1342de653ce06b42c68bfa4885c039f2d7ff2fdd21633d90",
+  "generated_sha256": "ca3b69efef176a0c205c78b8fa5712e0c652e8c780965b048487b07d84290800",
+  "generated_test_gate": [
+    "./manifest.json:1"
+  ],
   "inputs": {
     ".harness/profile.json": "43a0086873d84530dd02cdeab8800d10cf97f057b608950e84133678911fa669",
     "manifest.json": "8b742324a9b64829f58f8e4b0cfb8eadc7150c2c2d23170c6fc276cdddcc69da"
@@ -89,16 +92,16 @@
     ".github/workflows/harness.yml": "6744a8f5ef80cd707a580514d7939b9895cfefd9211c535c35ce18cb61e5767d",
     ".harness/profile.schema.json": "83535258cd3b09197eefa682bad4811d38a6c8dce3885fc9d6438fe5dc802cda",
     ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
-    ".harness/tools/catalog.py": "8058f6b0a43326988434eef55ed50e3a3a8fe812ac041ebf27c6a8a3b4404072",
+    ".harness/tools/catalog.py": "7aaff048b3ae7a8cbdf8a9d9425eb9a381e0cb06720a5084505952e5e301e982",
     ".harness/tools/check.py": "a88eb429081377a14f6e40c7f0fc355b2c852435f9df993e7a8f15eb85228796",
     ".harness/tools/description.py": "578551175765565d20cdcbd115c8c24a6aae4f8fd15c837e2b19570a49ae2ce9",
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "49bf67813c0690a9af388ed32d6c3de36396ca398ebd5fd529eda21559f2517f",
-    ".harness/tools/gates.py": "9067e0375012b7435a7aeae3ee081d2eb8c062e72636bfff29dd0c07ee4859da",
-    ".harness/tools/harness.py": "88aa233e6ba920948b4da2287a72023ef74f7a9a0469e3c5ad43b71245cf0087",
-    ".harness/tools/lifecycle.py": "529f3107fc94cdd1f37c674c245e4b542b124cb8c3b78fcbc597fd2b6df0fb2e",
-    ".harness/tools/policy.py": "a9165ee80b0ef1fbd97dda945dd8f105695963824636054f186e2a23cbda2391",
-    ".harness/tools/push.py": "0b68aedec6c19749d337b1bada93c532eb97bd915e6e691b209fa021d87c0b74"
+    ".harness/tools/gates.py": "5b3f40c87853cee33fa922985edc82aa50aa7659b0de1e16bd506eab8d1c99cb",
+    ".harness/tools/harness.py": "eb78b746aefd799e55cc02c44f5ecdc3a7a8d6c28fd6fa8c2d98109ca7c166b0",
+    ".harness/tools/lifecycle.py": "c4d57f7b81ce78ddee8c6504ba82a03568362d16e3132e30687ee84dc971bf84",
+    ".harness/tools/policy.py": "2a333849dbe9136e91b2cd558646c27884c2e44fec10da88657865900df64e37",
+    ".harness/tools/push.py": "e02180614964c5eb8028e70563d106df9c7e22e4ab59d1cad4b3432d6c24cde2"
   },
   "modules": [
     {
@@ -203,7 +206,7 @@
       "description": "Review and verification",
       "path": ".claude/rules/06-code-review.md",
       "paths": [],
-      "sha256": "36a38b4993959940ad46e112336165fd5b5f381c09e23072c2de2acca270cbbf"
+      "sha256": "6d9ff9432c435a069641a73078185d3350a9225167f9cd11a72d0c62cac63a10"
     },
     "07-git-workflow": {
       "description": "Branch and change request policy",
@@ -261,7 +264,7 @@
     ".claude/rules/03-testing.md": "46a6eb240d75e5c29ddd728700f24447223247459d05c2f8bbeb637dd42999e1",
     ".claude/rules/04-security.md": "8e8e43f5d5cb9c656b19ed65dc973e21bbc98bc89a28485e28dd2b4f7253ccb9",
     ".claude/rules/05-feature-management.md": "b57bd79622d2b6ef71506d2b2bb41864493324ced42986d90b23394f6ea242aa",
-    ".claude/rules/06-code-review.md": "36a38b4993959940ad46e112336165fd5b5f381c09e23072c2de2acca270cbbf",
+    ".claude/rules/06-code-review.md": "6d9ff9432c435a069641a73078185d3350a9225167f9cd11a72d0c62cac63a10",
     ".claude/rules/07-git-workflow.md": "a7179e729dd4164c5ef3a993ae36f9603f8669d71a15c8b9da578ad352eb6221",
     ".claude/rules/08-release.md": "72c4048e598e0fc491da822f71c4cc854d4d95011b0caf0820ad0fa8570cc215",
     ".claude/skills/create-feature/SKILL.md": "0f4fb0416ac0e8e72ae90182624e45dcaae64e204b55bce891a36312dca0fc43",
@@ -271,7 +274,7 @@
     ".claude/skills/open-pr/SKILL.md": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
     ".claude/skills/plan-feature/SKILL.md": "cf5a357788c04f6f2003af932fee0a546a71a43ad055ead9344b96bdbd0e6cea",
     ".claude/skills/release/SKILL.md": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
-    ".claude/skills/review-code/SKILL.md": "292500fa1ae82638bd374886a4dc06a37d1e62a99a5b6a5931d034725305e333",
+    ".claude/skills/review-code/SKILL.md": "3ecb904c610e5d7c421a71a22cd69565f0afbb43c10545a102093bc67403547c",
     ".claude/skills/write-tests/SKILL.md": "958f84a397b2b057d8a9b29228382418194e0f8a3f7b98e0a4b292316a3c109b"
   },
   "schema": 1,
@@ -334,7 +337,7 @@
       "description": "Review the exact change before pushing.",
       "path": ".claude/skills/review-code/SKILL.md",
       "paths": [],
-      "sha256": "292500fa1ae82638bd374886a4dc06a37d1e62a99a5b6a5931d034725305e333"
+      "sha256": "3ecb904c610e5d7c421a71a22cd69565f0afbb43c10545a102093bc67403547c"
     },
     "verify-worktrans": {
       "description": "Use before declaring any Worktrans task done — runs the automated suite, isolated real Chrome checks, visual screenshot review, and git/allowlist sanity checks.",
@@ -375,5 +378,5 @@
       "write-tests": "write-tests"
     }
   },
-  "workflow_sha256": "908f792feab173cc32d9e637030ebb86b87db7346d584b4b226ca02e77b2129a"
+  "workflow_sha256": "6ebf6d81e38d497e392542c9cdd8ee1d186fe09bd96fb8edfcff40d958469e15"
 }

@@ -61,6 +61,12 @@ Additional project instructions (apply by scope)
 
 Start with creation or reuse, then plan, implement, test, verify and review. On approval proceed to open-pr and monitor-ci. Use fix-review only for findings and repeat from verification. Maintenance can run at any stage. Project instructions take precedence.
 
+## Review policy
+
+Use `code-review-expert` when available, alongside any required project reviewer. If unavailable, use the checklist below and identify the actual review method. Never substitute a local checklist for mandatory independent approval.
+
+Invoke code-review-expert when installed and use its checklists. Keep any required project reviewer and independence rules. If unavailable, perform the following local review and label it as such. Record the merge base, full HEAD SHA, feature revisions and diff statistics. Trace changed behavior through callers and tests. Assess responsibility boundaries, coupling and interface compatibility. Separate safe removals from migrations that need a rollback plan. Check authorization, untrusted inputs, secrets, concurrency and data loss. Examine swallowed errors, resource costs, empty inputs and numeric boundaries. Try a counterexample for each changed invariant. Report P0 critical, P1 high, P2 medium and P3 low findings with file, line, impact, reproduction and a minimal fix. State untested areas and choose APPROVE, REQUEST_CHANGES or COMMENT. Keep the report outside the repository when required. Never claim a missing tool ran or bypass a required approval.
+
 ### create-feature · Turn a request into a versioned feature
 
 Follow [create-feature](../.claude/skills/create-feature/SKILL.md).
