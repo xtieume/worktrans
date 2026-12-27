@@ -4,6 +4,15 @@ Chrome Manifest V3 extension (plain JavaScript, no build step): translates and s
 
 ## From request to verified change
 
+Follow the project workflow in [.harness/workflow.md](.harness/workflow.md).
+Use the stage links for planning, implementation, tests, review and delivery.
+The project bindings select the existing extension and verification skills.
+For UI or copy changes also use `polish-copy-and-ui`. Review using the
+project approval procedure below before pushing. Run `open-pr` only for an
+authorized request. Keep publishing separate from review.
+After changing source rules, run `scripts/harness sync-agents` and
+`scripts/harness sync`, then `scripts/harness lint`.
+
 - Feature or behavior change: skill `implement-extension-change`.
 - End-user copy, i18n, or UI/UX polish: skill `polish-copy-and-ui`.
 - "Done" gate (automated tests + real Chrome verification + visual screenshot review): skill `verify-worktrans`.

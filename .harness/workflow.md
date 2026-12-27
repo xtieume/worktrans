@@ -1,0 +1,142 @@
+# Project workflow
+
+Use the current feature revision and matching path rules. Check profile commands in their declared module before running them. Fixes return to verification and review. Release requires separate authorization. Run maintenance whenever project inputs change.
+
+Provider: github. See [profile](profile.json).
+
+## Modules
+
+- javascript in `.` via `manifest.json`
+
+## Check plan
+
+Preview a configured stage with `python3 -I .harness/tools/gates.py STAGE --plan`. Run each applicable check from its declared working directory. A plan alone is not evidence.
+
+- `affected` — `native-bridge`, `packaging`
+- `package` — `package`
+- `pre-push` — `profile-lint`, `agent-rules`
+- `release-check` — `./manifest.json:1`
+- `test` — `./manifest.json:1`
+- `version` — `version`
+- `windows` — `native-bridge`
+- `verify` — `.harness/verify.sh`
+
+## Rules
+
+- 00-project-overview · [00-project-overview](../.claude/rules/00-project-overview.md)
+- 01-architecture · [01-architecture](../.claude/rules/01-architecture.md)
+- 02-coding · [02-coding](../.claude/rules/02-coding.md)
+- 03-testing · [03-testing](../.claude/rules/03-testing.md)
+- 04-security · [04-security](../.claude/rules/04-security.md)
+- 05-feature-management · [05-feature-management](../.claude/rules/05-feature-management.md)
+- 06-code-review · [06-code-review](../.claude/rules/06-code-review.md)
+- 07-git-workflow · [07-git-workflow](../.claude/rules/07-git-workflow.md)
+- 08-release · [08-release](../.claude/rules/08-release.md)
+
+Additional project instructions (apply by scope)
+
+- [01-extension-ui](../.claude/rules/01-extension-ui.md)
+- [02-i18n-and-prompts](../.claude/rules/02-i18n-and-prompts.md)
+- [03-native-and-ci](../.claude/rules/03-native-and-ci.md)
+
+## Skills
+
+- create-feature · [create-feature](../.claude/skills/create-feature/SKILL.md)
+- plan-feature · [plan-feature](../.claude/skills/plan-feature/SKILL.md)
+- implement-feature · [implement-extension-change](../.claude/skills/implement-extension-change/SKILL.md)
+- write-tests · [write-tests](../.claude/skills/write-tests/SKILL.md)
+- verify-feature · [verify-worktrans](../.claude/skills/verify-worktrans/SKILL.md)
+- review-code · [review-code](../.claude/skills/review-code/SKILL.md)
+- fix-review · [fix-review](../.claude/skills/fix-review/SKILL.md)
+- open-pr · [open-pr](../.claude/skills/open-pr/SKILL.md)
+- monitor-ci · [monitor-ci](../.claude/skills/monitor-ci/SKILL.md)
+- release · [release](../.claude/skills/release/SKILL.md)
+- maintain-harness · [maintain-harness](../.claude/skills/maintain-harness/SKILL.md)
+
+Additional project instructions (apply by scope)
+
+- [polish-copy-and-ui](../.claude/skills/polish-copy-and-ui/SKILL.md)
+
+## Stage contracts
+
+Start with creation or reuse, then plan, implement, test, verify and review. On approval proceed to open-pr and monitor-ci. Use fix-review only for findings and repeat from verification. Maintenance can run at any stage. Project instructions take precedence.
+
+### create-feature · Turn a request into a versioned feature
+
+Follow [create-feature](../.claude/skills/create-feature/SKILL.md).
+
+Deliver: A linked spec and feature.json with stable ID and revision.
+
+Resolve conflicting requirements or duplicate IDs before planning.
+
+### plan-feature · Plan a feature or maintenance change
+
+Follow [plan-feature](../.claude/skills/plan-feature/SKILL.md).
+
+Deliver: A scoped plan with test expectations and dependencies.
+
+Reconcile missing owners, ambiguous outcomes or uncovered paths in the spec.
+
+### implement-feature · Implement a scoped feature plan
+
+Follow [implement-extension-change](../.claude/skills/implement-extension-change/SKILL.md).
+
+### write-tests · Turn changed requirements into executable regression tests
+
+Follow [write-tests](../.claude/skills/write-tests/SKILL.md).
+
+Deliver: Runnable cases, observed counts, failure evidence and a restored passing run.
+
+Investigate zero matches, unexpected skips or a fault the test fails to detect.
+
+### verify-feature · Verify a feature against current evidence
+
+Follow [verify-worktrans](../.claude/skills/verify-worktrans/SKILL.md).
+
+### review-code · Review the exact change before pushing
+
+Follow [review-code](../.claude/skills/review-code/SKILL.md).
+
+Deliver: Findings with severity, location and reproduction, or a supported approval.
+
+Route findings to fix-review. Invalidate approval on a new commit.
+
+### fix-review · Resolve review findings and failing checks
+
+Follow [fix-review](../.claude/skills/fix-review/SKILL.md).
+
+Deliver: A corrected revision, regression evidence and disposition for each finding.
+
+Keep unresolved risks open. Repeat verification and review before another push.
+
+### open-pr · Open or update a GitHub pull request or GitLab merge request
+
+Follow [open-pr](../.claude/skills/open-pr/SKILL.md).
+
+Deliver: One request per change set with URL, head SHA, evidence and pending checks.
+
+On scope, approval or description failure, correct the source and rerun the gate. Without authorization, keep a local draft.
+
+### monitor-ci · Check automated results and review on an open request
+
+Follow [monitor-ci](../.claude/skills/monitor-ci/SKILL.md).
+
+Deliver: Current SHA, required check results, unresolved threads and release readiness.
+
+Send code failures to fix-review. Retry infrastructure faults only when justified. Keep skipped or pending work visible.
+
+### release · Prepare an explicitly authorized release
+
+Follow [release](../.claude/skills/release/SKILL.md).
+
+Deliver: Release reference, artifact identity, health results and recovery instructions.
+
+Stop on missing approval or failed health checks. Follow the project's authorized recovery procedure.
+
+### maintain-harness · Refresh project automation after toolchain or workflow changes
+
+Follow [maintain-harness](../.claude/skills/maintain-harness/SKILL.md).
+
+Deliver: An idempotent sync, current instruction links and refreshed evidence.
+
+Preserve manual edits and prior evidence. Resolve drift at the source instead of editing generated hashes.

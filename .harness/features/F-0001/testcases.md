@@ -1,4 +1,4 @@
-# F-0001 · Test cases · r3
+# F-0001 · Test cases · r4
 
 Generated from [spec.md](../../../docs/specs/F-0001/spec.md). Edit the source and sync.
 
@@ -7,3 +7,4 @@ Generated from [spec.md](../../../docs/specs/F-0001/spec.md). Edit the source an
 | TC-CFG-001 | REQ-0001-01 | Boundary | Added test | Clean copy | Add tests/demo.test.cjs then lint and sync | Lint fails until sync | Missing discovery | P1 | Y | Exit status |
 | TC-CFG-002 | REQ-0001-02 | Negative | Unreviewed commit | New commit | Run scripts/harness check | Rejected until approved | Missing review | P1 | Y | Exit status |
 | TC-CFG-003 | REQ-0001-03 | Regression | Workflow parity | Profile present | Run tests/release.test.cjs | All stages resolve and include each suite | Hardcoded workflow list | P1 | Y | Node results |
+| TC-CFG-004 | REQ-0001-04 | Negative | Deleted skill | Isolated checkout | Remove verify-worktrans and run lint, restore and retry | Reject missing binding then pass | Silent generic fallback | P1 | Y | Exit status |

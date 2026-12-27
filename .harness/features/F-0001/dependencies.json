@@ -2,10 +2,14 @@
   "allowed_paths": [
     ".harness/**",
     "scripts/harness",
+    "scripts/sync-agents.mjs",
     ".githooks/**",
     ".github/**",
     "docs/specs/**",
     "CLAUDE.md",
+    ".claude/rules/**",
+    ".claude/skills/**",
+    ".cursor/rules/**",
     "manifest.json",
     "tests/release.test.cjs"
   ],
@@ -16,5 +20,5 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 3
+  "revision": 4
 }
