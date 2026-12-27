@@ -1,4 +1,13 @@
 {
+  "agent_blocks": {
+    ".claude/rules/00-project-overview.md": "4308ba52d0a414673bfcba4498c6b77de67a3d15564afcbf6f429ca1626271a3",
+    ".claude/rules/01-extension-ui.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/rules/02-i18n-and-prompts.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/rules/03-native-and-ci.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/skills/implement-extension-change/SKILL.md": "43ccfac6bbcb2188f224bbce54e228e041ba80a737b0426c7785bb5ddf09c1cb",
+    ".claude/skills/polish-copy-and-ui/SKILL.md": "d35851d65ba1e5611032aeefd01fd17c922b92c8a1ea6e8d0e8cfacc73ddea0e",
+    ".claude/skills/verify-worktrans/SKILL.md": "b1943fccbacc9aff3380b149fa47955fcb4161f836297b6b7163905498da4922"
+  },
   "bindings": {
     "skills": {
       "implement-feature": "implement-extension-change",
@@ -48,10 +57,10 @@
       ],
       "revision": 4,
       "rules": {
-        "00-project-overview": "17e6eccb5407e65177edff95744a4da24d6f13d25b3bc060d7c78862c35066d0",
+        "00-project-overview": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce",
         "01-architecture": "e048724817d8215ed764f156ca84bf5ad252386fd3079ba115be81f634db85f5",
         "02-coding": "d628caf11807b1a9f8d361dc515c714cece9133ceade95625e4a72c6c62949d6",
-        "03-native-and-ci": "f8fc4cb88a2b80a6b792a3338de0b0b6947fe031364c83b051d0cc6bc7199fca",
+        "03-native-and-ci": "47c3c23b4cef2691f6e5894364c395a0df25b4634ca4bd79801762f6e3099986",
         "03-testing": "46a6eb240d75e5c29ddd728700f24447223247459d05c2f8bbeb637dd42999e1",
         "04-security": "8e8e43f5d5cb9c656b19ed65dc973e21bbc98bc89a28485e28dd2b4f7253ccb9",
         "05-feature-management": "b57bd79622d2b6ef71506d2b2bb41864493324ced42986d90b23394f6ea242aa",
@@ -62,14 +71,14 @@
       "skills": {
         "create-feature": "0f4fb0416ac0e8e72ae90182624e45dcaae64e204b55bce891a36312dca0fc43",
         "fix-review": "a06296a8c600fc9e0a34862d8450f79794ccb70468378816b9f0a64ec1157594",
-        "implement-extension-change": "642c25738192566c680ba9c97ff901f4a21089e81d2717427ab5431be64b4ca7",
+        "implement-extension-change": "83a4dcd3c69adf3f6d107eaf57f6e47a9bcbfa70440c2ff3953df6f6b3d959db",
         "maintain-harness": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
         "monitor-ci": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
         "open-pr": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
         "plan-feature": "cf5a357788c04f6f2003af932fee0a546a71a43ad055ead9344b96bdbd0e6cea",
         "release": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
         "review-code": "3ecb904c610e5d7c421a71a22cd69565f0afbb43c10545a102093bc67403547c",
-        "verify-worktrans": "bf8af7d7cb2285028799a1c3a91147963ba29bbe0d7fa8243f9ce15208576796",
+        "verify-worktrans": "56a717ec44bab867e8f7be6a7866f6040cc7c12de479bd288bbfac2040fdb975",
         "write-tests": "958f84a397b2b057d8a9b29228382418194e0f8a3f7b98e0a4b292316a3c109b"
       },
       "spec": "ad63219dcfbb88b54f24a950163da5f5c420547525b6db20109497d72dd363a5"
@@ -78,7 +87,7 @@
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "7b97e16b1abbfa705369b18f7b8827465b422461168149e180e44b1b08bfaa45",
+  "generated_sha256": "ed0d596d5fa2ca8ec49ed084673ff5544fb245a05d9415f4e4b6a5ee90afadfa",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
@@ -92,16 +101,17 @@
     ".github/workflows/harness.yml": "6744a8f5ef80cd707a580514d7939b9895cfefd9211c535c35ce18cb61e5767d",
     ".harness/profile.schema.json": "83535258cd3b09197eefa682bad4811d38a6c8dce3885fc9d6438fe5dc802cda",
     ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
-    ".harness/tools/catalog.py": "7aaff048b3ae7a8cbdf8a9d9425eb9a381e0cb06720a5084505952e5e301e982",
+    ".harness/tools/catalog.py": "b9fb69a473e7395bebef79f423a72fce85b764afb58518c3361bab058a7d8f43",
     ".harness/tools/check.py": "a88eb429081377a14f6e40c7f0fc355b2c852435f9df993e7a8f15eb85228796",
     ".harness/tools/description.py": "578551175765565d20cdcbd115c8c24a6aae4f8fd15c837e2b19570a49ae2ce9",
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "49bf67813c0690a9af388ed32d6c3de36396ca398ebd5fd529eda21559f2517f",
     ".harness/tools/gates.py": "5b3f40c87853cee33fa922985edc82aa50aa7659b0de1e16bd506eab8d1c99cb",
-    ".harness/tools/harness.py": "eb78b746aefd799e55cc02c44f5ecdc3a7a8d6c28fd6fa8c2d98109ca7c166b0",
+    ".harness/tools/harness.py": "ee4f4d272527a036df2819f578e174e4f295b753c2d06256ca0ab6777314beb9",
     ".harness/tools/lifecycle.py": "c4d57f7b81ce78ddee8c6504ba82a03568362d16e3132e30687ee84dc971bf84",
     ".harness/tools/policy.py": "2a333849dbe9136e91b2cd558646c27884c2e44fec10da88657865900df64e37",
-    ".harness/tools/push.py": "284bf1acaab01f2c88c7f7e4a5f66532438500ad6b70529208044899089a1854"
+    ".harness/tools/push.py": "284bf1acaab01f2c88c7f7e4a5f66532438500ad6b70529208044899089a1854",
+    ".harness/tools/sync_agents.py": "96af6660cc36d7eefc16fae67238a22e68fa1219e732342560ca33eba7aa7959"
   },
   "modules": [
     {
@@ -139,7 +149,7 @@
       "description": "Worktrans architecture map, core invariants, privacy boundaries, and local release discipline.",
       "path": ".claude/rules/00-project-overview.md",
       "paths": [],
-      "sha256": "17e6eccb5407e65177edff95744a4da24d6f13d25b3bc060d7c78862c35066d0"
+      "sha256": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce"
     },
     "01-architecture": {
       "description": "Architecture and dependencies",
@@ -155,7 +165,7 @@
         "sidepanel.*",
         "content.*"
       ],
-      "sha256": "d2a356f08c52ee5d453d2201c5563fe156f7c50e0d1f581b807d1cbf7f576401"
+      "sha256": "a2650c74510225d2358ec997929cd3e46118379f252c758668ba9f4fa7e2b25c"
     },
     "02-coding": {
       "description": "Implementation scope",
@@ -172,7 +182,7 @@
         "README*.md",
         "_locales/**"
       ],
-      "sha256": "8a8927a8e361bf7f34d9a52db3eba47b8f0e30b271ae9293cdcd3c82ecdcad83"
+      "sha256": "a3b2e640a5636627e9be48da5b7de2439713cb13fd5d6cabbc29303e9a61e503"
     },
     "03-native-and-ci": {
       "description": "Native messaging host security, macOS/Windows portability, and CI/testing standards.",
@@ -182,7 +192,7 @@
         ".github/**",
         "tests/**"
       ],
-      "sha256": "f8fc4cb88a2b80a6b792a3338de0b0b6947fe031364c83b051d0cc6bc7199fca"
+      "sha256": "47c3c23b4cef2691f6e5894364c395a0df25b4634ca4bd79801762f6e3099986"
     },
     "03-testing": {
       "description": "Test design",
@@ -295,7 +305,7 @@
       "description": "Use when adding or modifying features in Worktrans (Popup, Side Panel, Chatwork content script, background service worker, or native bridge).",
       "path": ".claude/skills/implement-extension-change/SKILL.md",
       "paths": [],
-      "sha256": "642c25738192566c680ba9c97ff901f4a21089e81d2717427ab5431be64b4ca7"
+      "sha256": "83a4dcd3c69adf3f6d107eaf57f6e47a9bcbfa70440c2ff3953df6f6b3d959db"
     },
     "maintain-harness": {
       "description": "Refresh project automation after toolchain or workflow changes.",
@@ -325,7 +335,7 @@
       "description": "Use when auditing or refining Worktrans end-user copy (vi/en/ja + READMEs), prompt quality, or Popup/Side Panel/Chatwork UI polish.",
       "path": ".claude/skills/polish-copy-and-ui/SKILL.md",
       "paths": [],
-      "sha256": "be6baf142740b8a326341019fc4a95843cec97fbcbcba4b988b37cfc3cf6ebdc"
+      "sha256": "c4ece44d83596a25fc7abe218e651265c932537d2eb177dff86ffca9afd0b494"
     },
     "release": {
       "description": "Prepare an explicitly authorized release.",
@@ -343,7 +353,7 @@
       "description": "Use before declaring any Worktrans task done — runs the automated suite, isolated real Chrome checks, visual screenshot review, and git/allowlist sanity checks.",
       "path": ".claude/skills/verify-worktrans/SKILL.md",
       "paths": [],
-      "sha256": "bf8af7d7cb2285028799a1c3a91147963ba29bbe0d7fa8243f9ce15208576796"
+      "sha256": "56a717ec44bab867e8f7be6a7866f6040cc7c12de479bd288bbfac2040fdb975"
     },
     "write-tests": {
       "description": "Turn changed requirements into executable regression tests.",

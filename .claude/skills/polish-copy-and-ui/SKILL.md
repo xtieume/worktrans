@@ -14,3 +14,13 @@ description: Use when auditing or refining Worktrans end-user copy (vi/en/ja + R
 3. **Audit UI craft:**
    - Check WCAG AA contrast (`>= 4.5:1`), `>= 12px` font size, zero horizontal overflow, clean provider SVG icons, 1-row Side Panel header at `360px`, and single-line/compact Chatwork composer buttons when narrow.
    - Verify with real Chrome screenshots via skill `verify-worktrans`.
+
+
+<!-- harness:begin -->
+### Project workflow
+
+Role: project-specific (follow the source scope). Use the linked feature revision and record the outcome before handoff.
+
+Provider: github. Languages: javascript. Configured gates: affected, package, pre-push, release-check, test, version, windows.
+Read `.harness/workflow.md` for sequencing and `.harness/profile.json` for commands. Preserve project-specific requirements.
+<!-- harness:end -->

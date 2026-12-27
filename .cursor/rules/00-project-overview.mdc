@@ -38,3 +38,13 @@ Worktrans is a zero-build Chrome MV3 extension (`manifest.json`) supporting Chat
 4. Push. The hook in `.githooks/pre-push` blocks commits without an approval, and any push to `main`. A new commit needs a new review.
 
 Work is not done until the review is approved. Never write `Verdict: APPROVE` for a review that did not run or still has open findings.
+
+
+<!-- harness:begin -->
+### Project workflow
+
+Role: 00-project-overview. Apply this rule within its declared scope.
+
+Provider: github. Languages: javascript. Configured gates: affected, package, pre-push, release-check, test, version, windows.
+Read `.harness/workflow.md` for sequencing and `.harness/profile.json` for commands. Preserve project-specific requirements.
+<!-- harness:end -->

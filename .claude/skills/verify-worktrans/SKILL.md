@@ -20,3 +20,13 @@ Do not report work as finished until every applicable gate below passes with evi
 ```
 
 If any visual defect appears in step 4, fix it, re-run tests, re-capture, and re-inspect before reporting done.
+
+
+<!-- harness:begin -->
+### Project workflow
+
+Role: verify-feature. Use the linked feature revision and record the outcome before handoff.
+
+Provider: github. Languages: javascript. Configured gates: affected, package, pre-push, release-check, test, version, windows.
+Read `.harness/workflow.md` for sequencing and `.harness/profile.json` for commands. Preserve project-specific requirements.
+<!-- harness:end -->

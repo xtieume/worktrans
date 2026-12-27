@@ -10,8 +10,8 @@ The project bindings select the existing extension and verification skills.
 For UI or copy changes also use `polish-copy-and-ui`. Review using the
 project approval procedure below before pushing. Run `open-pr` only for an
 authorized request. Keep publishing separate from review.
-After changing source rules, run `scripts/harness sync-agents` and
-`scripts/harness sync`, then `scripts/harness lint`.
+After changing rules or skills, run `scripts/harness sync-agents` then
+`scripts/harness sync-agents --check`. Keep local guidance outside harness markers.
 
 - Feature or behavior change: skill `implement-extension-change`.
 - End-user copy, i18n, or UI/UX polish: skill `polish-copy-and-ui`.
