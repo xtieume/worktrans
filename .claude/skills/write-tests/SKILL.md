@@ -18,7 +18,7 @@ Read .harness/workflow.md, applicable project rules and the current request. For
 
 ## Handoff
 
-Runnable cases, observed counts, failure evidence and a restored passing run.
+Runnable cases, distinct obligations covered versus planned, omissions, faults caught versus injected, failure evidence and a restored passing run.
 
 ## On failure
 

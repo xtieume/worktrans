@@ -1,9 +1,9 @@
 ---
 id: F-0001
 title: "Project verification setup"
-revision: 4
+revision: 5
 issue: null
-allowed_paths: [".harness/**", "scripts/harness", "scripts/sync-agents.mjs", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", ".claude/rules/**", ".claude/skills/**", ".cursor/rules/**", "manifest.json", "tests/release.test.cjs"]
+allowed_paths: [".gitignore", ".harness/**", "scripts/harness", "scripts/sync-agents.mjs", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", ".claude/rules/**", ".claude/skills/**", ".cursor/rules/**", "manifest.json", "tests/release.test.cjs"]
 required_checks: [agent-rules, packaging, "./manifest.json:1"]
 risk: low
 ---
@@ -19,7 +19,7 @@ Keep the existing commit approval workflow and add repeatable project discovery.
 | REQ-0001-01 | Discover extension tests and detect drift | State | CLAUDE.md | Refresh detected commands |
 | REQ-0001-02 | Retain approval per commit | Permission | AGENTS.md | the pre-push hook blocks anything else |
 | REQ-0001-03 | Run CI and release commands from the same profile as local checks | State | CLAUDE.md | use the suite declared in |
-| REQ-0001-04 | Route the development lifecycle through project instructions, preserving existing skills and generated mirrors | Integration | CLAUDE.md | Follow the project workflow |
+| REQ-0001-04 | Route the development lifecycle through project instructions, preserving existing skills, authored plans and generated mirrors | Integration | CLAUDE.md | Follow the project workflow |
 
 ## Test cases
 

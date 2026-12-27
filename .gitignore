@@ -33,3 +33,5 @@ node_modules/
 /evidence/
 /screenshots/
 Screenshot*.png
+.testcases/runs/
+.testcases/goalrun.lock

@@ -6,6 +6,7 @@
     "REQ-0001-04"
   ],
   "allowed_paths": [
+    ".gitignore",
     ".harness/**",
     "scripts/harness",
     "scripts/sync-agents.mjs",
@@ -27,7 +28,7 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 4,
+  "revision": 5,
   "risk": "low",
   "rules": [
     "00-project-overview",

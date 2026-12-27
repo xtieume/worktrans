@@ -12,8 +12,11 @@ Read .harness/workflow.md, applicable project rules and the current request. For
 
 1. Read the feature, matching path rules and dependent features.
 2. Trace the changed entry points to consumers.
-3. Map each requirement to a concrete example, failure, affected module and check.
-4. Record trade-offs and rollback in decisions.md.
+3. Before writing cases enumerate required states, boundaries, transitions and relevant concurrent histories.
+4. Record the finite bounds and exclusions.
+5. Map each requirement to a concrete example, failure, affected module and check.
+6. Write implementation steps, checks and rollback to plan.md.
+7. Record trade-offs in decisions.md.
 
 ## Handoff
 

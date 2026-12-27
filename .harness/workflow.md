@@ -91,7 +91,7 @@ Follow [implement-extension-change](../.claude/skills/implement-extension-change
 
 Follow [write-tests](../.claude/skills/write-tests/SKILL.md).
 
-Deliver: Runnable cases, observed counts, failure evidence and a restored passing run.
+Deliver: Runnable cases, distinct obligations covered versus planned, omissions, faults caught versus injected, failure evidence and a restored passing run.
 
 Investigate zero matches, unexpected skips or a fault the test fails to detect.
 
