@@ -4,3 +4,4 @@ For extension changes verify the affected Chrome flows in an isolated headless p
 Inspect each capture. Record unavailable provider checks as pending.
 Before any authorized push review the exact commit and run scripts/harness approve <report>
 with the actual review report, then scripts/harness check HEAD. Never publish during setup.
+Merging a version bump to main triggers automatic publication. Require explicit release authorization before merging. During setup do neither.

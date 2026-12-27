@@ -81,8 +81,8 @@ Own the request end to end without waiting for separate prompts. Resolve each ro
 3. Run plan-feature. Record modules, contracts, migration, checks and rollback in plan.md. Enumerate boundaries, histories and dependencies. Read profile commands and working directories. Confirm the verifier session from define-feature matches this revision.
 4. Run write-tests BEFORE changing behavior. Map each requirement to a case and command. Observe and record failure for the intended reason on the old behavior. For existing behavior use an isolated fault and restore it. Missing tools, zero matches and broken fixtures do not count.
 5. Implement the smallest compatible change within scope. Run focused tests after each edit. Check API schemas and callers. For UI follow design rules and exercise keyboard, error and mobile states. For persistence test rollback, concurrency and retries where applicable. Run write-tests again for gaps.
-6. Run verify-feature. Execute required checks and affected suites. Collect actual results, fault evidence, exclusions and recovery notes per requirement. Run the configured verifier. Fix failures and repeat. Stop on missing or stale proof. Update project task records and reports when required.
-7. Prepare the scoped commit according to local policy with one Feature trailer per ID and revision. Inspect the full diff against the merge base. Run review-code on exact HEAD using code-review-expert when available. Obtain required independent approval. Route findings to fix-review, then repeat tests, verification and review on the new HEAD.
+6. Update required tracked records. Prepare the scoped commit with one Feature trailer per ID and revision. Confirm a clean index and worktree and record HEAD outside the checkout. Run verify-feature. Execute required checks, affected suites and the configured verifier. Keep final evidence per requirement outside the tracked tree. Stop on stale proof, missing evidence or a changed SHA. Repeat verification after every new commit.
+7. Inspect the full diff against the merge base. Run review-code on exact HEAD using code-review-expert when available. Obtain required independent approval. Route findings to fix-review, then repeat tests, verification and review on the new HEAD.
 8. Run open-pr. Fill all 15 sections with evidence and validate against the merge base. When authorized, push through the hook and open or update one PR/MR. Otherwise retain a local draft and state the missing approval. Setup alone grants no publication rights.
 9. Run monitor-ci on the submitted SHA. Read checks and review threads. Fix failures on the same branch via fix-review and repeat steps 4–9. Report URL, SHA, evidence, pending checks and blockers. Never merge or release without separate authorization.
 
@@ -93,7 +93,7 @@ Example: for login find the existing provider and session policy. If valid crede
 
 Use `code-review-expert` when available, alongside any required project reviewer. If unavailable, use the checklist below and identify the actual review method. Never substitute a local checklist for mandatory independent approval.
 
-1. Invoke code-review-expert when installed and use its checklists.
+1. For code-review-expert read code_review_expert in .harness/profile.json. Use its repo and exact commit in an isolated checkout. Run python3 -I .harness/tools/policy.py code_review_expert CHECKOUT and use the returned SKILL.md and checklists. Record the commit. If unavailable, use step 3 only when permitted.
 2. Keep any required project reviewer and independence rules.
 3. If unavailable, perform the following local review and label it as such.
 4. Record the merge base, full HEAD SHA, feature revisions and diff statistics.
