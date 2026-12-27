@@ -1,0 +1,20 @@
+{
+  "allowed_paths": [
+    ".harness/**",
+    "scripts/harness",
+    ".githooks/**",
+    ".github/**",
+    "docs/specs/**",
+    "CLAUDE.md",
+    "manifest.json",
+    "tests/release.test.cjs"
+  ],
+  "dependencies": [],
+  "id": "F-0001",
+  "required_checks": [
+    "agent-rules",
+    "packaging",
+    "./manifest.json:1"
+  ],
+  "revision": 3
+}
