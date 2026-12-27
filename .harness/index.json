@@ -87,7 +87,7 @@
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "ed0d596d5fa2ca8ec49ed084673ff5544fb245a05d9415f4e4b6a5ee90afadfa",
+  "generated_sha256": "a61403d50251dc38139b8f0e7f2c60a4d80afef9742238773e28f95bd96780ba",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
@@ -102,12 +102,12 @@
     ".harness/profile.schema.json": "83535258cd3b09197eefa682bad4811d38a6c8dce3885fc9d6438fe5dc802cda",
     ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
     ".harness/tools/catalog.py": "b9fb69a473e7395bebef79f423a72fce85b764afb58518c3361bab058a7d8f43",
-    ".harness/tools/check.py": "a88eb429081377a14f6e40c7f0fc355b2c852435f9df993e7a8f15eb85228796",
+    ".harness/tools/check.py": "9a69da87ed6e215f2216125b33bd05cdb959eca1f3e439d742b7bd5e2c4623d4",
     ".harness/tools/description.py": "578551175765565d20cdcbd115c8c24a6aae4f8fd15c837e2b19570a49ae2ce9",
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "49bf67813c0690a9af388ed32d6c3de36396ca398ebd5fd529eda21559f2517f",
     ".harness/tools/gates.py": "5b3f40c87853cee33fa922985edc82aa50aa7659b0de1e16bd506eab8d1c99cb",
-    ".harness/tools/harness.py": "ee4f4d272527a036df2819f578e174e4f295b753c2d06256ca0ab6777314beb9",
+    ".harness/tools/harness.py": "6d5497c59b622c27711be3913c59942c81b435e87bc6ad4a2fba7bdbfba1bebb",
     ".harness/tools/lifecycle.py": "c4d57f7b81ce78ddee8c6504ba82a03568362d16e3132e30687ee84dc971bf84",
     ".harness/tools/policy.py": "2a333849dbe9136e91b2cd558646c27884c2e44fec10da88657865900df64e37",
     ".harness/tools/push.py": "284bf1acaab01f2c88c7f7e4a5f66532438500ad6b70529208044899089a1854",
