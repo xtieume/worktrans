@@ -1,7 +1,7 @@
 ---
 id: F-0001
 title: "Project verification setup"
-revision: 5
+revision: 6
 issue: null
 allowed_paths: [".gitignore", ".harness/**", "scripts/harness", "scripts/sync-agents.mjs", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", ".claude/rules/**", ".claude/skills/**", ".cursor/rules/**", "manifest.json", "tests/release.test.cjs"]
 required_checks: [agent-rules, packaging, "./manifest.json:1"]
@@ -29,6 +29,7 @@ Keep the existing commit approval workflow and add repeatable project discovery.
 | TC-CFG-002 | REQ-0001-02 | Negative | Unreviewed commit | New commit | Run scripts/harness check | Rejected until approved | Missing review | P1 | Y | Exit status |
 | TC-CFG-003 | REQ-0001-03 | Regression | Workflow parity | Profile present | Run tests/release.test.cjs | All stages resolve and include each suite | Hardcoded workflow list | P1 | Y | Node results |
 | TC-CFG-004 | REQ-0001-04 | Negative | Deleted skill | Isolated checkout | Remove verify-worktrans and run lint, restore and retry | Reject missing binding then pass | Silent generic fallback | P1 | Y | Exit status |
+| TC-CFG-005 | REQ-0001-04 | Regression | Bound implementation | Existing project skill | Apply setup twice and compare the skill | Preserve local steps and include the configured verification procedure exactly once | Link-only handoff | P1 | Y | Skill diff |
 
 ## Case review
 

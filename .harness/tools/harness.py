@@ -48,6 +48,9 @@ FEATURE = re.compile(r"F-[0-9]{4}")
 
 
 def digest(raw):
+    # Index text as Git stores it, regardless of core.autocrlf. Preserve binary inputs.
+    if b"\0" not in raw:
+        raw = raw.replace(b"\r\n", b"\n")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -200,7 +203,7 @@ def index_features(root, specs, ids, previous, changes):
         if flat.is_file():
             continue  # Existing flat specs remain governed by the project.
         raw = changes[folder] if folder in changes else folder.read_bytes()
-        text = raw.decode("utf8")
+        text = raw.decode("utf8").replace("\r\n", "\n")
         front, sep, body = text.partition("\n---\n")
         rev = re.search(r"^revision: ([1-9][0-9]*)$", front, re.M)
         if not sep or not rev or f"id: {key}" not in front.splitlines():
@@ -274,6 +277,18 @@ def install(root, args, old, changes):
         base = assets / "proveit"
         files = {name: base / name for name in (
             "AGENTS.md", "scripts/harness", ".githooks/pre-push", ".harness/tools/LICENSE")}
+        legacy = ".harness/tools/implement-feature.md.tmpl"
+        if legacy in managed:
+            previous = local(root, legacy)
+            if previous.is_file():
+                if digest(previous.read_bytes()) != managed[legacy]:
+                    raise ValueError("preserve manual changes to " + legacy)
+                changes[previous] = None
+            del managed[legacy]
+        registry = runpy.run_path(str(source.with_name("lifecycle.py")))["TEMPLATES"]
+        for key, name in registry.items():
+            files[f".harness/tools/templates/{key}.md"] = assets / name
+        files[".harness/tools/templates/workflow.md"] = assets / "workflow.md"
         files[".harness/tools/harness.py"] = source
         for module in ("policy", "catalog", "gates", "features", "push", "evidence", "lifecycle", "sync_agents"):
             files[f".harness/tools/{module}.py"] = source.with_name(module+".py")
@@ -292,13 +307,16 @@ def install(root, args, old, changes):
             if args.action == "setup" and not ci.exists() and ci.name not in managed and ".gitlab/proveit.yml" not in managed:
                 changes[ci] = b'include:\n  - local: "/.gitlab/proveit.yml"\n'
                 files[".gitlab/proveit.yml"] = files.pop(ci.name)
-            elif ci.exists() and ci.name not in managed and ci.read_bytes() != files[ci.name].read_bytes():
+            elif ci.exists() and ci.name not in managed and digest(ci.read_bytes()) != digest(files[ci.name].read_bytes()):
                 files[".gitlab/proveit.yml"] = files.pop(ci.name)
         for name, src in files.items():
             path = local(root, name)
             raw = src.read_bytes()
             current = path.read_bytes() if path.exists() else None
-            if current is not None and current != raw:
+            if current is not None and digest(current) == digest(raw):
+                managed[name] = digest(raw)
+                continue
+            if current is not None:
                 if name not in managed and not name.startswith(".harness/tools/"):
                     if name in (".github/workflows/description.yml", ".github/workflows/harness.yml", ".gitlab/proveit.yml"):
                         raise ValueError("workflow name occupied; preserve it and reconcile before init")
@@ -306,8 +324,7 @@ def install(root, args, old, changes):
                     continue
                 if digest(current) != managed.get(name):
                     raise ValueError(f"manual change: {name}; preserve and reconcile")
-            if current != raw:
-                changes[path] = raw
+            changes[path] = raw
             managed[name] = digest(raw)
     for name, stamp in managed.items():
         path = local(root, name)
@@ -417,6 +434,9 @@ def reconcile(root, args):
         record = json.loads(changes[path] if path in changes else path.read_bytes())
         for kind in ("rules", "skills"):
             refs = record.get(kind, sorted(mapping[kind]))
+            if kind == "skills" and isinstance(refs, list) and "create-feature" not in mapping[kind]:
+                refs = [mapping["workflow"]["skills"]["define-feature"] if ref == "create-feature" else ref
+                        for ref in refs]
             if not isinstance(refs, list) or not refs or set(refs) - mapping[kind].keys():
                 raise ValueError(f"{key}: missing or unknown {kind}")
             # Stage dependencies supplement the feature's project-specific links.
@@ -425,7 +445,7 @@ def reconcile(root, args):
     if old and mapping != old:
         print("Verification inputs changed. Recheck affected requirements before whole-ledger verification.")
     mapping["generated_sha256"] = digest(encode(mapping))
-    if not dest.exists() or dest.read_bytes() != encode(mapping):
+    if not dest.exists() or digest(dest.read_bytes()) != digest(encode(mapping)):
         changes[dest] = encode(mapping)
     if not template.exists():
         changes[template] = TEMPLATE.encode()
@@ -433,6 +453,13 @@ def reconcile(root, args):
     if dest in changes:
         changes[dest] = changes.pop(dest)
     for path, raw in changes.items():
+        if raw is None:
+            print(("would retire " if args.check else "retire ") + path.relative_to(root).as_posix())
+            if not args.check:
+                path.unlink()
+                if not any(path.parent.iterdir()):
+                    path.parent.rmdir()
+            continue
         print(("would write " if args.check else "write ") + path.relative_to(root).as_posix())
         if not args.check:
             publish(path, raw)

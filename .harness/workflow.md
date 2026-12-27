@@ -41,7 +41,7 @@ Additional project instructions (apply by scope)
 
 ## Skills
 
-- create-feature · [create-feature](../.claude/skills/create-feature/SKILL.md)
+- define-feature · [define-feature](../.claude/skills/define-feature/SKILL.md)
 - plan-feature · [plan-feature](../.claude/skills/plan-feature/SKILL.md)
 - implement-feature · [implement-extension-change](../.claude/skills/implement-extension-change/SKILL.md)
 - write-tests · [write-tests](../.claude/skills/write-tests/SKILL.md)
@@ -59,17 +59,58 @@ Additional project instructions (apply by scope)
 
 ## Stage contracts
 
-Start with creation or reuse, then plan, implement, test, verify and review. On approval proceed to open-pr and monitor-ci. Use fix-review only for findings and repeat from verification. Maintenance can run at any stage. Project instructions take precedence.
+For feature requests start with implement-feature. Follow the bound sources above.
+Project approval and publication rules take precedence.
+
+- define-feature: define-feature
+- plan-feature: plan-feature
+- implement-feature: implement-extension-change
+- write-tests: write-tests
+- verify-feature: verify-worktrans
+- review-code: review-code
+- fix-review: fix-review
+- open-pr: open-pr
+- monitor-ci: monitor-ci
+- release: release
+- maintain-harness: maintain-harness
+
+Own the request end to end without waiting for separate prompts. Resolve each role through the Skills links in .harness/workflow.md. Read the actual bound SKILL.md before executing each stage. Follow stricter local rules and narrower requests such as planning only.
+
+1. Inspect git status, base branch, existing task, related features, callers and tests. Read applicable path rules. Preserve unrelated edits. Use the project's topic branch convention and configured base. Never push directly to a protected branch.
+2. Use define-feature to create or reuse the feature. Record atomic requirements, rejection paths, observable outcomes, exclusions and actual allowed paths. Increment revision for changed requirements. Run scripts/harness sync and scripts/harness lint. Resolve product ambiguities before coding.
+3. Run plan-feature. Record modules, contracts, migration, checks and rollback in plan.md. Enumerate boundaries, histories and dependencies. Read profile commands and working directories. Confirm the verifier session from define-feature matches this revision.
+4. Run write-tests BEFORE changing behavior. Map each requirement to a case and command. Observe and record failure for the intended reason on the old behavior. For existing behavior use an isolated fault and restore it. Missing tools, zero matches and broken fixtures do not count.
+5. Implement the smallest compatible change within scope. Run focused tests after each edit. Check API schemas and callers. For UI follow design rules and exercise keyboard, error and mobile states. For persistence test rollback, concurrency and retries where applicable. Run write-tests again for gaps.
+6. Run verify-feature. Execute required checks and affected suites. Collect actual results, fault evidence, exclusions and recovery notes per requirement. Run the configured verifier. Fix failures and repeat. Stop on missing or stale proof. Update project task records and reports when required.
+7. Prepare the scoped commit according to local policy with one Feature trailer per ID and revision. Inspect the full diff against the merge base. Run review-code on exact HEAD using code-review-expert when available. Obtain required independent approval. Route findings to fix-review, then repeat tests, verification and review on the new HEAD.
+8. Run open-pr. Fill all 15 sections with evidence and validate against the merge base. When authorized, push through the hook and open or update one PR/MR. Otherwise retain a local draft and state the missing approval. Setup alone grants no publication rights.
+9. Run monitor-ci on the submitted SHA. Read checks and review threads. Fix failures on the same branch via fix-review and repeat steps 4–9. Report URL, SHA, evidence, pending checks and blockers. Never merge or release without separate authorization.
+
+Example: for login find the existing provider and session policy. If valid credentials must create a session and invalid credentials must be rejected, assert both the response and session state. Confirm rejection creates no session. Exercise the form through the real endpoint where available. Never log passwords or tokens. Derive lockout and expiry from the spec.
+
 
 ## Review policy
 
 Use `code-review-expert` when available, alongside any required project reviewer. If unavailable, use the checklist below and identify the actual review method. Never substitute a local checklist for mandatory independent approval.
 
-Invoke code-review-expert when installed and use its checklists. Keep any required project reviewer and independence rules. If unavailable, perform the following local review and label it as such. Record the merge base, full HEAD SHA, feature revisions and diff statistics. Trace changed behavior through callers and tests. Assess responsibility boundaries, coupling and interface compatibility. Separate safe removals from migrations that need a rollback plan. Check authorization, untrusted inputs, secrets, concurrency and data loss. Examine swallowed errors, resource costs, empty inputs and numeric boundaries. Try a counterexample for each changed invariant. Report P0 critical, P1 high, P2 medium and P3 low findings with file, line, impact, reproduction and a minimal fix. State untested areas and choose APPROVE, REQUEST_CHANGES or COMMENT. Keep the report outside the repository when required. Never claim a missing tool ran or bypass a required approval.
+1. Invoke code-review-expert when installed and use its checklists.
+2. Keep any required project reviewer and independence rules.
+3. If unavailable, perform the following local review and label it as such.
+4. Record the merge base, full HEAD SHA, feature revisions and diff statistics.
+5. Trace changed behavior through callers and tests.
+6. Assess responsibility boundaries, coupling and interface compatibility.
+7. Separate safe removals from migrations that need a rollback plan.
+8. Check authorization, untrusted inputs, secrets, concurrency and data loss.
+9. Examine swallowed errors, resource costs, empty inputs and numeric boundaries.
+10. Try a counterexample for each changed invariant.
+11. Report P0 critical, P1 high, P2 medium and P3 low findings with file, line, impact, reproduction and a minimal fix.
+12. State untested areas and choose APPROVE, REQUEST_CHANGES or COMMENT.
+13. Keep the report outside the repository when required.
+14. Never claim a missing tool ran or bypass a required approval.
 
-### create-feature · Turn a request into a versioned feature
+### define-feature · Use for defining or revising a feature spec and preparing its verification run
 
-Follow [create-feature](../.claude/skills/create-feature/SKILL.md).
+Follow [define-feature](../.claude/skills/define-feature/SKILL.md).
 
 Deliver: A linked spec and feature.json with stable ID and revision.
 
@@ -83,7 +124,7 @@ Deliver: A scoped plan with test expectations and dependencies.
 
 Reconcile missing owners, ambiguous outcomes or uncovered paths in the spec.
 
-### implement-feature · Implement a scoped feature plan
+### implement-feature · Use when asked to implement, add or change a feature, screen, endpoint or behavior through review and authorized PR or MR delivery
 
 Follow [implement-extension-change](../.claude/skills/implement-extension-change/SKILL.md).
 
