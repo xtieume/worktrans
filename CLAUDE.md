@@ -26,7 +26,7 @@ Chrome Manifest V3 extension (plain JavaScript, no build step): translates and s
 npm install --no-save --no-package-lock playwright@1.65.2
 
 # Run the full automated suite (Node 22 + Google Chrome):
-node --test tests/*.test.cjs
+scripts/harness gate test
 
 # Run a single suite:
 node --test tests/sidepanel.test.cjs
@@ -56,3 +56,16 @@ Use `scripts/harness feature --title "Title"` for new feature folders and
 review approval gate. Fill all 15 sections in the change template. Use N/A
 with a reason where appropriate. Check the draft with
 `python3 .harness/tools/description.py BODY.md`.
+
+
+## Profile-driven stages
+
+Run `scripts/harness gate test` locally with Node 22 and Python 3.12. Both the
+cross-platform test matrix and release validation use the suite declared in
+`.harness/profile.json`. To preview checks without running them use
+`scripts/harness gate test --plan`. Use the full suite for delivery.
+
+The pre-push stage validates configuration and agent rules, then the hook
+checks approval for each commit. A clean configuration alone cannot approve
+a push. The release workflow requests the version and zip path from separate
+profile gates. Only the protected release job may publish.

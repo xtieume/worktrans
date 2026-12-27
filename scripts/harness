@@ -10,12 +10,15 @@ cd "$(git rev-parse --show-toplevel)"
 store="$(git rev-parse --path-format=absolute --git-common-dir)/worktrans-reviews"
 
 case "${1:-}" in
+  gate)
+    shift
+    exec python3 -I .harness/tools/gates.py "$@" ;;
   lint|sync|feature|verify)
     action=$1
     shift
     case "$action" in
       lint) python3 -I .harness/tools/harness.py sync --check ;;
-      verify) "$0" lint && sh .harness/verify.sh ;;
+      verify) "$0" lint && "$0" gate verify ;;
       *) python3 -I .harness/tools/harness.py "$action" "$@" ;;
     esac ;;
   setup)

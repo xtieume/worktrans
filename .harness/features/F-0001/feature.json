@@ -1,0 +1,36 @@
+{
+  "acceptance": [
+    "REQ-0001-01",
+    "REQ-0001-02",
+    "REQ-0001-03"
+  ],
+  "allowed_paths": [
+    ".harness/**",
+    "scripts/harness",
+    ".githooks/**",
+    ".github/**",
+    "docs/specs/**",
+    "CLAUDE.md",
+    "manifest.json",
+    "tests/release.test.cjs"
+  ],
+  "behavior": "Project verification setup",
+  "dependencies": [],
+  "id": "F-0001",
+  "required_checks": [
+    "agent-rules",
+    "packaging",
+    "./manifest.json:1"
+  ],
+  "revision": 3,
+  "risk": "low",
+  "spec": "docs/specs/F-0001/spec.md",
+  "rules": [
+    "00-project-overview",
+    "03-native-and-ci"
+  ],
+  "skills": [
+    "implement-extension-change",
+    "verify-worktrans"
+  ]
+}

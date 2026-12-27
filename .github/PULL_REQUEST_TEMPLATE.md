@@ -30,7 +30,7 @@ Use synthetic data. Redact credentials, personal information and private paths. 
 
 ## Feature and revision
 
-<!-- Link docs/specs/F-NNNN/spec.md or the existing flat spec. Include prior and new
+<!-- Required line: F-0001 r3 (replace with the registered ID and revision). Link docs/specs/F-NNNN/spec.md or the existing flat spec. Include prior and new
 revisions, affected requirements and dependent features. Explain any unchanged spec. -->
 
 ## Verification

@@ -96,3 +96,23 @@ test('the package holds only the extension files, the local account bridge and t
   assert.equal(bridge.allowed_origins.length, 2);
   for (const origin of bridge.allowed_origins) assert.match(origin, /^chrome-extension:\/\/[a-p]{32}\/$/);
 });
+
+test('the extension suite, Windows bridge, and release steps delegate to profile gates', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const ci = read('.github/workflows/ci.yml');
+  const release = read('.github/workflows/release.yml');
+  const profile = JSON.parse(read('.harness/profile.json'));
+  for (const [source, stages] of [[ci, ['test', 'windows']], [release, ['version', 'release-check', 'package']]]) {
+    for (const stage of stages) {
+      assert.ok(source.includes('gates.py ' + stage), 'missing workflow stage ' + stage);
+      assert.ok(profile.gates[stage].length > 0, 'unconfigured stage ' + stage);
+      for (const id of profile.gates[stage]) assert.ok(profile.checks[id], 'unknown check ' + id);
+    }
+    assert.doesNotMatch(source, /node --test|\.github\/scripts\/(package|release-version)\.sh/);
+  }
+  const files = fs.readdirSync(path.join(root, 'tests')).filter(f => /\.test\.(?:cjs|mjs|js)$/.test(f));
+  for (const stage of ['test', 'release-check']) {
+    const args = profile.gates[stage].flatMap(id => profile.checks[id].argv);
+    for (const file of files) assert.ok(args.includes('tests/' + file), stage + ' omits ' + file);
+  }
+});

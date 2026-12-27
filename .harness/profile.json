@@ -1,4 +1,26 @@
 {
+  "automation": {
+    "sync_before_delivery": true
+  },
+  "branches": {
+    "base": "main",
+    "protected": [
+      "main"
+    ]
+  },
+  "cases": {
+    "categories": [
+      "Positive",
+      "Negative",
+      "Boundary"
+    ],
+    "dimensions": [
+      "State",
+      "Input",
+      "Display",
+      "Integration"
+    ]
+  },
   "checks": {
     "./manifest.json:1": {
       "argv": [
@@ -24,7 +46,30 @@
       "cwd": ".",
       "timeout": 30
     },
+    "native-bridge": {
+      "areas": [
+        "native"
+      ],
+      "argv": [
+        "node",
+        "--test",
+        "tests/native.test.cjs"
+      ],
+      "cwd": ".",
+      "timeout": 180
+    },
+    "package": {
+      "argv": [
+        "bash",
+        ".github/scripts/package.sh"
+      ],
+      "cwd": ".",
+      "timeout": 60
+    },
     "packaging": {
+      "areas": [
+        "packaging"
+      ],
       "argv": [
         "node",
         "--test",
@@ -32,8 +77,163 @@
       ],
       "cwd": ".",
       "timeout": 90
+    },
+    "profile-lint": {
+      "argv": [
+        "python3",
+        "-I",
+        ".harness/tools/harness.py",
+        "sync",
+        "--check"
+      ],
+      "cwd": ".",
+      "timeout": 60
+    },
+    "version": {
+      "argv": [
+        "bash",
+        ".github/scripts/release-version.sh"
+      ],
+      "cwd": ".",
+      "timeout": 60
     }
   },
+  "ci": {
+    "platform": "github",
+    "systems": [
+      "ubuntu-latest",
+      "macos-latest",
+      "windows-latest"
+    ]
+  },
+  "ci_areas": {
+    "always": [
+      ".harness/**",
+      ".github/workflows/**",
+      "scripts/harness",
+      "manifest.json"
+    ],
+    "extension": [
+      "*.html",
+      "*.js",
+      "*.css",
+      "icons/**",
+      "fonts/**",
+      "tests/*.test.cjs"
+    ],
+    "localization": [
+      "_locales/**",
+      "i18n.js"
+    ],
+    "native": [
+      "native/**",
+      "tests/native.test.cjs"
+    ],
+    "packaging": [
+      ".github/scripts/**",
+      "tests/release.test.cjs",
+      "LICENSE"
+    ]
+  },
+  "dependencies": {
+    "extension": [
+      "packaging"
+    ],
+    "localization": [
+      "extension",
+      "packaging"
+    ],
+    "native": [
+      "extension",
+      "packaging"
+    ]
+  },
   "discovery": "auto",
-  "schema": 1
+  "entry_limits": {},
+  "evidence": {
+    "required": [
+      "revision",
+      "command",
+      "result"
+    ]
+  },
+  "gates": {
+    "affected": [
+      "native-bridge",
+      "packaging"
+    ],
+    "package": [
+      "package"
+    ],
+    "pre-push": [
+      "profile-lint",
+      "agent-rules"
+    ],
+    "release-check": [
+      "./manifest.json:1"
+    ],
+    "test": [
+      "./manifest.json:1"
+    ],
+    "version": [
+      "version"
+    ],
+    "windows": [
+      "native-bridge"
+    ]
+  },
+  "guard": {
+    "protected_files": [
+      ".github/workflows/**",
+      ".github/scripts/**",
+      ".githooks/**",
+      ".harness/**",
+      "scripts/harness",
+      "native/install.mjs",
+      "native/host.mjs"
+    ]
+  },
+  "product_paths": [
+    "manifest.json",
+    "*.html",
+    "*.css",
+    "*.js",
+    "icons/**",
+    "fonts/**",
+    "_locales/**",
+    "native/**"
+  ],
+  "project": {
+    "components": [
+      "extension",
+      "native",
+      "localization",
+      "packaging"
+    ],
+    "name": "Worktrans"
+  },
+  "release": {
+    "package": "package",
+    "version": "version"
+  },
+  "review": {
+    "required": true
+  },
+  "schema": 2,
+  "skill_lint": {
+    "enabled": false
+  },
+  "specs": {
+    "dir": "docs/specs",
+    "registry": ".harness/features",
+    "template": "docs/specs/_template.md"
+  },
+  "tests": {
+    "roots": [
+      "tests"
+    ]
+  },
+  "verification": {
+    "adapter": ".harness/verify.sh"
+  }
 }
