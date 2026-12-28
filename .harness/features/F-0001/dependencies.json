@@ -1,6 +1,7 @@
 {
   "allowed_paths": [
     ".gitignore",
+    ".goalrunignore",
     ".harness/**",
     "scripts/harness",
     "scripts/sync-agents.mjs",
@@ -22,5 +23,5 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 7
+  "revision": 8
 }

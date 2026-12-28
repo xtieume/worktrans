@@ -1,0 +1,4 @@
+# Untracked browser output only. Tracked tests remain proof inputs.
+/playwright-report/
+/test-results/
+# Example of restoring an ignored input: !/fixtures/local.json

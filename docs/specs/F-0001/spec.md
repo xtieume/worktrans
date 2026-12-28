@@ -1,9 +1,9 @@
 ---
 id: F-0001
 title: "Project verification setup"
-revision: 7
+revision: 8
 issue: null
-allowed_paths: [".gitignore", ".harness/**", "scripts/harness", "scripts/sync-agents.mjs", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", ".claude/rules/**", ".claude/skills/**", ".cursor/rules/**", "manifest.json", "tests/release.test.cjs", "tests/ui-evidence.cjs"]
+allowed_paths: [".gitignore", ".goalrunignore", ".harness/**", "scripts/harness", "scripts/sync-agents.mjs", ".githooks/**", ".github/**", "docs/specs/**", "CLAUDE.md", ".claude/rules/**", ".claude/skills/**", ".cursor/rules/**", "manifest.json", "tests/release.test.cjs", "tests/ui-evidence.cjs"]
 required_checks: [agent-rules, packaging, "./manifest.json:1"]
 risk: low
 ---

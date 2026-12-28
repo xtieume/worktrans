@@ -24,6 +24,7 @@
       "defaults": {
         "allowed_paths": [
           ".gitignore",
+          ".goalrunignore",
           ".harness/**",
           "scripts/harness",
           "scripts/sync-agents.mjs",
@@ -48,14 +49,14 @@
         "risk": "low"
       },
       "documents": {
-        "dependencies.json": "7c07e5e1ee7987545d08a6a179cded5b6797db5fb618f12f956b208c41e71723",
-        "requirements.md": "d89851c2e923208a854de7e6da39d11c3836a5badf047f9ab5ccff195189a868",
-        "testcases.md": "dfe2413d68bc22b0bcb4e5041f328ca0a5c429f85c75ead60d82c60d53f0af73"
+        "dependencies.json": "b1fba848cd7daeb5fcb514ad18aca05b7d706c108e3279b082b6acf9160fb3d9",
+        "requirements.md": "cdb51ba3b0bfdc4f81f355b82a47b5b3c448bc86f78d007d2ae8ace430266841",
+        "testcases.md": "24b2307a079a2c0044006329c70126060853c4cec2e00a7e4c3788e876311b28"
       },
       "evidence": [
         "r3/01_2026-12-27_925050b.md"
       ],
-      "registry": "a43d3130e4ee9b8fdd82127d6a0f559fb109a13f2afb1161096ad4dfc094abea",
+      "registry": "696dc56b22f0b8769ee948507be8ec45385b04f9a16a8a0728f5e4d42d9cc148",
       "requirements": [
         "REQ-0001-01",
         "REQ-0001-02",
@@ -63,7 +64,7 @@
         "REQ-0001-04",
         "REQ-0001-05"
       ],
-      "revision": 7,
+      "revision": 8,
       "rules": {
         "00-project-overview": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce",
         "01-architecture": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
@@ -89,18 +90,18 @@
         "verify-worktrans": "c7304f53a3025120a902a7031e1d5e94a760cd2c97f5ad8b368375f77eb788d0",
         "write-tests": "5e10be8829284afbb7293ffbea21883d07abfb989934b5a981879d11f27ac6d6"
       },
-      "spec": "3be4bcc53c897d089399eac9f7a3022a8e1d9d0c4793a719c3d5ca5bc26a0adb"
+      "spec": "5a287db58ae72a2169e19dd52f2456a3078e6ac366828e24710fbbde9857707f"
     }
   },
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "d887ebb31a35e2550bb500e4e5b2be2474f8c5e99ce1cb29b0019c97fec048fd",
+  "generated_sha256": "0a8e29377b2f875ca8d501d8d09ec5e1b6ebab70a74fe38a9322cbe31c3b4f03",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
   "inputs": {
-    ".harness/profile.json": "dad46692e76a9076506a1c511aa300057c003a3dab24296107146116f69a8eca",
+    ".harness/profile.json": "c25a41c470beaf7b5420263ff6c5c63e32adb1f3664da44e9920162509848b4c",
     "manifest.json": "8b742324a9b64829f58f8e4b0cfb8eadc7150c2c2d23170c6fc276cdddcc69da"
   },
   "managed": {
@@ -115,9 +116,9 @@
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "c282a14efe99f88183b2502256af707e4168a74d55deef70e439e93b6608247b",
     ".harness/tools/gates.py": "9aed5b6e241aa0b6072cfc32a90dfdee9a0ee2ddbcfec48cc79af803e740f5f6",
-    ".harness/tools/harness.py": "53a3a9b65ddabfea252bdec4fbe89f495796c41e98b98e1790f24002c87ca628",
+    ".harness/tools/harness.py": "4eecc437b68c93bb362f8b93f2dc81f508a5b38854dabf8d87f397b45f7a73c2",
     ".harness/tools/lifecycle.py": "d2f1cdc9ea6950304a1589c9640472d10f9a7a09f8e303a256cf1de5c06ead82",
-    ".harness/tools/policy.py": "3cc185ab929d5b857fa9362d32a4ccb118a139fb7f0c88f9676c1550dad9dbd2",
+    ".harness/tools/policy.py": "91f69199ea633e0c6e4f07cf4d8a24b59af45c1aef8874f43dcd8f96e146d1f1",
     ".harness/tools/push.py": "b40fb67e20a80ef4780ce87685d6ed12a63ee2616162a5d3c3fd7fd7f9d209e5",
     ".harness/tools/sync_agents.py": "11abeacbd6fca349b390a4e6871afd67ac524edeb6e9b095ee52b19a9ff86608",
     ".harness/tools/templates/00-project-overview.md": "f29f945fe7f6a03f95acb8d832417b75ef5f5d6789ec0ca2aac45784ba17e0d1",
