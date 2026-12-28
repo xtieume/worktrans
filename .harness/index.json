@@ -96,7 +96,7 @@
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "21224d99ad38ef4cd2a9a98b2c44106e4891736a319c805c1dde02eba9b4bda4",
+  "generated_sha256": "0a921c2565b2dc47d51e96b80f024eef89fc66de94978fc641e9276d5a242448",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
@@ -116,7 +116,7 @@
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "c282a14efe99f88183b2502256af707e4168a74d55deef70e439e93b6608247b",
     ".harness/tools/gates.py": "9aed5b6e241aa0b6072cfc32a90dfdee9a0ee2ddbcfec48cc79af803e740f5f6",
-    ".harness/tools/harness.py": "26067a444689d8925451234300f88cf0a42022053cca4fefa16f107bcfc8d223",
+    ".harness/tools/harness.py": "11553b6447dd6ce2d78a0ebc3b1de2bb65e458d41422103d8c95d3ad26a766ae",
     ".harness/tools/lifecycle.py": "d2f1cdc9ea6950304a1589c9640472d10f9a7a09f8e303a256cf1de5c06ead82",
     ".harness/tools/policy.py": "225fa5580dee3b5df9b33b7f1e1670bdba884b5e00ce15b402fbce8648f31175",
     ".harness/tools/push.py": "b40fb67e20a80ef4780ce87685d6ed12a63ee2616162a5d3c3fd7fd7f9d209e5",
