@@ -64,6 +64,9 @@ A successful build alone cannot establish a behavioral requirement. -->
 
 ## Human review required
 
+<!-- For protected-file changes, include Protected changes review: https://…
+with the review evidence URL. The commit approval gate remains separate. -->
+
 <!-- List unresolved decisions, who can decide, steps to reproduce and which
 criteria remain blocked. Link current manual signoffs where applicable. -->
 

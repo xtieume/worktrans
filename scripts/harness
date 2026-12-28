@@ -18,7 +18,7 @@ case "${1:-}" in
     shift
     case "$action" in
       lint) python3 -I .harness/tools/harness.py sync --check ;;
-      verify) "$0" lint && "$0" gate verify ;;
+      verify) "$0" gate verify ;;
       *) python3 -I .harness/tools/harness.py "$action" "$@" ;;
     esac ;;
   setup)

@@ -23,5 +23,5 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 8
+  "revision": 9
 }

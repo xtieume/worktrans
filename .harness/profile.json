@@ -156,7 +156,10 @@
     "**/playwright-report/**",
     "**/test-results/**"
   ],
-  "entry_limits": {},
+  "entry_limits": {
+    "AGENTS.md": 200,
+    "CLAUDE.md": 200
+  },
   "evidence": {
     "required": [
       "revision",
@@ -203,13 +206,14 @@
   },
   "guard": {
     "protected_files": [
-      ".github/workflows/**",
-      ".github/scripts/**",
       ".githooks/**",
+      ".github/scripts/**",
+      ".github/workflows/**",
       ".harness/**",
-      "scripts/harness",
+      ".harness/tools/**",
+      "native/host.mjs",
       "native/install.mjs",
-      "native/host.mjs"
+      "scripts/harness"
     ]
   },
   "packages": {
@@ -256,7 +260,8 @@
   },
   "schema": 2,
   "skill_lint": {
-    "enabled": false
+    "enabled": true,
+    "max_lines": 500
   },
   "specs": {
     "dir": "docs/specs",

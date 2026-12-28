@@ -49,22 +49,23 @@
         "risk": "low"
       },
       "documents": {
-        "dependencies.json": "b1fba848cd7daeb5fcb514ad18aca05b7d706c108e3279b082b6acf9160fb3d9",
-        "requirements.md": "cdb51ba3b0bfdc4f81f355b82a47b5b3c448bc86f78d007d2ae8ace430266841",
-        "testcases.md": "24b2307a079a2c0044006329c70126060853c4cec2e00a7e4c3788e876311b28"
+        "dependencies.json": "be15db606e228a678eda5a850353c907e63b4b24c13a8f76a12efff271472217",
+        "requirements.md": "55aece0d0cc241dad88164528fc13bc764e4326e462646782e931682ee75d215",
+        "testcases.md": "e76f9206d2c56249615fd3a0bba66b804c47bbe4f4e33c5795a81ce125926fb9"
       },
       "evidence": [
         "r3/01_2026-12-27_925050b.md"
       ],
-      "registry": "696dc56b22f0b8769ee948507be8ec45385b04f9a16a8a0728f5e4d42d9cc148",
+      "registry": "6050ab815285e71be355d00d7525d02859a179397b6682daf8066773a345e955",
       "requirements": [
         "REQ-0001-01",
         "REQ-0001-02",
         "REQ-0001-03",
         "REQ-0001-04",
-        "REQ-0001-05"
+        "REQ-0001-05",
+        "REQ-0001-06"
       ],
-      "revision": 8,
+      "revision": 9,
       "rules": {
         "00-project-overview": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce",
         "01-architecture": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
@@ -83,43 +84,43 @@
         "implement-extension-change": "23ac06b7cb2f5cb2f082b3502b4a5fa43c8ec1e24c8bd87b29ba1df428448f6d",
         "maintain-harness": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
         "monitor-ci": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-        "open-pr": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
+        "open-pr": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
         "plan-feature": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
         "release": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
         "review-code": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
         "verify-worktrans": "c7304f53a3025120a902a7031e1d5e94a760cd2c97f5ad8b368375f77eb788d0",
         "write-tests": "5e10be8829284afbb7293ffbea21883d07abfb989934b5a981879d11f27ac6d6"
       },
-      "spec": "5a287db58ae72a2169e19dd52f2456a3078e6ac366828e24710fbbde9857707f"
+      "spec": "1f07892d3016eccf47493418d2d1af6e7a91b9e1279ae1b235bdfa684114d7ac"
     }
   },
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "c622501daa17023ad7010435c3d3106e7af51d5a9995592e39cb328d76d3b1d5",
+  "generated_sha256": "9f7abcddbab97da42fabdfdf50730d57198df79c4977edde1676b671c7178d84",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
   "inputs": {
-    ".harness/profile.json": "38ae0db224097727d83ba79d29006397f8b1f2adc13097101d4c25c6cfc0f928",
+    ".harness/profile.json": "d2079a9b1b53e0029a0329da82d1cc6796d955f39b96fc0d673a8b582b2f98e0",
     "manifest.json": "8b742324a9b64829f58f8e4b0cfb8eadc7150c2c2d23170c6fc276cdddcc69da"
   },
   "managed": {
     ".github/ISSUE_TEMPLATE/feature.yml": "f42f0d0e76339a16b0a880094eead0673539013871758e4051efae7948daff2a",
     ".github/workflows/description.yml": "6040f412f870e880472f251967a2dab41cd8bf8f885cb8e0282de1f66af7b947",
     ".github/workflows/harness.yml": "6744a8f5ef80cd707a580514d7939b9895cfefd9211c535c35ce18cb61e5767d",
-    ".harness/profile.schema.json": "0fbad5671ed335863f61fbeab8d60860a38ac3b2442c17a9c299e80eec2e0129",
+    ".harness/profile.schema.json": "527c3cbba4094bb6fef4cd9a0267f552cae05a3ab79c1ad3c04bd9edb40a2172",
     ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
     ".harness/tools/catalog.py": "6fc1cb063b039043c702113d4fd05aeb1b81469770e20f3db07a663f7dc27418",
     ".harness/tools/check.py": "11bb685493cc6c1690ccd2abebb95e20bd2b3dc3237d4023f92e9e88f64356ad",
-    ".harness/tools/description.py": "8c6e279f1677fc2e98c733233183086ec6b0a0debecf5eb34ccd9bf301a79cde",
+    ".harness/tools/description.py": "4c80120c58b696c4cc362b200cf2676a46c20440bc229cd1ad22304fd18e105a",
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "c282a14efe99f88183b2502256af707e4168a74d55deef70e439e93b6608247b",
-    ".harness/tools/gates.py": "6f146c200152a084ebd97686d7cc288a1dfdd442d9ae81965582672c4bf588ff",
-    ".harness/tools/harness.py": "11553b6447dd6ce2d78a0ebc3b1de2bb65e458d41422103d8c95d3ad26a766ae",
+    ".harness/tools/gates.py": "505058d1900b8ce355fae8812d403157363f2ee0948cd4927b46f7734c9dbe33",
+    ".harness/tools/harness.py": "bb4d84dd0d1b998cac801a761232100af3f17614b9dbe01d49cf97c34c117c8b",
     ".harness/tools/lifecycle.py": "d2f1cdc9ea6950304a1589c9640472d10f9a7a09f8e303a256cf1de5c06ead82",
-    ".harness/tools/policy.py": "225fa5580dee3b5df9b33b7f1e1670bdba884b5e00ce15b402fbce8648f31175",
-    ".harness/tools/push.py": "b40fb67e20a80ef4780ce87685d6ed12a63ee2616162a5d3c3fd7fd7f9d209e5",
+    ".harness/tools/policy.py": "e2a289c14dce6784c5b42d70ac71c6a873ecf28e7d5b05f8cc62540f3e6445b0",
+    ".harness/tools/push.py": "82be3990f684b9e5b25755ccb7193bce6fbb3c3349e30a142b588e4140b72df9",
     ".harness/tools/sync_agents.py": "11abeacbd6fca349b390a4e6871afd67ac524edeb6e9b095ee52b19a9ff86608",
     ".harness/tools/templates/00-project-overview.md": "f29f945fe7f6a03f95acb8d832417b75ef5f5d6789ec0ca2aac45784ba17e0d1",
     ".harness/tools/templates/01-architecture.md": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
@@ -135,7 +136,7 @@
     ".harness/tools/templates/implement-feature.md": "d1cd708da5906a9b4810d1ec9f3491d2e43366c2306aa8baff20a08275377715",
     ".harness/tools/templates/maintain-harness.md": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
     ".harness/tools/templates/monitor-ci.md": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-    ".harness/tools/templates/open-pr.md": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
+    ".harness/tools/templates/open-pr.md": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
     ".harness/tools/templates/plan-feature.md": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
     ".harness/tools/templates/release.md": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
     ".harness/tools/templates/review-code.md": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
@@ -312,7 +313,7 @@
     ".claude/skills/fix-review/SKILL.md": "a06296a8c600fc9e0a34862d8450f79794ccb70468378816b9f0a64ec1157594",
     ".claude/skills/maintain-harness/SKILL.md": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
     ".claude/skills/monitor-ci/SKILL.md": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-    ".claude/skills/open-pr/SKILL.md": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb",
+    ".claude/skills/open-pr/SKILL.md": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
     ".claude/skills/plan-feature/SKILL.md": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
     ".claude/skills/release/SKILL.md": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
     ".claude/skills/review-code/SKILL.md": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
@@ -354,7 +355,7 @@
       "description": "Open or update a GitHub pull request or GitLab merge request.",
       "path": ".claude/skills/open-pr/SKILL.md",
       "paths": [],
-      "sha256": "896089143eeaeec49c88cf9bc336337f12901839d97d3bf449d3e741ce5de3bb"
+      "sha256": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009"
     },
     "plan-feature": {
       "description": "Plan a feature or maintenance change.",

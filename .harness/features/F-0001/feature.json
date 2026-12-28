@@ -4,7 +4,8 @@
     "REQ-0001-02",
     "REQ-0001-03",
     "REQ-0001-04",
-    "REQ-0001-05"
+    "REQ-0001-05",
+    "REQ-0001-06"
   ],
   "allowed_paths": [
     ".gitignore",
@@ -31,7 +32,7 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 8,
+  "revision": 9,
   "risk": "low",
   "rules": [
     "00-project-overview",
