@@ -37,6 +37,16 @@ jobs:
       - name: Run full test suite
         run: python -I .harness/tools/gates.py test
 
+      - name: Recheck UI evidence for the tested commit
+        run: python -I .harness/tools/ui_evidence.py --check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-${{ runner.os }}-${{ github.sha }}
+          path: .git/ui-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Verify Windows native messaging bridge end-to-end
         if: runner.os == 'Windows'
         run: python -I .harness/tools/gates.py windows

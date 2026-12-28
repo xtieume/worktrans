@@ -3,7 +3,8 @@
     "REQ-0001-01",
     "REQ-0001-02",
     "REQ-0001-03",
-    "REQ-0001-04"
+    "REQ-0001-04",
+    "REQ-0001-05"
   ],
   "allowed_paths": [
     ".gitignore",
@@ -18,7 +19,8 @@
     ".claude/skills/**",
     ".cursor/rules/**",
     "manifest.json",
-    "tests/release.test.cjs"
+    "tests/release.test.cjs",
+    "tests/ui-evidence.cjs"
   ],
   "behavior": "Project verification setup",
   "dependencies": [],
@@ -28,7 +30,7 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 6,
+  "revision": 7,
   "risk": "low",
   "rules": [
     "00-project-overview",

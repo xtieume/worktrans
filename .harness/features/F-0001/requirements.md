@@ -1,4 +1,4 @@
-# F-0001 · Requirements · r6
+# F-0001 · Requirements · r7
 
 Generated from [spec.md](../../../docs/specs/F-0001/spec.md). Edit the source and sync.
 
@@ -8,3 +8,4 @@ Generated from [spec.md](../../../docs/specs/F-0001/spec.md). Edit the source an
 | REQ-0001-02 | Retain approval per commit | Permission | AGENTS.md | the pre-push hook blocks anything else |
 | REQ-0001-03 | Run CI and release commands from the same profile as local checks | State | CLAUDE.md | use the suite declared in |
 | REQ-0001-04 | Route the development lifecycle through project instructions, preserving existing skills, authored plans and generated mirrors | Integration | CLAUDE.md | Follow the project workflow |
+| REQ-0001-05 | Bind popup and panel screenshots to the tested commit and detect tampering | Display | verify-worktrans | Visual inspection |

@@ -12,7 +12,8 @@
     ".claude/skills/**",
     ".cursor/rules/**",
     "manifest.json",
-    "tests/release.test.cjs"
+    "tests/release.test.cjs",
+    "tests/ui-evidence.cjs"
   ],
   "dependencies": [],
   "id": "F-0001",
@@ -21,5 +22,5 @@
     "packaging",
     "./manifest.json:1"
   ],
-  "revision": 6
+  "revision": 7
 }

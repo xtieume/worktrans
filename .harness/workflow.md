@@ -93,7 +93,7 @@ Example: for login find the existing provider and session policy. If valid crede
 
 Use `code-review-expert` when available, alongside any required project reviewer. If unavailable, use the checklist below and identify the actual review method. Never substitute a local checklist for mandatory independent approval.
 
-1. For code-review-expert read code_review_expert in .harness/profile.json. Use its repo and exact commit in an isolated checkout. Run python3 -I .harness/tools/policy.py code_review_expert CHECKOUT and use the returned SKILL.md and checklists. Record the commit. If unavailable, use step 3 only when permitted.
+1. For code-review-expert read packages.code_review_expert in .harness/profile.json. Use its repo and exact commit in an isolated checkout. Run python3 -I .harness/tools/policy.py code_review_expert CHECKOUT and use the returned SKILL.md and checklists. Record the commit. If unavailable, use step 3 only when permitted.
 2. Keep any required project reviewer and independence rules.
 3. If unavailable, perform the following local review and label it as such.
 4. Record the merge base, full HEAD SHA, feature revisions and diff statistics.
