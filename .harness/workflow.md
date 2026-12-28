@@ -108,7 +108,7 @@ Use `code-review-expert` when available, alongside any required project reviewer
 13. Keep the report outside the repository when required.
 14. Never claim a missing tool ran or bypass a required approval.
 
-### define-feature · Use for defining or revising a feature spec and preparing its verification run
+### define-feature · Use when asked to write or revise a feature spec, requirements or acceptance criteria before implementation
 
 Follow [define-feature](../.claude/skills/define-feature/SKILL.md).
 
@@ -116,7 +116,7 @@ Deliver: A linked spec and feature.json with stable ID and revision.
 
 Resolve conflicting requirements or duplicate IDs before planning.
 
-### plan-feature · Plan a feature or maintenance change
+### plan-feature · Use when asked to plan a feature, refactor or maintenance change, or to break a spec into implementation steps
 
 Follow [plan-feature](../.claude/skills/plan-feature/SKILL.md).
 
@@ -128,7 +128,7 @@ Reconcile missing owners, ambiguous outcomes or uncovered paths in the spec.
 
 Follow [implement-extension-change](../.claude/skills/implement-extension-change/SKILL.md).
 
-### write-tests · Turn changed requirements into executable regression tests
+### write-tests · Use when asked to add or update tests for a requirement, bug fix or changed behavior
 
 Follow [write-tests](../.claude/skills/write-tests/SKILL.md).
 
@@ -136,11 +136,11 @@ Deliver: Runnable cases, distinct obligations covered versus planned, omissions,
 
 Investigate zero matches, unexpected skips or a fault the test fails to detect.
 
-### verify-feature · Verify a feature against current evidence
+### verify-feature · Use when asked to verify a feature, check that it is done, or collect test evidence before review or delivery
 
 Follow [verify-worktrans](../.claude/skills/verify-worktrans/SKILL.md).
 
-### review-code · Review the exact change before pushing
+### review-code · Use when asked to review a diff, branch or commit, or before pushing a change
 
 Follow [review-code](../.claude/skills/review-code/SKILL.md).
 
@@ -148,7 +148,7 @@ Deliver: Findings with severity, location and reproduction, or a supported appro
 
 Route findings to fix-review. Invalidate approval on a new commit.
 
-### fix-review · Resolve review findings and failing checks
+### fix-review · Use when asked to fix review comments, address PR or MR feedback, resolve review threads, or repair failing CI checks
 
 Follow [fix-review](../.claude/skills/fix-review/SKILL.md).
 
@@ -156,7 +156,7 @@ Deliver: A corrected revision, regression evidence and disposition for each find
 
 Keep unresolved risks open. Repeat verification and review before another push.
 
-### open-pr · Open or update a GitHub pull request or GitLab merge request
+### open-pr · Use when asked to push a branch, or to open or update a GitHub pull request or GitLab merge request
 
 Follow [open-pr](../.claude/skills/open-pr/SKILL.md).
 
@@ -164,7 +164,7 @@ Deliver: One request per change set with URL, head SHA, evidence and pending che
 
 On scope, approval or description failure, correct the source and rerun the gate. Without authorization, keep a local draft.
 
-### monitor-ci · Check automated results and review on an open request
+### monitor-ci · Use when asked to check CI status, pending checks, review threads or merge readiness of an open PR or MR
 
 Follow [monitor-ci](../.claude/skills/monitor-ci/SKILL.md).
 
@@ -172,7 +172,7 @@ Deliver: Current SHA, required check results, unresolved threads and release rea
 
 Send code failures to fix-review. Retry infrastructure faults only when justified. Keep skipped or pending work visible.
 
-### release · Prepare an explicitly authorized release
+### release · Use when the user explicitly asks to prepare, publish or roll back a release
 
 Follow [release](../.claude/skills/release/SKILL.md).
 
@@ -180,7 +180,7 @@ Deliver: Release reference, artifact identity, health results and recovery instr
 
 Stop on missing approval or failed health checks. Follow the project's authorized recovery procedure.
 
-### maintain-harness · Refresh project automation after toolchain or workflow changes
+### maintain-harness · Use when build tools, manifests, project rules, skills or hooks change, or when harness sync reports drift
 
 Follow [maintain-harness](../.claude/skills/maintain-harness/SKILL.md).
 

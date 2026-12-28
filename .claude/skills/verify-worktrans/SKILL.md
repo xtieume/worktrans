@@ -1,6 +1,6 @@
 ---
 name: verify-worktrans
-description: Use before declaring any Worktrans task done — runs the automated suite, isolated real Chrome checks, visual screenshot review, and git/allowlist sanity checks.
+description: Use when about to declare any Worktrans task done, or before any push or release — runs the automated suite, isolated real Chrome checks, visual screenshot review, and git/allowlist sanity checks.
 ---
 
 # Verify Worktrans (Done Gate)
@@ -30,7 +30,7 @@ Role: verify-feature. Use the linked feature revision and record the outcome bef
 Provider: github. Languages: javascript. Configured gates: affected, package, pre-push, release-check, test, version, windows.
 Read `.harness/workflow.md` for sequencing and `.harness/profile.json` for commands. Preserve project-specific requirements.
 
-# Verify a feature against current evidence
+# Verify a feature against evidence
 
 ## Inputs
 
