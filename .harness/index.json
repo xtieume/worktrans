@@ -84,7 +84,7 @@
         "implement-extension-change": "23ac06b7cb2f5cb2f082b3502b4a5fa43c8ec1e24c8bd87b29ba1df428448f6d",
         "maintain-harness": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
         "monitor-ci": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-        "open-pr": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
+        "open-pr": "87329e8f64de1709df66b14a9850c038748e5679081691a0cacfc941cf8eaa70",
         "plan-feature": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
         "release": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
         "review-code": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
@@ -97,7 +97,7 @@
   "generated_checks": {
     "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
   },
-  "generated_sha256": "9f7abcddbab97da42fabdfdf50730d57198df79c4977edde1676b671c7178d84",
+  "generated_sha256": "6d3668d2014f57ffce8d46e64b5755071b5c0c94a9f9cefc9c595447323fc7aa",
   "generated_test_gate": [
     "./manifest.json:1"
   ],
@@ -113,14 +113,14 @@
     ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
     ".harness/tools/catalog.py": "6fc1cb063b039043c702113d4fd05aeb1b81469770e20f3db07a663f7dc27418",
     ".harness/tools/check.py": "11bb685493cc6c1690ccd2abebb95e20bd2b3dc3237d4023f92e9e88f64356ad",
-    ".harness/tools/description.py": "4c80120c58b696c4cc362b200cf2676a46c20440bc229cd1ad22304fd18e105a",
+    ".harness/tools/description.py": "3907506b6e1fe8c6f6c7335c253b7db1641501f13bf9ef7215899ef30338a4cd",
     ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
     ".harness/tools/features.py": "c282a14efe99f88183b2502256af707e4168a74d55deef70e439e93b6608247b",
     ".harness/tools/gates.py": "505058d1900b8ce355fae8812d403157363f2ee0948cd4927b46f7734c9dbe33",
-    ".harness/tools/harness.py": "bb4d84dd0d1b998cac801a761232100af3f17614b9dbe01d49cf97c34c117c8b",
+    ".harness/tools/harness.py": "c924c8c0b6ceb9b6687697254ad5dd0ecad1fa36515f0465cd03ccb158b1a368",
     ".harness/tools/lifecycle.py": "d2f1cdc9ea6950304a1589c9640472d10f9a7a09f8e303a256cf1de5c06ead82",
-    ".harness/tools/policy.py": "e2a289c14dce6784c5b42d70ac71c6a873ecf28e7d5b05f8cc62540f3e6445b0",
-    ".harness/tools/push.py": "82be3990f684b9e5b25755ccb7193bce6fbb3c3349e30a142b588e4140b72df9",
+    ".harness/tools/policy.py": "1133e36544ff16e0a0874d0d9d1be989da5953e1aa2e3b739ee99422b540e885",
+    ".harness/tools/push.py": "0877dbdc749ced3765b43593e5ee8f9bbea4bdaf865f073abc82e69a013e3c0f",
     ".harness/tools/sync_agents.py": "11abeacbd6fca349b390a4e6871afd67ac524edeb6e9b095ee52b19a9ff86608",
     ".harness/tools/templates/00-project-overview.md": "f29f945fe7f6a03f95acb8d832417b75ef5f5d6789ec0ca2aac45784ba17e0d1",
     ".harness/tools/templates/01-architecture.md": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
@@ -136,7 +136,7 @@
     ".harness/tools/templates/implement-feature.md": "d1cd708da5906a9b4810d1ec9f3491d2e43366c2306aa8baff20a08275377715",
     ".harness/tools/templates/maintain-harness.md": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
     ".harness/tools/templates/monitor-ci.md": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-    ".harness/tools/templates/open-pr.md": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
+    ".harness/tools/templates/open-pr.md": "87329e8f64de1709df66b14a9850c038748e5679081691a0cacfc941cf8eaa70",
     ".harness/tools/templates/plan-feature.md": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
     ".harness/tools/templates/release.md": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
     ".harness/tools/templates/review-code.md": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
@@ -313,7 +313,7 @@
     ".claude/skills/fix-review/SKILL.md": "a06296a8c600fc9e0a34862d8450f79794ccb70468378816b9f0a64ec1157594",
     ".claude/skills/maintain-harness/SKILL.md": "fe224b3563a0a3f869c7e0ecfaa0b831af611a1937331de96806b93ebe3c6846",
     ".claude/skills/monitor-ci/SKILL.md": "87d0bbd200a8ea23a2beaced0df37f7a665cce897d60c3d107223378c72a40ed",
-    ".claude/skills/open-pr/SKILL.md": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009",
+    ".claude/skills/open-pr/SKILL.md": "87329e8f64de1709df66b14a9850c038748e5679081691a0cacfc941cf8eaa70",
     ".claude/skills/plan-feature/SKILL.md": "174b861a46b762e208028f27a1dab2c83b04707c1de5963ad6707b0e039e413e",
     ".claude/skills/release/SKILL.md": "a78dd53956f5c7854621009b7ee797483c2e69427b674987d7be11628ace6a85",
     ".claude/skills/review-code/SKILL.md": "7a77c62cb7e340a1cc81731f9435dede4510de9390b2ad8bfb6a0412cbcad44c",
@@ -355,7 +355,7 @@
       "description": "Open or update a GitHub pull request or GitLab merge request.",
       "path": ".claude/skills/open-pr/SKILL.md",
       "paths": [],
-      "sha256": "026b60e9d336dbc5201e615e3fddcb2d76161773528d805c7ad7c58240466009"
+      "sha256": "87329e8f64de1709df66b14a9850c038748e5679081691a0cacfc941cf8eaa70"
     },
     "plan-feature": {
       "description": "Plan a feature or maintenance change.",

@@ -64,7 +64,7 @@ Use `scripts/harness feature --title "Title"` for new feature folders and
 `scripts/harness verify` for the prepared verification run. Keep the separate
 review approval gate. Fill all 15 sections in the change template. Use N/A
 with a reason where appropriate. Check the draft with
-`python3 .harness/tools/description.py BODY.md`.
+`python3 .harness/tools/description.py BODY.md --base "$(git rev-parse origin/main)"`.
 
 
 ## Profile-driven stages

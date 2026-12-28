@@ -11,4 +11,4 @@ while read -r local_ref sha remote_ref old; do
   [[ $sha =~ ^0+$ ]] && continue # deleting another remote branch
   "$root/scripts/harness" check "$sha"
   printf '%s %s %s %s\n' "$local_ref" "$sha" "$remote_ref" "$old"
-done | python3 -I .harness/tools/push.py "$1"
+done | python3 -I .harness/tools/push.py --delivery -- "$1"
