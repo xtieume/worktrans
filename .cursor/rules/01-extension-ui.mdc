@@ -16,3 +16,13 @@ alwaysApply: false
 - **No native browser dialogs:** never call `window.alert`, `alert()`, `confirm()`, or `prompt()` in extension UI/runtime code (`content.js`, `popup.js`, `sidepanel.js`). Every user notification must use the Worktrans Toast component or inline Worktrans design-system UI (synced to light/dark theme, non-blocking, never stealing focus).
 - **Headless Chrome only:** Run every Chrome test and screenshot script headless (`--headless=new`; in Playwright `headless: true`). Never open a browser window on the owner's desktop.
 - Always capture and visually inspect real Chrome screenshots (light, dark, expanded controls, Side Panel, narrow Chatwork composer) before finishing any UI change.
+
+
+<!-- harness:begin -->
+### Project workflow
+
+Role: project-specific (follow the source scope). Apply this rule within its declared scope.
+
+Provider: github. Languages: javascript. Configured gates: affected, package, pre-push, release-check, test, version, windows.
+Read `.harness/workflow.md` for sequencing and `.harness/profile.json` for commands. Preserve project-specific requirements.
+<!-- harness:end -->

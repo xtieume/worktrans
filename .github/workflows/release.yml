@@ -19,10 +19,10 @@ jobs:
           persist-credentials: false
       - name: Check that the version in manifest.json is new
         if: github.event_name == 'pull_request'
-        run: .github/scripts/release-version.sh
+        run: python3 -I .harness/tools/gates.py version
       # Test giao diện dùng Google Chrome có sẵn trên runner.
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.65.2
-      - run: node --test tests/*.test.cjs
+      - run: python3 -I .harness/tools/gates.py release-check
 
   release:
     needs: test
@@ -35,20 +35,27 @@ jobs:
     concurrency:
       group: release
       cancel-in-progress: false
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Package and publish
+      - name: Prepare release
+        id: package
         run: |
           set -euo pipefail
           # Lấy tag sau khi tới lượt, vì lần chạy trước có thể vừa tạo tag mới.
           git fetch --quiet --tags origin
-          version=$(.github/scripts/release-version.sh)
+          version=$(python3 -I .harness/tools/gates.py version)
           [[ -n $version ]] || exit 0
-          zip=$(.github/scripts/package.sh "$RUNNER_TEMP")
+          zip=$(python3 -I .harness/tools/gates.py package --args "$RUNNER_TEMP")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ $zip == "$RUNNER_TEMP/worktrans-v$version.zip" ]]
           unzip -l "$zip"
-          gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "worktrans v$version" --generate-notes
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish release
+        if: steps.package.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: gh release create "v$VERSION" "$RUNNER_TEMP/worktrans-v$VERSION.zip" --target "$GITHUB_SHA" --title "worktrans v$VERSION" --generate-notes

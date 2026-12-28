@@ -4,6 +4,15 @@ Chrome Manifest V3 extension (plain JavaScript, no build step): translates and s
 
 ## From request to verified change
 
+Follow the project workflow in [.harness/workflow.md](.harness/workflow.md).
+Use the stage links for planning, implementation, tests, review and delivery.
+The project bindings select the existing extension and verification skills.
+For UI or copy changes also use `polish-copy-and-ui`. Review using the
+project approval procedure below before pushing. Run `open-pr` only for an
+authorized request. Keep publishing separate from review.
+After changing rules or skills, run `scripts/harness sync-agents` then
+`scripts/harness sync-agents --check`. Keep local guidance outside harness markers.
+
 - Feature or behavior change: skill `implement-extension-change`.
 - End-user copy, i18n, or UI/UX polish: skill `polish-copy-and-ui`.
 - "Done" gate (automated tests + real Chrome verification + visual screenshot review): skill `verify-worktrans`.
@@ -26,7 +35,7 @@ Chrome Manifest V3 extension (plain JavaScript, no build step): translates and s
 npm install --no-save --no-package-lock playwright@1.65.2
 
 # Run the full automated suite (Node 22 + Google Chrome):
-node --test tests/*.test.cjs
+scripts/harness gate test
 
 # Run a single suite:
 node --test tests/sidepanel.test.cjs
@@ -46,3 +55,26 @@ Run every Chrome test and screenshot script headless (`--headless=new`; in Playw
 - Use unstyled default browser dropdowns (`<select>` without `.wt-select` from `dropdown.css`) or duplicate dropdown picker CSS in feature stylesheets; every dropdown across Popup, Side Panel, and Chatwork content scripts must reuse the shared `.wt-select` styles in `dropdown.css`.
 - Translate personal, company, or team names literally or into Sino-Vietnamese readings in translation, summary, reply, or chat prompts.
 - Claim UI work is done without inspecting real Chrome screenshots (light, dark, expanded controls, narrow composer).
+
+## Project checks
+
+Run `scripts/harness lint` before work and delivery. Refresh detected commands with
+`scripts/harness sync` and review the diff. Project checks live in `.harness/profile.json`.
+Use `scripts/harness feature --title "Title"` for new feature folders and
+`scripts/harness verify` for the prepared verification run. Keep the separate
+review approval gate. Fill all 15 sections in the change template. Use N/A
+with a reason where appropriate. Check the draft with
+`python3 .harness/tools/description.py BODY.md --base "$(git rev-parse origin/main)"`.
+
+
+## Profile-driven stages
+
+Run `scripts/harness gate test` locally with Node 22 and Python 3.12. Both the
+cross-platform test matrix and release validation use the suite declared in
+`.harness/profile.json`. To preview checks without running them use
+`scripts/harness gate test --plan`. Use the full suite for delivery.
+
+The pre-push stage validates configuration and agent rules, then the hook
+checks approval for each commit. A clean configuration alone cannot approve
+a push. The release workflow requests the version and zip path from separate
+profile gates. Only the protected release job may publish.

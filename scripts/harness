@@ -2,7 +2,7 @@
 # Review gate before every push, and rule sync for other agents.
 #   scripts/harness setup              enable the pre-push hook (once per clone)
 #   scripts/harness approve <report>   record an approved review for HEAD
-#   scripts/harness sync-agents [--check]   generate .cursor/rules from .claude/rules
+#   scripts/harness sync-agents [--check]   sync project rules, skills and Cursor mirrors
 #   scripts/harness check [sha]        exit 0 only when that commit has an approved review
 set -euo pipefail
 [[ ${1:-} == approve && -f ${2:-} ]] && report="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
@@ -10,6 +10,17 @@ cd "$(git rev-parse --show-toplevel)"
 store="$(git rev-parse --path-format=absolute --git-common-dir)/worktrans-reviews"
 
 case "${1:-}" in
+  gate)
+    shift
+    exec python3 -I .harness/tools/gates.py "$@" ;;
+  lint|sync|feature|verify)
+    action=$1
+    shift
+    case "$action" in
+      lint) python3 -I .harness/tools/harness.py sync --check ;;
+      verify) "$0" gate verify ;;
+      *) python3 -I .harness/tools/harness.py "$action" "$@" ;;
+    esac ;;
   setup)
     git config core.hooksPath .githooks
     echo "pre-push hook enabled" ;;
@@ -30,6 +41,10 @@ case "${1:-}" in
       echo "Run the code-review or code-review-expert skill, fix the findings, then: scripts/harness approve <report.md>" >&2
       exit 1
     } ;;
-  sync-agents) node scripts/sync-agents.mjs "${@:2}" ;;
+  sync-agents)
+    shift
+    [[ $# == 0 || ( $# == 1 && $1 == --check ) ]] || exit 2
+    python3 -I .harness/tools/harness.py sync-agents "$@"
+    node scripts/sync-agents.mjs "$@" ;;
   *) sed -n '2,6p' scripts/harness; exit 2 ;;
 esac

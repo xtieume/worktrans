@@ -1,0 +1,424 @@
+{
+  "agent_blocks": {
+    ".claude/rules/00-project-overview.md": "4308ba52d0a414673bfcba4498c6b77de67a3d15564afcbf6f429ca1626271a3",
+    ".claude/rules/01-extension-ui.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/rules/02-i18n-and-prompts.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/rules/03-native-and-ci.md": "dd790197070999754d8be8f8ad8fb3c9f30560b34117bad71f64577e963e514d",
+    ".claude/skills/implement-extension-change/SKILL.md": "6ec33682fd38e9aaea7a25270043df731bb5b8219f3a8685bb7bd6ad839f4e74",
+    ".claude/skills/polish-copy-and-ui/SKILL.md": "d35851d65ba1e5611032aeefd01fd17c922b92c8a1ea6e8d0e8cfacc73ddea0e",
+    ".claude/skills/verify-worktrans/SKILL.md": "ad3cea5a5dd113c37b9ee364ed42b97d6238d0b280946f15230cd9b417dc416a"
+  },
+  "bindings": {
+    "skills": {
+      "implement-feature": "implement-extension-change",
+      "verify-feature": "verify-worktrans"
+    }
+  },
+  "features": {
+    "F-0001": {
+      "authored": {
+        "decisions.md": "dded6e85bf2401e2453f3a519c8e8ce6e8ff470943fc560f4cfd541b5f02d878",
+        "evidence/README.md": "992149204b0f129e7576d2ab46dec7bf32b93cd88ea845ad6736de4c48aa892d",
+        "plan.md": "93788cde48a9bc0c629079429f2369976dbbea009a2ea18c3c2156686fa9d324"
+      },
+      "defaults": {
+        "allowed_paths": [
+          ".gitignore",
+          ".goalrunignore",
+          ".harness/**",
+          "scripts/harness",
+          "scripts/sync-agents.mjs",
+          ".githooks/**",
+          ".github/**",
+          "docs/specs/**",
+          "CLAUDE.md",
+          ".claude/rules/**",
+          ".claude/skills/**",
+          ".cursor/rules/**",
+          "manifest.json",
+          "tests/release.test.cjs",
+          "tests/ui-evidence.cjs"
+        ],
+        "behavior": "Project verification setup",
+        "dependencies": [],
+        "required_checks": [
+          "agent-rules",
+          "packaging",
+          "./manifest.json:1"
+        ],
+        "risk": "low"
+      },
+      "documents": {
+        "dependencies.json": "be15db606e228a678eda5a850353c907e63b4b24c13a8f76a12efff271472217",
+        "requirements.md": "55aece0d0cc241dad88164528fc13bc764e4326e462646782e931682ee75d215",
+        "testcases.md": "e76f9206d2c56249615fd3a0bba66b804c47bbe4f4e33c5795a81ce125926fb9"
+      },
+      "evidence": [
+        "r3/01_2026-12-27_925050b.md"
+      ],
+      "registry": "6050ab815285e71be355d00d7525d02859a179397b6682daf8066773a345e955",
+      "requirements": [
+        "REQ-0001-01",
+        "REQ-0001-02",
+        "REQ-0001-03",
+        "REQ-0001-04",
+        "REQ-0001-05",
+        "REQ-0001-06"
+      ],
+      "revision": 9,
+      "rules": {
+        "00-project-overview": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce",
+        "01-architecture": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
+        "02-coding": "ecab8b56708c1d0b179ef3aeef0b2dcb7c481e43cbd46e2738688f1259c62228",
+        "03-native-and-ci": "47c3c23b4cef2691f6e5894364c395a0df25b4634ca4bd79801762f6e3099986",
+        "03-testing": "e0036583c033cb00a276cb891995019057cfc03b954751a6bf0c50170f1488a3",
+        "04-security": "fe9bc3c71d8dd3b43b7ae9349f852e87759117c0317de37ffbede0c65a351c30",
+        "05-feature-management": "011f449e0b82d4cb729bf96a754353ad86adc8db23f089294945ee244643ce26",
+        "06-code-review": "151865f52b39aaec178f3adc4701ac6d76c21f66662dacaa10b3032f3468a9a4",
+        "07-git-workflow": "a5ed7a8ff879b4af756ab657503b00dbe5f2cca2956264f6ffc60eba62f6bc65",
+        "08-release": "a1b6ffc62f3762cb9e433ea4542b0ad2f13e6d01882a18211892156d18678b44"
+      },
+      "skills": {
+        "define-feature": "5fc9478c004516759755618902c1839c7580ed97807bf5457ba02972778b3205",
+        "fix-review": "fa152b4663b46f42b386bd02ceba5731ba756489140eb96ca11d4e732bd3b678",
+        "implement-extension-change": "6ecb48934785ddd3d42a4e5b397807b009060fbea8d12816fa9c27eba6ed2f4a",
+        "maintain-harness": "a51842e43cdd8486037eac652d591a244be0f92af33855bad2e8458d71573613",
+        "monitor-ci": "411e415e7f1e0bc9af6943347f27a6821d1acdac02dabf5ed038328abcdece15",
+        "open-pr": "72d75707edf31ff4cf7bb3c9a9e4a04f459d6b987e06c61531bfab413809a4b4",
+        "plan-feature": "74e8ff74c331335e2b8a52630c4b989392de0ae1da0a6a11afac1b654b5499e1",
+        "release": "6e278c39992e4de58603844d5bc2697df2781494839d61b4842a4e18c4ed16e6",
+        "review-code": "4534809ea363356604aa3c0dd1c3dc317d2380672794d6e38b23f2f8e575cf63",
+        "verify-worktrans": "fe41ccbe4f503caad71629589f98c2855c9d707adbe2710eb83ea50fbe81ec9e",
+        "write-tests": "7849440f481f8e4a2829694dffa265bbdd64cb24540c128d25cf3b49e8aea899"
+      },
+      "spec": "1f07892d3016eccf47493418d2d1af6e7a91b9e1279ae1b235bdfa684114d7ac"
+    }
+  },
+  "generated_checks": {
+    "./manifest.json:1": "bd953c0549e9e1f7b0498a1cf777c0df12c0c02bf40dd275d60e5dfd0bcd9329"
+  },
+  "generated_sha256": "e50d38874ddda79abb9383906ee2ba6fb5df4f0c093a60d9c900bc08503aa8d4",
+  "generated_test_gate": [
+    "./manifest.json:1"
+  ],
+  "inputs": {
+    ".harness/profile.json": "d2079a9b1b53e0029a0329da82d1cc6796d955f39b96fc0d673a8b582b2f98e0",
+    "manifest.json": "8b742324a9b64829f58f8e4b0cfb8eadc7150c2c2d23170c6fc276cdddcc69da"
+  },
+  "managed": {
+    ".github/ISSUE_TEMPLATE/feature.yml": "f42f0d0e76339a16b0a880094eead0673539013871758e4051efae7948daff2a",
+    ".github/workflows/description.yml": "6040f412f870e880472f251967a2dab41cd8bf8f885cb8e0282de1f66af7b947",
+    ".github/workflows/harness.yml": "6744a8f5ef80cd707a580514d7939b9895cfefd9211c535c35ce18cb61e5767d",
+    ".harness/profile.schema.json": "527c3cbba4094bb6fef4cd9a0267f552cae05a3ab79c1ad3c04bd9edb40a2172",
+    ".harness/tools/LICENSE": "f684a4ae41a2b218d90aaf7a36f39e02d218957385efd6c08e3ecca9f749ae52",
+    ".harness/tools/catalog.py": "6fc1cb063b039043c702113d4fd05aeb1b81469770e20f3db07a663f7dc27418",
+    ".harness/tools/check.py": "11bb685493cc6c1690ccd2abebb95e20bd2b3dc3237d4023f92e9e88f64356ad",
+    ".harness/tools/description.py": "3907506b6e1fe8c6f6c7335c253b7db1641501f13bf9ef7215899ef30338a4cd",
+    ".harness/tools/evidence.py": "dbf103304d06474948472a244d8cac4cb914095a31d99e9de52b3d91d339c23f",
+    ".harness/tools/features.py": "c282a14efe99f88183b2502256af707e4168a74d55deef70e439e93b6608247b",
+    ".harness/tools/gates.py": "505058d1900b8ce355fae8812d403157363f2ee0948cd4927b46f7734c9dbe33",
+    ".harness/tools/harness.py": "c924c8c0b6ceb9b6687697254ad5dd0ecad1fa36515f0465cd03ccb158b1a368",
+    ".harness/tools/lifecycle.py": "d2f1cdc9ea6950304a1589c9640472d10f9a7a09f8e303a256cf1de5c06ead82",
+    ".harness/tools/policy.py": "39355d29ee13dc279588481348ce68d17729458829921bb121134cfa9a89b40d",
+    ".harness/tools/push.py": "0877dbdc749ced3765b43593e5ee8f9bbea4bdaf865f073abc82e69a013e3c0f",
+    ".harness/tools/sync_agents.py": "11abeacbd6fca349b390a4e6871afd67ac524edeb6e9b095ee52b19a9ff86608",
+    ".harness/tools/templates/00-project-overview.md": "f29f945fe7f6a03f95acb8d832417b75ef5f5d6789ec0ca2aac45784ba17e0d1",
+    ".harness/tools/templates/01-architecture.md": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
+    ".harness/tools/templates/02-coding.md": "ecab8b56708c1d0b179ef3aeef0b2dcb7c481e43cbd46e2738688f1259c62228",
+    ".harness/tools/templates/03-testing.md": "e0036583c033cb00a276cb891995019057cfc03b954751a6bf0c50170f1488a3",
+    ".harness/tools/templates/04-security.md": "fe9bc3c71d8dd3b43b7ae9349f852e87759117c0317de37ffbede0c65a351c30",
+    ".harness/tools/templates/05-feature-management.md": "011f449e0b82d4cb729bf96a754353ad86adc8db23f089294945ee244643ce26",
+    ".harness/tools/templates/06-code-review.md": "151865f52b39aaec178f3adc4701ac6d76c21f66662dacaa10b3032f3468a9a4",
+    ".harness/tools/templates/07-git-workflow.md": "a5ed7a8ff879b4af756ab657503b00dbe5f2cca2956264f6ffc60eba62f6bc65",
+    ".harness/tools/templates/08-release.md": "a1b6ffc62f3762cb9e433ea4542b0ad2f13e6d01882a18211892156d18678b44",
+    ".harness/tools/templates/define-feature.md": "5fc9478c004516759755618902c1839c7580ed97807bf5457ba02972778b3205",
+    ".harness/tools/templates/fix-review.md": "fa152b4663b46f42b386bd02ceba5731ba756489140eb96ca11d4e732bd3b678",
+    ".harness/tools/templates/implement-feature.md": "94534ccdca0c35af6505c771108d251fec706ea2a94ce1dac8ab98af1c6bc0fe",
+    ".harness/tools/templates/maintain-harness.md": "a51842e43cdd8486037eac652d591a244be0f92af33855bad2e8458d71573613",
+    ".harness/tools/templates/monitor-ci.md": "411e415e7f1e0bc9af6943347f27a6821d1acdac02dabf5ed038328abcdece15",
+    ".harness/tools/templates/open-pr.md": "72d75707edf31ff4cf7bb3c9a9e4a04f459d6b987e06c61531bfab413809a4b4",
+    ".harness/tools/templates/plan-feature.md": "74e8ff74c331335e2b8a52630c4b989392de0ae1da0a6a11afac1b654b5499e1",
+    ".harness/tools/templates/release.md": "6e278c39992e4de58603844d5bc2697df2781494839d61b4842a4e18c4ed16e6",
+    ".harness/tools/templates/review-code.md": "4534809ea363356604aa3c0dd1c3dc317d2380672794d6e38b23f2f8e575cf63",
+    ".harness/tools/templates/verify-feature.md": "854286be562eb9c42d01521fdddcf753f2899a9201d99ec43aa1ae0ffc872e04",
+    ".harness/tools/templates/workflow.md": "0103469a319d5b73c0e75d1b9d64acfe9ee94655fd449577dd25401f317eaf95",
+    ".harness/tools/templates/write-tests.md": "7849440f481f8e4a2829694dffa265bbdd64cb24540c128d25cf3b49e8aea899",
+    ".harness/tools/ui_evidence.py": "0c697545c451be2d0c5a155961d65cd3b8f161cc091a1c1fc87c96b6bab51330"
+  },
+  "modules": [
+    {
+      "cwd": ".",
+      "fallback_argv": [
+        [
+          "node",
+          "--test",
+          "tests/background.test.cjs",
+          "tests/content.test.cjs",
+          "tests/i18n.test.cjs",
+          "tests/native.test.cjs",
+          "tests/popup.test.cjs",
+          "tests/release.test.cjs",
+          "tests/sidepanel.test.cjs"
+        ]
+      ],
+      "language": "javascript",
+      "manifest": "manifest.json",
+      "profile_refs": [
+        "checks../manifest.json:1",
+        "checks.agent-rules",
+        "checks.native-bridge",
+        "checks.package",
+        "checks.packaging",
+        "checks.profile-lint",
+        "checks.version"
+      ],
+      "status": "candidate"
+    }
+  ],
+  "platform": "github",
+  "rules": {
+    "00-project-overview": {
+      "description": "Worktrans architecture map, core invariants, privacy boundaries, and local release discipline.",
+      "path": ".claude/rules/00-project-overview.md",
+      "paths": [],
+      "sha256": "528519d3f4d133bc3c712644295cc510550a3e9bde7f1863e053390fddd2b1ce"
+    },
+    "01-architecture": {
+      "description": "Architecture and dependencies",
+      "path": ".claude/rules/01-architecture.md",
+      "paths": [],
+      "sha256": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791"
+    },
+    "01-extension-ui": {
+      "description": "Extension UI standards for Popup, Side Panel, and Chatwork content scripts — theming, contrast, layout budgets, and screenshot checks.",
+      "path": ".claude/rules/01-extension-ui.md",
+      "paths": [
+        "popup.*",
+        "sidepanel.*",
+        "content.*"
+      ],
+      "sha256": "a2650c74510225d2358ec997929cd3e46118379f252c758668ba9f4fa7e2b25c"
+    },
+    "02-coding": {
+      "description": "Implementation scope",
+      "path": ".claude/rules/02-coding.md",
+      "paths": [],
+      "sha256": "ecab8b56708c1d0b179ef3aeef0b2dcb7c481e43cbd46e2738688f1259c62228"
+    },
+    "02-i18n-and-prompts": {
+      "description": "End-user copy standards, 3-language i18n discipline, and LLM prompt rules for proper noun preservation.",
+      "path": ".claude/rules/02-i18n-and-prompts.md",
+      "paths": [
+        "i18n.js",
+        "background.js",
+        "README*.md",
+        "_locales/**"
+      ],
+      "sha256": "a3b2e640a5636627e9be48da5b7de2439713cb13fd5d6cabbc29303e9a61e503"
+    },
+    "03-native-and-ci": {
+      "description": "Native messaging host security, macOS/Windows portability, and CI/testing standards.",
+      "path": ".claude/rules/03-native-and-ci.md",
+      "paths": [
+        "native/**",
+        ".github/**",
+        "tests/**"
+      ],
+      "sha256": "47c3c23b4cef2691f6e5894364c395a0df25b4634ca4bd79801762f6e3099986"
+    },
+    "03-testing": {
+      "description": "Test design",
+      "path": ".claude/rules/03-testing.md",
+      "paths": [],
+      "sha256": "e0036583c033cb00a276cb891995019057cfc03b954751a6bf0c50170f1488a3"
+    },
+    "04-security": {
+      "description": "Trust boundaries",
+      "path": ".claude/rules/04-security.md",
+      "paths": [],
+      "sha256": "fe9bc3c71d8dd3b43b7ae9349f852e87759117c0317de37ffbede0c65a351c30"
+    },
+    "05-feature-management": {
+      "description": "Feature identity",
+      "path": ".claude/rules/05-feature-management.md",
+      "paths": [],
+      "sha256": "011f449e0b82d4cb729bf96a754353ad86adc8db23f089294945ee244643ce26"
+    },
+    "06-code-review": {
+      "description": "Review and verification",
+      "path": ".claude/rules/06-code-review.md",
+      "paths": [],
+      "sha256": "151865f52b39aaec178f3adc4701ac6d76c21f66662dacaa10b3032f3468a9a4"
+    },
+    "07-git-workflow": {
+      "description": "Branch and change request policy",
+      "path": ".claude/rules/07-git-workflow.md",
+      "paths": [],
+      "sha256": "a5ed7a8ff879b4af756ab657503b00dbe5f2cca2956264f6ffc60eba62f6bc65"
+    },
+    "08-release": {
+      "description": "Release and recovery",
+      "path": ".claude/rules/08-release.md",
+      "paths": [],
+      "sha256": "a1b6ffc62f3762cb9e433ea4542b0ad2f13e6d01882a18211892156d18678b44"
+    }
+  },
+  "runners": [
+    {
+      "cwd": ".",
+      "ref": "checks../manifest.json:1",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.agent-rules",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.native-bridge",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.package",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.packaging",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.profile-lint",
+      "status": "candidate"
+    },
+    {
+      "cwd": ".",
+      "ref": "checks.version",
+      "status": "candidate"
+    }
+  ],
+  "scaffolds": {
+    ".claude/rules/01-architecture.md": "772d25e14d01232139e231215226aaa631f466137c460163b261390741d42791",
+    ".claude/rules/02-coding.md": "ecab8b56708c1d0b179ef3aeef0b2dcb7c481e43cbd46e2738688f1259c62228",
+    ".claude/rules/03-testing.md": "e0036583c033cb00a276cb891995019057cfc03b954751a6bf0c50170f1488a3",
+    ".claude/rules/04-security.md": "fe9bc3c71d8dd3b43b7ae9349f852e87759117c0317de37ffbede0c65a351c30",
+    ".claude/rules/05-feature-management.md": "011f449e0b82d4cb729bf96a754353ad86adc8db23f089294945ee244643ce26",
+    ".claude/rules/06-code-review.md": "151865f52b39aaec178f3adc4701ac6d76c21f66662dacaa10b3032f3468a9a4",
+    ".claude/rules/07-git-workflow.md": "a5ed7a8ff879b4af756ab657503b00dbe5f2cca2956264f6ffc60eba62f6bc65",
+    ".claude/rules/08-release.md": "a1b6ffc62f3762cb9e433ea4542b0ad2f13e6d01882a18211892156d18678b44",
+    ".claude/skills/define-feature/SKILL.md": "5fc9478c004516759755618902c1839c7580ed97807bf5457ba02972778b3205",
+    ".claude/skills/fix-review/SKILL.md": "fa152b4663b46f42b386bd02ceba5731ba756489140eb96ca11d4e732bd3b678",
+    ".claude/skills/maintain-harness/SKILL.md": "a51842e43cdd8486037eac652d591a244be0f92af33855bad2e8458d71573613",
+    ".claude/skills/monitor-ci/SKILL.md": "411e415e7f1e0bc9af6943347f27a6821d1acdac02dabf5ed038328abcdece15",
+    ".claude/skills/open-pr/SKILL.md": "72d75707edf31ff4cf7bb3c9a9e4a04f459d6b987e06c61531bfab413809a4b4",
+    ".claude/skills/plan-feature/SKILL.md": "74e8ff74c331335e2b8a52630c4b989392de0ae1da0a6a11afac1b654b5499e1",
+    ".claude/skills/release/SKILL.md": "6e278c39992e4de58603844d5bc2697df2781494839d61b4842a4e18c4ed16e6",
+    ".claude/skills/review-code/SKILL.md": "4534809ea363356604aa3c0dd1c3dc317d2380672794d6e38b23f2f8e575cf63",
+    ".claude/skills/write-tests/SKILL.md": "7849440f481f8e4a2829694dffa265bbdd64cb24540c128d25cf3b49e8aea899"
+  },
+  "schema": 1,
+  "skills": {
+    "define-feature": {
+      "description": "Use when asked to write or revise a feature spec, requirements or acceptance criteria before implementation.",
+      "path": ".claude/skills/define-feature/SKILL.md",
+      "paths": [],
+      "sha256": "5fc9478c004516759755618902c1839c7580ed97807bf5457ba02972778b3205"
+    },
+    "fix-review": {
+      "description": "Use when asked to fix review comments, address PR or MR feedback, resolve review threads, or repair failing CI checks.",
+      "path": ".claude/skills/fix-review/SKILL.md",
+      "paths": [],
+      "sha256": "fa152b4663b46f42b386bd02ceba5731ba756489140eb96ca11d4e732bd3b678"
+    },
+    "implement-extension-change": {
+      "description": "Use when adding or modifying features in Worktrans (Popup, Side Panel, Chatwork content script, background service worker, or native bridge).",
+      "path": ".claude/skills/implement-extension-change/SKILL.md",
+      "paths": [],
+      "sha256": "6ecb48934785ddd3d42a4e5b397807b009060fbea8d12816fa9c27eba6ed2f4a"
+    },
+    "maintain-harness": {
+      "description": "Use when build tools, manifests, project rules, skills or hooks change, or when harness sync reports drift.",
+      "path": ".claude/skills/maintain-harness/SKILL.md",
+      "paths": [],
+      "sha256": "a51842e43cdd8486037eac652d591a244be0f92af33855bad2e8458d71573613"
+    },
+    "monitor-ci": {
+      "description": "Use when asked to check CI status, pending checks, review threads or merge readiness of an open PR or MR.",
+      "path": ".claude/skills/monitor-ci/SKILL.md",
+      "paths": [],
+      "sha256": "411e415e7f1e0bc9af6943347f27a6821d1acdac02dabf5ed038328abcdece15"
+    },
+    "open-pr": {
+      "description": "Use when asked to push a branch, or to open or update a GitHub pull request or GitLab merge request.",
+      "path": ".claude/skills/open-pr/SKILL.md",
+      "paths": [],
+      "sha256": "72d75707edf31ff4cf7bb3c9a9e4a04f459d6b987e06c61531bfab413809a4b4"
+    },
+    "plan-feature": {
+      "description": "Use when asked to plan a feature, refactor or maintenance change, or to break a spec into implementation steps.",
+      "path": ".claude/skills/plan-feature/SKILL.md",
+      "paths": [],
+      "sha256": "74e8ff74c331335e2b8a52630c4b989392de0ae1da0a6a11afac1b654b5499e1"
+    },
+    "polish-copy-and-ui": {
+      "description": "Use when auditing or refining Worktrans end-user copy (vi/en/ja + READMEs), prompt quality, or Popup/Side Panel/Chatwork UI polish.",
+      "path": ".claude/skills/polish-copy-and-ui/SKILL.md",
+      "paths": [],
+      "sha256": "c4ece44d83596a25fc7abe218e651265c932537d2eb177dff86ffca9afd0b494"
+    },
+    "release": {
+      "description": "Use when the user explicitly asks to prepare, publish or roll back a release.",
+      "path": ".claude/skills/release/SKILL.md",
+      "paths": [],
+      "sha256": "6e278c39992e4de58603844d5bc2697df2781494839d61b4842a4e18c4ed16e6"
+    },
+    "review-code": {
+      "description": "Use when asked to review a diff, branch or commit, or before pushing a change.",
+      "path": ".claude/skills/review-code/SKILL.md",
+      "paths": [],
+      "sha256": "4534809ea363356604aa3c0dd1c3dc317d2380672794d6e38b23f2f8e575cf63"
+    },
+    "verify-worktrans": {
+      "description": "Use when about to declare any Worktrans task done, or before any push or release — runs the automated suite, isolated real Chrome checks, visual screenshot review, and git/allowlist sanity checks.",
+      "path": ".claude/skills/verify-worktrans/SKILL.md",
+      "paths": [],
+      "sha256": "fe41ccbe4f503caad71629589f98c2855c9d707adbe2710eb83ea50fbe81ec9e"
+    },
+    "write-tests": {
+      "description": "Use when asked to add or update tests for a requirement, bug fix or changed behavior.",
+      "path": ".claude/skills/write-tests/SKILL.md",
+      "paths": [],
+      "sha256": "7849440f481f8e4a2829694dffa265bbdd64cb24540c128d25cf3b49e8aea899"
+    }
+  },
+  "workflow": {
+    "rules": {
+      "00-project-overview": "00-project-overview",
+      "01-architecture": "01-architecture",
+      "02-coding": "02-coding",
+      "03-testing": "03-testing",
+      "04-security": "04-security",
+      "05-feature-management": "05-feature-management",
+      "06-code-review": "06-code-review",
+      "07-git-workflow": "07-git-workflow",
+      "08-release": "08-release"
+    },
+    "skills": {
+      "define-feature": "define-feature",
+      "fix-review": "fix-review",
+      "implement-feature": "implement-extension-change",
+      "maintain-harness": "maintain-harness",
+      "monitor-ci": "monitor-ci",
+      "open-pr": "open-pr",
+      "plan-feature": "plan-feature",
+      "release": "release",
+      "review-code": "review-code",
+      "verify-feature": "verify-worktrans",
+      "write-tests": "write-tests"
+    }
+  },
+  "workflow_sha256": "328a2386909549b7664a951912d47de29b6208a59ff747db507feb3d78670172"
+}

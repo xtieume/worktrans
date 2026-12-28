@@ -1,0 +1,63 @@
+{
+  "acceptance": [
+    "REQ-0001-01",
+    "REQ-0001-02",
+    "REQ-0001-03",
+    "REQ-0001-04",
+    "REQ-0001-05",
+    "REQ-0001-06"
+  ],
+  "allowed_paths": [
+    ".gitignore",
+    ".goalrunignore",
+    ".harness/**",
+    "scripts/harness",
+    "scripts/sync-agents.mjs",
+    ".githooks/**",
+    ".github/**",
+    "docs/specs/**",
+    "CLAUDE.md",
+    ".claude/rules/**",
+    ".claude/skills/**",
+    ".cursor/rules/**",
+    "manifest.json",
+    "tests/release.test.cjs",
+    "tests/ui-evidence.cjs"
+  ],
+  "behavior": "Project verification setup",
+  "dependencies": [],
+  "id": "F-0001",
+  "required_checks": [
+    "agent-rules",
+    "packaging",
+    "./manifest.json:1"
+  ],
+  "revision": 9,
+  "risk": "low",
+  "rules": [
+    "00-project-overview",
+    "01-architecture",
+    "02-coding",
+    "03-native-and-ci",
+    "03-testing",
+    "04-security",
+    "05-feature-management",
+    "06-code-review",
+    "07-git-workflow",
+    "08-release"
+  ],
+  "skills": [
+    "create-feature",
+    "fix-review",
+    "implement-extension-change",
+    "maintain-harness",
+    "monitor-ci",
+    "open-pr",
+    "plan-feature",
+    "release",
+    "review-code",
+    "verify-worktrans",
+    "write-tests"
+  ],
+  "spec": "docs/specs/F-0001/spec.md"
+}
